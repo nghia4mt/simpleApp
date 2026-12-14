@@ -1,13 +1,19 @@
 # simpleApp
 
-Minimal personal [Morphe](https://morphe.software/) patch bundle for TikTok, focused on privacy/anti-tracker hardening and watermark-free downloads.
+Minimal personal [Morphe](https://morphe.software/) patch bundle for **TikTok** and **Gboard**, focused on privacy/anti-tracker hardening, watermark-free downloads, and customizable text shortcuts.
 
-## Target App
+## Target Apps
 
-- **Package**: `com.zhiliaoapp.musically` (Global TikTok only)
-- **Version**: `48.2.1` (`2024802010`, `nodpi`, `arm64-v8a + armeabi-v7a` plain `.apk`)
+- **TikTok**
+  - **Package**: `com.zhiliaoapp.musically` (Global TikTok only)
+  - **Version**: `48.2.1` (version code `2024802010`, `nodpi`, `arm64-v8a + armeabi-v7a` plain `.apk`)
+- **Gboard**
+  - **Package**: `com.google.android.inputmethod.latin`
+  - **Version**: `18.8.3.1022711984-release-arm64-v8a` (version code `176125038`)
 
 ## Included Features
+
+### TikTok
 
 - **Privacy**:
   - `Ghost mode` (hides online status, story views, profile visits, typing indicator, LIVE views, and private link tracking; enabled by default)
@@ -20,25 +26,52 @@ Minimal personal [Morphe](https://morphe.software/) patch bundle for TikTok, foc
 - **Settings UI**:
   - Minimal `simpleApp` settings menu injected into TikTok Settings & privacy (`Privacy`, `Playback`, `Downloads`, `Pause and diagnostics`, `Backup and restore`, and `About simpleApp`)
 
-## Building the `.mpp` Bundle
+### Gboard
+
+- **Privacy**:
+  - `Disable Google & Gboard trackers` (disables Google/Gboard background telemetry, federated training `:train`, Primes `:primes_lifeboat`, Phenotype background receivers, and periodic WorkManager trackers)
+- **Shortcuts**:
+  - `Text shortcuts (Gõ tắt)` (customizable text shortcuts such as `ko` → `không` with Space/punctuation auto-expansion, Backspace undo, habit learning, and an in-app `simpleApp Setting` overlay in Gboard Settings)
+- **Compatibility**:
+  - Internal `signatureBypassPatch` (automatically applied dependency that bypasses Gboard's internal APK signing certificate check for repackaged/non-root builds)
+
+## Using in Morphe Manager (Android)
+
+1. Add the patch source in Morphe Manager using the repository URL `https://github.com/nghia4mt/simpleApp` (or `patches-bundle.json` directly).
+2. Enable **Use embedded VM** in Morphe Manager settings when patching.
+3. Release `.mpp` bundles are signed with **MorpheSig1** (Ed25519). The signing public key (`jaYdG5ooQJe2tDVqN8BzqrhGA/jp0izOB2du1vOSGME=`) is published in [morphe-signing.pub](morphe-signing.pub) and [patches-bundle.json](patches-bundle.json).
+
+## Building, Testing & Patching with Morphe CLI
+
+### Build & Test
 
 Requires JDK 21+ and a GitHub token with `read:packages` scope (to resolve `MorpheApp/registry` artifacts):
 
 ```bash
-./gradlew build --no-daemon -Pgpr.user="<github-username>" -Pgpr.key="<github-token>"
+./gradlew :extensions:gboard:test :patches:test build :patches:buildAndroid \
+  --no-daemon \
+  -Pgpr.user="<github-username>" \
+  -Pgpr.key="<github-token>"
 ```
 
-The built bundle is written to `patches/build/libs/*.mpp`. GitHub Actions (`.github/workflows/build.yml`) also builds the bundle automatically on push/tags using `GITHUB_TOKEN`.
+The built bundle is written to `patches/build/libs/patches-*.mpp`. Setting `SIMPLEAPP_BUNDLE_SIGNING_KEY` signs the `.mpp` archive with `MorpheSig1` during `:patches:buildAndroid`. GitHub Actions ([.github/workflows/build.yml](.github/workflows/build.yml)) runs the same tests, verifies DEX payloads, Java 17 bytecode floor, metadata, and signature, and publishes releases on `v*` tags.
 
-## Patching TikTok with Morphe CLI
+### Patching with Morphe CLI
 
 Using [`morphe-desktop`](https://github.com/MorpheApp/morphe-desktop) (`v2.7.0+`, Java 21+):
 
 ```bash
+# TikTok
 java -Xmx2g -jar morphe-desktop-2.7.0-all.jar patch \
   -p patches/build/libs/patches-*.mpp \
   -o TikTok-48.2.1-simpleApp.apk \
   <tiktok-48.2.1.apk>
+
+# Gboard
+java -Xmx2g -jar morphe-desktop-2.7.0-all.jar patch \
+  -p patches/build/libs/patches-*.mpp \
+  -o Gboard-18.8.3-simpleApp.apk \
+  <gboard-18.8.3.apk>
 ```
 
 ## License
