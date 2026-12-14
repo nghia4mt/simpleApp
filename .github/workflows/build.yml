@@ -36,7 +36,25 @@ jobs:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SIMPLEAPP_BUNDLE_SIGNING_KEY: ${{ secrets.SIMPLEAPP_BUNDLE_SIGNING_KEY }}
-        run: ./gradlew build --no-daemon -Pgpr.user="${{ github.actor }}" -Pgpr.key="${{ secrets.GITHUB_TOKEN }}"
+        run: ./gradlew build :patches:buildAndroid --no-daemon -Pgpr.user="${{ github.actor }}" -Pgpr.key="${{ secrets.GITHUB_TOKEN }}"
+
+      - name: Verify MorpheSig1 bundle signature
+        if: env.SIMPLEAPP_BUNDLE_SIGNING_KEY != ''
+        env:
+          SIMPLEAPP_BUNDLE_SIGNING_KEY: ${{ secrets.SIMPLEAPP_BUNDLE_SIGNING_KEY }}
+        run: |
+          python3 - << 'EOF'
+          import glob, sys
+          files = [f for f in glob.glob("patches/build/libs/patches-*.mpp") if not f.endswith(("-javadoc.mpp", "-sources.mpp"))]
+          assert len(files) == 1, f"Expected 1 bundle, got {files}"
+          data = open(files[0], "rb").read()
+          end = next((i for i in range(len(data) - 22, max(-1, len(data) - 22 - 0xFFFF - 1), -1)
+                      if data[i:i+4] == b"PK\x05\x06" and (data[i+20] | (data[i+21] << 8)) == len(data) - i - 22), None)
+          assert end is not None, "EOCD not found"
+          comment = data[end+22:].decode("ascii")
+          assert comment.startswith("MorpheSig1 "), f"Missing MorpheSig1 comment: {comment!r}"
+          print("Verified:", comment)
+          EOF
 
       - name: Upload .mpp artifact
         uses: actions/upload-artifact@v4
