@@ -156,56 +156,5 @@ val disableTrackersPatch = bytecodePatch(
         // 3. Block Primes LifeboatReceiver & Phenotype background receiver.
         LifeboatReceiverOnReceiveFingerprint.methodOrNull?.guardIfTrackersDisabled { "return-void" }
         PhenotypeReceiverOnReceiveFingerprint.methodOrNull?.guardIfTrackersDisabled { "return-void" }
-
-        // 4. Intercept WorkManager SystemJobScheduler.scheduleInternal(WorkSpec, int) to block
-        //    telemetry/cleanup/training workers while keeping user-initiated dictionary downloads.
-        WorkManagerSystemJobScheduleFingerprint.methodOrNull?.let { method ->
-            val instructions = method.implementation?.instructions ?: return@let
-            val scheduleIndex = instructions.indexOfFirst { insn ->
-                insn.opcode == Opcode.INVOKE_VIRTUAL &&
-                    insn.getReference<MethodReference>()?.let {
-                        it.definingClass == "Landroid/app/job/JobScheduler;" && it.name == "schedule"
-                    } == true
-            }
-            if (scheduleIndex <= 0) return@let
-
-            val workerFieldInsn = instructions.subList(0, scheduleIndex).lastOrNull { insn ->
-                insn.opcode == Opcode.IGET_OBJECT &&
-                    insn.getReference<FieldReference>()?.type == "Ljava/lang/String;" &&
-                    insn.getReference<FieldReference>()?.definingClass == method.parameterTypes.firstOrNull()
-            } as? TwoRegisterInstruction
-
-            val shift = method.numberOfParameterRegistersLogical
-            val scratch = method.implementation?.registerCount ?: return@let
-
-            if (workerFieldInsn != null) {
-                val workerReg = workerFieldInsn.registerA
-                val idxAfterField = instructions.indexOf(workerFieldInsn as com.android.tools.smali.dexlib2.iface.instruction.Instruction) + 1 + shift
-                val guarded = method.cloneMutableAndPreserveParameters()
-                guarded.addInstructionsWithLabels(
-                    idxAfterField,
-                    """
-                        invoke-static/range { v$workerReg .. v$workerReg }, $BLOCKER_CLASS->shouldAllowWorkManagerJob(Ljava/lang/String;)Z
-                        move-result v$scratch
-                        if-nez v$scratch, :morphe_wm_allowed
-                        return-void
-                    """,
-                    ExternalLabel("morphe_wm_allowed", guarded.getInstruction(idxAfterField)),
-                )
-            } else {
-                val idxSchedule = scheduleIndex + shift
-                val guarded = method.cloneMutableAndPreserveParameters()
-                guarded.addInstructionsWithLabels(
-                    idxSchedule,
-                    """
-                        invoke-static {}, $BLOCKER_CLASS->isTrackersDisabled()Z
-                        move-result v$scratch
-                        if-nez v$scratch, :morphe_wm_allowed
-                        return-void
-                    """,
-                    ExternalLabel("morphe_wm_allowed", guarded.getInstruction(idxSchedule)),
-                )
-            }
-        }
     }
 }

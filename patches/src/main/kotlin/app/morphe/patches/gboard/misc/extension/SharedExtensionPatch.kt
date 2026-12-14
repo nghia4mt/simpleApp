@@ -2,14 +2,14 @@ package app.morphe.patches.gboard.misc.extension
 
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.patch.bytecodePatch
-import app.morphe.patches.shared.compat.AppCompatibilities
-import app.morphe.patches.shared.misc.extension.ExtensionHook
-import app.morphe.patches.shared.misc.extension.sharedExtensionPatch as extendShared
+import app.morphe.util.addInstructions
+import com.android.tools.smali.dexlib2.Opcode
 
 private const val SETTINGS_ACTIVITY_CLASS =
     "Lcom/google/android/apps/inputmethod/latin/preference/SettingsActivity;"
 
-private val GBOARD_ONLY = setOf(AppCompatibilities.GBOARD_PACKAGE)
+private const val SETTINGS_UI_CLASS =
+    "Lapp/morphe/extension/gboard/settings/GboardSettingsUi;"
 
 internal object SettingsActivityOnCreateFingerprint : Fingerprint(
     definingClass = SETTINGS_ACTIVITY_CLASS,
@@ -18,19 +18,19 @@ internal object SettingsActivityOnCreateFingerprint : Fingerprint(
     parameters = listOf("Landroid/os/Bundle;"),
 )
 
-private val settingsInitHook = ExtensionHook(
-    fingerprint = SettingsActivityOnCreateFingerprint,
-    postContextClassDescriptor = "Lapp/morphe/extension/gboard/settings/GboardSettingsUi;",
-    postContextMethodName = "attachToSettingsActivity",
-    packageNames = GBOARD_ONLY,
-)
-
-private val gboardExtensionPatch = extendShared(
-    extensionName = "gboard",
-    isYouTubeOrYouTubeMusic = false,
-    settingsInitHook,
-)
-
 val sharedExtensionPatch = bytecodePatch {
-    dependsOn(gboardExtensionPatch)
+    extendWith("extensions/gboard.mpe")
+
+    execute {
+        val onCreate = SettingsActivityOnCreateFingerprint.method
+        val retIdx = onCreate.implementation?.instructions
+            ?.indexOfLast { it.opcode == Opcode.RETURN_VOID }
+            ?: -1
+        if (retIdx >= 0) {
+            onCreate.addInstructions(
+                retIdx,
+                "invoke-static/range { p0 .. p0 }, $SETTINGS_UI_CLASS->attachToSettingsActivity(Landroid/content/Context;)V",
+            )
+        }
+    }
 }

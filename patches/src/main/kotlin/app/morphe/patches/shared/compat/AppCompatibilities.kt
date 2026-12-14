@@ -54,11 +54,27 @@ internal object AppCompatibilities {
     /** Gboard's package name. */
     const val GBOARD_PACKAGE = "com.google.android.inputmethod.latin"
 
+    /** Official Gboard 18.8.3.1022711984-release-arm64-v8a version code. */
+    const val GBOARD_1883_VERSION_CODE = 176125038
+
+    /** Official Gboard 18.8.3.1022711984-release-arm64-v8a version name. */
+    const val GBOARD_1883_VERSION_NAME = "18.8.3.1022711984-release-arm64-v8a"
+
+    /** Official Google LLC signing certificate SHA-256 digests for Gboard (Android 13+ and earlier). */
+    val GBOARD_SIGNERS_SHA256 = setOf(
+        "7ce83c1b71f3d572fed04c8d40c5cb10ff75e6d87d9df6fbd53f0468c2905053",
+        "f0fd6c5b410f25cb25c3b53346c8972fae30f8ee7411df910480ad6b2d60db83",
+    )
+
     fun gboard(): Array<Compatibility> = arrayOf(
         Compatibility(
             name = "Gboard",
             packageName = GBOARD_PACKAGE,
             appIconColor = GBOARD_COLOR,
+            signatures = GBOARD_SIGNERS_SHA256,
+            targets = listOf(
+                AppTarget(version = GBOARD_1883_VERSION_NAME, versionCode = GBOARD_1883_VERSION_CODE),
+            ),
         ),
     )
 

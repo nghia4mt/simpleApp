@@ -13,14 +13,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import app.morphe.extension.shared.Utils;
-
 /**
  * Persistent settings and text shortcut storage for Gboard patches.
  * Mirrors to device-protected storage on Android 7.0+ so shortcuts remain available
  * before first unlock on Direct Boot devices.
  */
 public final class GboardSettings {
+    private static volatile Context sAppContext;
     private static final String PREFS_NAME = "simpleapp_gboard_prefs";
     private static final String KEY_TRACKERS_DISABLED = "trackers_disabled";
     private static final String KEY_SHORTCUTS_ENABLED = "text_shortcuts_enabled";
@@ -74,9 +73,11 @@ public final class GboardSettings {
     private static Context resolveContext(@Nullable Context ctx) {
         if (ctx != null) {
             Context app = ctx.getApplicationContext();
-            return app != null ? app : ctx;
+            Context resolved = app != null ? app : ctx;
+            sAppContext = resolved;
+            return resolved;
         }
-        return Utils.getContext();
+        return sAppContext;
     }
 
     @Nullable
