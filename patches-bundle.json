@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-14T07:13:00",
-  "description": "simpleApp v0.1.7 - Add Gboard signature bypass (fixes repackaged crash), safe index-0 lifecycle hooks, official Gboard 18.8.3.1022711984-release-arm64-v8a target, and TikTok 48.2.1. Signed with MorpheSig1 Ed25519.",
-  "download_url": "https://github.com/nghia4mt/simpleApp/releases/download/v0.1.7/patches-0.88.0.mpp",
+  "created_at": "2026-12-14T07:21:00",
+  "description": "simpleApp v0.1.8 - Redesign Gboard settings & shortcuts dialog with fixed header/footer and dedicated Edit/Delete/Add/Reset controls (TikTok 48.2.1 + Gboard 18.8.3.1022711984-release-arm64-v8a). Signed with MorpheSig1 Ed25519.",
+  "download_url": "https://github.com/nghia4mt/simpleApp/releases/download/v0.1.8/patches-0.88.0.mpp",
   "signature_download_url": "",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "public_key": "jaYdG5ooQJe2tDVqN8BzqrhGA/jp0izOB2du1vOSGME="
 }

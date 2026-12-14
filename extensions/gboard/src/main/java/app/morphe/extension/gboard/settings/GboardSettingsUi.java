@@ -1,16 +1,22 @@
 package app.morphe.extension.gboard.settings;
 
 import android.app.Activity;
-import android.app.AlertDialog;
-import android.content.DialogInterface;
+import android.app.Dialog;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.InputType;
+import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
 import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -27,10 +33,47 @@ import java.util.List;
 
 /**
  * In-app settings overlay for Gboard patches (tracker blocker + text shortcuts manager).
- * Uses pure Android Views so it works across any Gboard version without resource ID dependencies.
+ * Uses custom fixed-header / scrollable-body / fixed-footer Dialogs so Gboard's Material 3
+ * AlertDialog theme overrides cannot clip buttons or overlap content.
  */
 public final class GboardSettingsUi {
     private static final String PILL_TAG = "simpleapp_gboard_settings_pill";
+
+    private static final class Palette {
+        final boolean dark;
+        final int surface;
+        final int card;
+        final int border;
+        final int textPrimary;
+        final int textSecondary;
+        final int accent;
+        final int danger;
+        final int subtleBtnBg;
+
+        Palette(Activity activity) {
+            int night = activity.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+            this.dark = night == Configuration.UI_MODE_NIGHT_YES;
+            if (dark) {
+                this.surface = 0xFF1C1C20;
+                this.card = 0xFF28282E;
+                this.border = 0xFF3A3A44;
+                this.textPrimary = 0xFFF2F2F7;
+                this.textSecondary = 0xFFAEAEB6;
+                this.accent = 0xFF4C8DF6;
+                this.danger = 0xFFFF6B6B;
+                this.subtleBtnBg = 0xFF32323A;
+            } else {
+                this.surface = 0xFFF8F9FC;
+                this.card = 0xFFFFFFFF;
+                this.border = 0xFFE2E6EE;
+                this.textPrimary = 0xFF1A1C1E;
+                this.textSecondary = 0xFF5F6368;
+                this.accent = 0xFF1A73E8;
+                this.danger = 0xFFD93025;
+                this.subtleBtnBg = 0xFFE8EDF5;
+            }
+        }
+    }
 
     private GboardSettingsUi() {}
 
@@ -38,7 +81,7 @@ public final class GboardSettingsUi {
         if (!(context instanceof Activity)) return;
         final Activity activity = (Activity) context;
         try {
-            new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() {
+            new Handler(Looper.getMainLooper()).post(new Runnable() {
                 @Override
                 public void run() {
                     try {
@@ -47,35 +90,35 @@ public final class GboardSettingsUi {
                         if (!(decor instanceof FrameLayout)) return;
                         if (decor.findViewWithTag(PILL_TAG) != null) return;
 
-                    TextView pill = new TextView(activity);
-                    pill.setTag(PILL_TAG);
-                    pill.setText("Gõ tắt & Chặn theo dõi");
-                    pill.setTextColor(Color.WHITE);
-                    pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-                    pill.setTypeface(Typeface.DEFAULT_BOLD);
-                    pill.setPadding(dp(activity, 16), dp(activity, 10), dp(activity, 16), dp(activity, 10));
+                        TextView pill = new TextView(activity);
+                        pill.setTag(PILL_TAG);
+                        pill.setText("Gõ tắt & Chặn theo dõi");
+                        pill.setTextColor(Color.WHITE);
+                        pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+                        pill.setTypeface(Typeface.DEFAULT_BOLD);
+                        pill.setPadding(dp(activity, 16), dp(activity, 10), dp(activity, 16), dp(activity, 10));
 
-                    GradientDrawable bg = new GradientDrawable();
-                    bg.setColor(0xFF1A73E8);
-                    bg.setCornerRadius(dp(activity, 24));
-                    pill.setBackground(bg);
-                    pill.setElevation(dp(activity, 6));
+                        GradientDrawable bg = new GradientDrawable();
+                        bg.setColor(0xFF1A73E8);
+                        bg.setCornerRadius(dp(activity, 24));
+                        pill.setBackground(bg);
+                        pill.setElevation(dp(activity, 6));
 
-                    FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT);
-                    lp.gravity = Gravity.BOTTOM | Gravity.END;
-                    lp.rightMargin = dp(activity, 16);
-                    lp.bottomMargin = dp(activity, 56);
+                        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                                ViewGroup.LayoutParams.WRAP_CONTENT,
+                                ViewGroup.LayoutParams.WRAP_CONTENT);
+                        lp.gravity = Gravity.BOTTOM | Gravity.END;
+                        lp.rightMargin = dp(activity, 16);
+                        lp.bottomMargin = dp(activity, 56);
 
-                    pill.setOnClickListener(new View.OnClickListener() {
-                        @Override
-                        public void onClick(View v) {
-                            showSettingsDialog(activity);
-                        }
-                    });
+                        pill.setOnClickListener(new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                showSettingsDialog(activity);
+                            }
+                        });
 
-                    ((FrameLayout) decor).addView(pill, lp);
+                        ((FrameLayout) decor).addView(pill, lp);
                     } catch (Throwable ignored) {}
                 }
             });
@@ -85,17 +128,64 @@ public final class GboardSettingsUi {
     public static void showSettingsDialog(final Activity activity) {
         if (activity == null || activity.isFinishing()) return;
 
+        final Palette p = new Palette(activity);
+        final Dialog dialog = createCleanDialog(activity);
+
+        DisplayMetrics dm = activity.getResources().getDisplayMetrics();
+        int dialogWidth = Math.min(dm.widthPixels - dp(activity, 24), dp(activity, 460));
+        int maxDialogHeight = Math.round(dm.heightPixels * 0.82f);
+
+        LinearLayout container = new LinearLayout(activity);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setBackground(roundedBox(p.surface, p.border, dp(activity, 22), dp(activity, 1)));
+
+        // --- Fixed Header ---
+        LinearLayout header = new LinearLayout(activity);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(activity, 20), dp(activity, 16), dp(activity, 14), dp(activity, 12));
+
+        TextView title = new TextView(activity);
+        title.setText("simpleApp · Gboard");
+        title.setTextColor(p.textPrimary);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        header.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView closeBtn = buildPillButton(activity, "Đóng", p.textPrimary, p.subtleBtnBg, 12, 6);
+        closeBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+            }
+        });
+        header.addView(closeBtn);
+        container.addView(header, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        container.addView(divider(activity, p.border));
+
+        // --- Scrollable Body ---
         ScrollView scroll = new ScrollView(activity);
-        final LinearLayout root = new LinearLayout(activity);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(activity, 20), dp(activity, 12), dp(activity, 20), dp(activity, 12));
-        scroll.addView(root);
+        scroll.setFillViewport(false);
+        LinearLayout body = new LinearLayout(activity);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(activity, 16), dp(activity, 12), dp(activity, 16), dp(activity, 12));
+        scroll.addView(body, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // Settings switches card
+        LinearLayout switchesCard = new LinearLayout(activity);
+        switchesCard.setOrientation(LinearLayout.VERTICAL);
+        switchesCard.setBackground(roundedBox(p.card, p.border, dp(activity, 16), dp(activity, 1)));
+        switchesCard.setPadding(dp(activity, 14), dp(activity, 6), dp(activity, 14), dp(activity, 6));
 
         addSwitchRow(
                 activity,
-                root,
+                p,
+                switchesCard,
                 "Chặn trình theo dõi Google & Gboard",
-                "Tắt dịch vụ huấn luyện ngầm (:train), Primes, Phenotype, Clearcut & WorkManager định kỳ",
+                "Tắt dịch vụ huấn luyện ngầm (:train), Primes, Phenotype & job nền",
                 GboardSettings.isTrackersDisabled(activity),
                 new CompoundButton.OnCheckedChangeListener() {
                     @Override
@@ -104,9 +194,12 @@ public final class GboardSettingsUi {
                     }
                 });
 
+        switchesCard.addView(divider(activity, p.border));
+
         addSwitchRow(
                 activity,
-                root,
+                p,
+                switchesCard,
                 "Bật tính năng gõ tắt",
                 "Tự động thay thế từ viết tắt (VD: ko → không)",
                 GboardSettings.isTextShortcutsEnabled(activity),
@@ -117,11 +210,14 @@ public final class GboardSettingsUi {
                     }
                 });
 
+        switchesCard.addView(divider(activity, p.border));
+
         addSwitchRow(
                 activity,
-                root,
+                p,
+                switchesCard,
                 "Tự động bung khi bấm Space / dấu câu",
-                "Nhấn Backspace ngay sau khi bung để hoàn tác về từ tắt gốc",
+                "Bấm Backspace ngay sau khi bung để hoàn tác về từ tắt gốc",
                 GboardSettings.isAutoExpandOnSpace(activity),
                 new CompoundButton.OnCheckedChangeListener() {
                     @Override
@@ -130,16 +226,22 @@ public final class GboardSettingsUi {
                     }
                 });
 
-        TextView header = new TextView(activity);
-        header.setText("Danh sách từ gõ tắt");
-        header.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
-        header.setTypeface(Typeface.DEFAULT_BOLD);
-        header.setPadding(0, dp(activity, 12), 0, dp(activity, 8));
-        root.addView(header);
+        body.addView(switchesCard, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // Shortcuts section title
+        TextView listHeader = new TextView(activity);
+        listHeader.setText("Danh sách từ gõ tắt");
+        listHeader.setTextColor(p.textPrimary);
+        listHeader.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+        listHeader.setTypeface(Typeface.DEFAULT_BOLD);
+        listHeader.setPadding(dp(activity, 4), dp(activity, 16), dp(activity, 4), dp(activity, 8));
+        body.addView(listHeader);
 
         final LinearLayout listContainer = new LinearLayout(activity);
         listContainer.setOrientation(LinearLayout.VERTICAL);
-        root.addView(listContainer);
+        body.addView(listContainer, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         final Runnable[] rebuild = new Runnable[1];
         rebuild[0] = new Runnable() {
@@ -147,23 +249,73 @@ public final class GboardSettingsUi {
             public void run() {
                 listContainer.removeAllViews();
                 final List<GboardSettings.ShortcutEntry> entries = GboardSettings.loadEntries(activity);
+                if (entries.isEmpty()) {
+                    TextView empty = new TextView(activity);
+                    empty.setText("Chưa có từ gõ tắt nào. Nhấn \"+ Thêm từ tắt\" bên dưới để tạo mới.");
+                    empty.setTextColor(p.textSecondary);
+                    empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+                    empty.setPadding(dp(activity, 8), dp(activity, 12), dp(activity, 8), dp(activity, 12));
+                    listContainer.addView(empty);
+                    return;
+                }
+
                 for (int i = 0; i < entries.size(); i++) {
                     final GboardSettings.ShortcutEntry entry = entries.get(i);
                     LinearLayout row = new LinearLayout(activity);
                     row.setOrientation(LinearLayout.HORIZONTAL);
                     row.setGravity(Gravity.CENTER_VERTICAL);
-                    row.setPadding(dp(activity, 8), dp(activity, 10), dp(activity, 8), dp(activity, 10));
+                    row.setBackground(roundedBox(p.card, p.border, dp(activity, 12), dp(activity, 1)));
+                    row.setPadding(dp(activity, 14), dp(activity, 10), dp(activity, 10), dp(activity, 10));
 
-                    TextView label = new TextView(activity);
-                    label.setText(entry.shortcut + "  →  " + entry.phrase);
-                    label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
-                    row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                    LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    rowLp.bottomMargin = dp(activity, 8);
 
-                    TextView editHint = new TextView(activity);
-                    editHint.setText("Sửa");
-                    editHint.setTextColor(0xFF1A73E8);
-                    editHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-                    row.addView(editHint);
+                    LinearLayout textCol = new LinearLayout(activity);
+                    textCol.setOrientation(LinearLayout.VERTICAL);
+
+                    TextView keyView = new TextView(activity);
+                    keyView.setText(entry.shortcut);
+                    keyView.setTextColor(p.textPrimary);
+                    keyView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+                    keyView.setTypeface(Typeface.DEFAULT_BOLD);
+                    textCol.addView(keyView);
+
+                    TextView phraseView = new TextView(activity);
+                    phraseView.setText("→ " + entry.phrase);
+                    phraseView.setTextColor(p.textSecondary);
+                    phraseView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+                    textCol.addView(phraseView);
+
+                    row.addView(textCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                    TextView editBtn = buildPillButton(activity, "Sửa", p.accent, p.subtleBtnBg, 12, 6);
+                    editBtn.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            showShortcutEditorDialog(activity, entries, entry, rebuild[0]);
+                        }
+                    });
+                    row.addView(editBtn);
+
+                    TextView delBtn = buildPillButton(activity, "Xoá", p.danger, p.subtleBtnBg, 12, 6);
+                    LinearLayout.LayoutParams delLp = new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    delLp.leftMargin = dp(activity, 6);
+                    delBtn.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            List<GboardSettings.ShortcutEntry> next = new ArrayList<>();
+                            for (GboardSettings.ShortcutEntry e : entries) {
+                                if (!e.shortcut.equals(entry.shortcut)) {
+                                    next.add(e);
+                                }
+                            }
+                            GboardSettings.saveEntries(activity, next);
+                            rebuild[0].run();
+                        }
+                    });
+                    row.addView(delBtn, delLp);
 
                     row.setOnClickListener(new View.OnClickListener() {
                         @Override
@@ -171,36 +323,57 @@ public final class GboardSettingsUi {
                             showShortcutEditorDialog(activity, entries, entry, rebuild[0]);
                         }
                     });
-                    listContainer.addView(row);
+                    listContainer.addView(row, rowLp);
                 }
             }
         };
         rebuild[0].run();
 
-        new AlertDialog.Builder(activity)
-                .setTitle("simpleApp · Gboard")
-                .setView(scroll)
-                .setPositiveButton("Thêm từ tắt", new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        showShortcutEditorDialog(activity, GboardSettings.loadEntries(activity), null, new Runnable() {
-                            @Override
-                            public void run() {
-                                showSettingsDialog(activity);
-                            }
-                        });
-                    }
-                })
-                .setNeutralButton("Khôi phục mặc định", new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        GboardSettings.resetDefaults(activity);
-                        Toast.makeText(activity, "Đã khôi phục danh sách gõ tắt mặc định", Toast.LENGTH_SHORT).show();
-                        showSettingsDialog(activity);
-                    }
-                })
-                .setNegativeButton("Đóng", null)
-                .show();
+        LinearLayout.LayoutParams scrollLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        container.addView(scroll, scrollLp);
+
+        container.addView(divider(activity, p.border));
+
+        // --- Fixed Footer ---
+        LinearLayout footer = new LinearLayout(activity);
+        footer.setOrientation(LinearLayout.HORIZONTAL);
+        footer.setGravity(Gravity.CENTER_VERTICAL);
+        footer.setPadding(dp(activity, 14), dp(activity, 12), dp(activity, 14), dp(activity, 14));
+
+        TextView resetBtn = buildPillButton(activity, "Mặc định", p.textPrimary, p.subtleBtnBg, 14, 10);
+        resetBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                GboardSettings.resetDefaults(activity);
+                rebuild[0].run();
+                Toast.makeText(activity, "Đã khôi phục danh sách gõ tắt mặc định", Toast.LENGTH_SHORT).show();
+            }
+        });
+        footer.addView(resetBtn);
+
+        View spacer = new View(activity);
+        footer.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
+
+        TextView addBtn = buildPillButton(activity, "+ Thêm từ tắt", Color.WHITE, p.accent, 18, 10);
+        addBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showShortcutEditorDialog(activity, GboardSettings.loadEntries(activity), null, rebuild[0]);
+            }
+        });
+        footer.addView(addBtn);
+
+        container.addView(footer, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        dialog.setContentView(container, new ViewGroup.LayoutParams(dialogWidth, maxDialogHeight));
+        dialog.show();
+
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setLayout(dialogWidth, maxDialogHeight);
+        }
     }
 
     private static void showShortcutEditorDialog(
@@ -208,60 +381,68 @@ public final class GboardSettingsUi {
             final List<GboardSettings.ShortcutEntry> currentList,
             @Nullable final GboardSettings.ShortcutEntry editing,
             @Nullable final Runnable onChanged) {
-        LinearLayout box = new LinearLayout(activity);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(activity, 20), dp(activity, 12), dp(activity, 20), dp(activity, 8));
+        final Palette p = new Palette(activity);
+        final Dialog dialog = createCleanDialog(activity);
 
-        final EditText keyInput = new EditText(activity);
-        keyInput.setHint("Từ gõ tắt (VD: ko, dc, sdt)");
+        DisplayMetrics dm = activity.getResources().getDisplayMetrics();
+        int dialogWidth = Math.min(dm.widthPixels - dp(activity, 32), dp(activity, 420));
+
+        LinearLayout card = new LinearLayout(activity);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(roundedBox(p.surface, p.border, dp(activity, 20), dp(activity, 1)));
+        card.setPadding(dp(activity, 20), dp(activity, 18), dp(activity, 20), dp(activity, 16));
+
+        TextView title = new TextView(activity);
+        title.setText(editing == null ? "Thêm từ gõ tắt" : "Sửa từ gõ tắt");
+        title.setTextColor(p.textPrimary);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        card.addView(title);
+
+        TextView keyLabel = new TextView(activity);
+        keyLabel.setText("Từ gõ tắt (không dấu cách)");
+        keyLabel.setTextColor(p.textSecondary);
+        keyLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        keyLabel.setPadding(0, dp(activity, 14), 0, dp(activity, 6));
+        card.addView(keyLabel);
+
+        final EditText keyInput = buildInput(activity, p, "VD: ko, dc, sdt");
         keyInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         keyInput.setSingleLine(true);
+        card.addView(keyInput, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        final EditText phraseInput = new EditText(activity);
-        phraseInput.setHint("Cụm từ thay thế (VD: không)");
+        TextView phraseLabel = new TextView(activity);
+        phraseLabel.setText("Cụm từ thay thế");
+        phraseLabel.setTextColor(p.textSecondary);
+        phraseLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        phraseLabel.setPadding(0, dp(activity, 12), 0, dp(activity, 6));
+        card.addView(phraseLabel);
+
+        final EditText phraseInput = buildInput(activity, p, "VD: không");
         phraseInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        phraseInput.setSingleLine(false);
+        phraseInput.setMaxLines(3);
+        card.addView(phraseInput, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         if (editing != null) {
             keyInput.setText(editing.shortcut);
             phraseInput.setText(editing.phrase);
         }
 
-        box.addView(keyInput);
-        box.addView(phraseInput);
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(activity)
-                .setTitle(editing == null ? "Thêm từ gõ tắt" : "Sửa từ gõ tắt")
-                .setView(box)
-                .setPositiveButton("Lưu", new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        String key = keyInput.getText().toString().trim();
-                        String phrase = phraseInput.getText().toString();
-                        if (!GboardSettings.isValidShortcutKey(key) || !GboardSettings.isValidPhrase(phrase)) {
-                            Toast.makeText(activity, "Từ tắt không hợp lệ hoặc bị trống", Toast.LENGTH_SHORT).show();
-                            return;
-                        }
-                        List<GboardSettings.ShortcutEntry> next = new ArrayList<>();
-                        for (GboardSettings.ShortcutEntry e : currentList) {
-                            if (editing != null && e.shortcut.equals(editing.shortcut)) {
-                                continue;
-                            }
-                            if (e.shortcut.equals(key)) {
-                                continue;
-                            }
-                            next.add(e);
-                        }
-                        next.add(0, new GboardSettings.ShortcutEntry(key, phrase));
-                        GboardSettings.saveEntries(activity, next);
-                        if (onChanged != null) onChanged.run();
-                    }
-                })
-                .setNegativeButton("Huỷ", null);
+        LinearLayout btnRow = new LinearLayout(activity);
+        btnRow.setOrientation(LinearLayout.HORIZONTAL);
+        btnRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams btnRowLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        btnRowLp.topMargin = dp(activity, 18);
 
         if (editing != null) {
-            builder.setNeutralButton("Xoá", new DialogInterface.OnClickListener() {
+            TextView delBtn = buildPillButton(activity, "Xoá", p.danger, p.subtleBtnBg, 14, 10);
+            delBtn.setOnClickListener(new View.OnClickListener() {
                 @Override
-                public void onClick(DialogInterface dialog, int which) {
+                public void onClick(View v) {
                     List<GboardSettings.ShortcutEntry> next = new ArrayList<>();
                     for (GboardSettings.ShortcutEntry e : currentList) {
                         if (!e.shortcut.equals(editing.shortcut)) {
@@ -269,16 +450,131 @@ public final class GboardSettingsUi {
                         }
                     }
                     GboardSettings.saveEntries(activity, next);
+                    dialog.dismiss();
                     if (onChanged != null) onChanged.run();
                 }
             });
+            btnRow.addView(delBtn);
         }
 
-        builder.show();
+        View spacer = new View(activity);
+        btnRow.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
+
+        TextView cancelBtn = buildPillButton(activity, "Huỷ", p.textPrimary, p.subtleBtnBg, 14, 10);
+        cancelBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+            }
+        });
+        btnRow.addView(cancelBtn);
+
+        TextView saveBtn = buildPillButton(activity, "Lưu", Color.WHITE, p.accent, 18, 10);
+        LinearLayout.LayoutParams saveLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        saveLp.leftMargin = dp(activity, 8);
+        saveBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                String key = keyInput.getText().toString().trim();
+                String phrase = phraseInput.getText().toString();
+                if (!GboardSettings.isValidShortcutKey(key) || !GboardSettings.isValidPhrase(phrase)) {
+                    Toast.makeText(activity, "Từ tắt không hợp lệ hoặc bị trống", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                List<GboardSettings.ShortcutEntry> next = new ArrayList<>();
+                for (GboardSettings.ShortcutEntry e : currentList) {
+                    if (editing != null && e.shortcut.equals(editing.shortcut)) {
+                        continue;
+                    }
+                    if (e.shortcut.equals(key)) {
+                        continue;
+                    }
+                    next.add(e);
+                }
+                next.add(0, new GboardSettings.ShortcutEntry(key, phrase));
+                GboardSettings.saveEntries(activity, next);
+                dialog.dismiss();
+                if (onChanged != null) onChanged.run();
+            }
+        });
+        btnRow.addView(saveBtn, saveLp);
+
+        card.addView(btnRow, btnRowLp);
+
+        dialog.setContentView(card, new ViewGroup.LayoutParams(dialogWidth, ViewGroup.LayoutParams.WRAP_CONTENT));
+        dialog.show();
+
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setLayout(dialogWidth, ViewGroup.LayoutParams.WRAP_CONTENT);
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
+    }
+
+    private static Dialog createCleanDialog(Activity activity) {
+        Dialog dialog = new Dialog(activity);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setCanceledOnTouchOutside(true);
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        }
+        return dialog;
+    }
+
+    private static EditText buildInput(Activity activity, Palette p, String hint) {
+        EditText edit = new EditText(activity);
+        edit.setHint(hint);
+        edit.setTextColor(p.textPrimary);
+        edit.setHintTextColor(p.textSecondary);
+        edit.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+        edit.setBackground(roundedBox(p.card, p.border, dp(activity, 12), dp(activity, 1)));
+        edit.setPadding(dp(activity, 12), dp(activity, 10), dp(activity, 12), dp(activity, 10));
+        return edit;
+    }
+
+    private static TextView buildPillButton(
+            Activity activity,
+            String text,
+            int textColor,
+            int bgColor,
+            int padHDp,
+            int padVDp) {
+        TextView btn = new TextView(activity);
+        btn.setText(text);
+        btn.setTextColor(textColor);
+        btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+        btn.setTypeface(Typeface.DEFAULT_BOLD);
+        btn.setGravity(Gravity.CENTER);
+        btn.setPadding(dp(activity, padHDp), dp(activity, padVDp), dp(activity, padHDp), dp(activity, padVDp));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(bgColor);
+        bg.setCornerRadius(dp(activity, 18));
+        btn.setBackground(bg);
+        return btn;
+    }
+
+    private static GradientDrawable roundedBox(int fillColor, int strokeColor, int radiusPx, int strokePx) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(fillColor);
+        d.setCornerRadius(radiusPx);
+        if (strokePx > 0) {
+            d.setStroke(strokePx, strokeColor);
+        }
+        return d;
+    }
+
+    private static View divider(Activity activity, int color) {
+        View v = new View(activity);
+        v.setBackgroundColor(color);
+        v.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(activity, 1))));
+        return v;
     }
 
     private static void addSwitchRow(
             Activity activity,
+            Palette p,
             LinearLayout parent,
             String title,
             String summary,
@@ -287,21 +583,23 @@ public final class GboardSettingsUi {
         LinearLayout row = new LinearLayout(activity);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(0, dp(activity, 8), 0, dp(activity, 8));
+        row.setPadding(0, dp(activity, 10), 0, dp(activity, 10));
 
         LinearLayout texts = new LinearLayout(activity);
         texts.setOrientation(LinearLayout.VERTICAL);
 
         TextView titleView = new TextView(activity);
         titleView.setText(title);
-        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+        titleView.setTextColor(p.textPrimary);
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
         titleView.setTypeface(Typeface.DEFAULT_BOLD);
         texts.addView(titleView);
 
         TextView summaryView = new TextView(activity);
         summaryView.setText(summary);
+        summaryView.setTextColor(p.textSecondary);
         summaryView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-        summaryView.setAlpha(0.75f);
+        summaryView.setPadding(0, dp(activity, 2), dp(activity, 8), 0);
         texts.addView(summaryView);
 
         row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
