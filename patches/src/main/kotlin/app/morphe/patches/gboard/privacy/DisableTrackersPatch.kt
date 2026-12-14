@@ -137,7 +137,7 @@ val disableTrackersPatch = bytecodePatch(
                 if (retIdx >= 0) {
                     mutable.addInstructions(
                         retIdx,
-                        "invoke-static { p0 }, $BLOCKER_CLASS->onApplicationCreate(Landroid/app/Application;)V",
+                        "invoke-static/range { p0 .. p0 }, $BLOCKER_CLASS->onApplicationCreate(Landroid/app/Application;)V",
                     )
                     hookedApp = true
                 }
@@ -148,8 +148,7 @@ val disableTrackersPatch = bytecodePatch(
         // 2. Block GMS Brella InAppJobService.
         InAppJobServiceOnStartFingerprint.methodOrNull?.guardIfTrackersDisabled { scratch ->
             """
-                const/4 v$scratch, 0x0
-                invoke-virtual { p0, p1, v$scratch }, Lcom/google/android/gms/learning/internal/training/InAppJobService;->jobFinished(Landroid/app/job/JobParameters;Z)V
+                const/16 v$scratch, 0x0
                 return v$scratch
             """
         }
@@ -170,23 +169,23 @@ val disableTrackersPatch = bytecodePatch(
             }
             if (scheduleIndex <= 0) return@let
 
-            // Find the WorkSpec.workerClassName String field read before JobScheduler.schedule,
-            // or fall back to checking the JobInfo service/extras via JobScheduler.
             val workerFieldInsn = instructions.subList(0, scheduleIndex).lastOrNull { insn ->
                 insn.opcode == Opcode.IGET_OBJECT &&
                     insn.getReference<FieldReference>()?.type == "Ljava/lang/String;" &&
                     insn.getReference<FieldReference>()?.definingClass == method.parameterTypes.firstOrNull()
             } as? TwoRegisterInstruction
 
+            val shift = method.numberOfParameterRegistersLogical
+            val scratch = method.implementation?.registerCount ?: return@let
+
             if (workerFieldInsn != null) {
                 val workerReg = workerFieldInsn.registerA
-                val idxAfterField = instructions.indexOf(workerFieldInsn as com.android.tools.smali.dexlib2.iface.instruction.Instruction) + 1
-                val scratch = method.implementation?.registerCount ?: return@let
+                val idxAfterField = instructions.indexOf(workerFieldInsn as com.android.tools.smali.dexlib2.iface.instruction.Instruction) + 1 + shift
                 val guarded = method.cloneMutableAndPreserveParameters()
                 guarded.addInstructionsWithLabels(
                     idxAfterField,
                     """
-                        invoke-static { v$workerReg }, $BLOCKER_CLASS->shouldAllowWorkManagerJob(Ljava/lang/String;)Z
+                        invoke-static/range { v$workerReg .. v$workerReg }, $BLOCKER_CLASS->shouldAllowWorkManagerJob(Ljava/lang/String;)Z
                         move-result v$scratch
                         if-nez v$scratch, :morphe_wm_allowed
                         return-void
@@ -194,17 +193,17 @@ val disableTrackersPatch = bytecodePatch(
                     ExternalLabel("morphe_wm_allowed", guarded.getInstruction(idxAfterField)),
                 )
             } else {
-                val scratch = method.implementation?.registerCount ?: return@let
+                val idxSchedule = scheduleIndex + shift
                 val guarded = method.cloneMutableAndPreserveParameters()
                 guarded.addInstructionsWithLabels(
-                    scheduleIndex,
+                    idxSchedule,
                     """
                         invoke-static {}, $BLOCKER_CLASS->isTrackersDisabled()Z
                         move-result v$scratch
                         if-nez v$scratch, :morphe_wm_allowed
                         return-void
                     """,
-                    ExternalLabel("morphe_wm_allowed", guarded.getInstruction(scheduleIndex)),
+                    ExternalLabel("morphe_wm_allowed", guarded.getInstruction(idxSchedule)),
                 )
             }
         }

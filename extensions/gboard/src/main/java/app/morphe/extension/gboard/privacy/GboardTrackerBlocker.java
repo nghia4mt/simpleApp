@@ -12,7 +12,6 @@ import androidx.annotation.Nullable;
 import java.util.List;
 
 import app.morphe.extension.gboard.settings.GboardSettings;
-import app.morphe.extension.shared.Utils;
 
 /**
  * Blocks Google/Gboard background trackers, telemetry workers, and federated training jobs.
@@ -53,12 +52,11 @@ public final class GboardTrackerBlocker {
     }
 
     /**
-     * Called on Application.onCreate() to initialize extension context and cancel
-     * any persisted tracker/training/periodic jobs left over from earlier runs.
+     * Called on Application.onCreate() to cancel any persisted tracker/training/periodic jobs
+     * left over from earlier runs.
      */
     public static void onApplicationCreate(@Nullable Application app) {
         if (app == null) return;
-        Utils.setContext(app);
         if (!GboardSettings.isTrackersDisabled(app)) {
             return;
         }

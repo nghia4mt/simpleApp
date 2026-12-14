@@ -65,7 +65,7 @@ val textShortcutsPatch = bytecodePatch(
                     if (retIdx >= 0) {
                         mutable.addInstructions(
                             retIdx,
-                            "invoke-static { p0 }, $RUNTIME_CLASS->onServiceCreated(Landroid/inputmethodservice/InputMethodService;)V",
+                            "invoke-static/range { p0 .. p0 }, $RUNTIME_CLASS->onServiceCreated(Landroid/inputmethodservice/InputMethodService;)V",
                         )
                         hookedCreate = true
                     }
@@ -81,7 +81,7 @@ val textShortcutsPatch = bytecodePatch(
                     val mutable = mutableClassDefBy(cursorType).findMutableMethodOf(onStartInputView)
                     mutable.addInstructions(
                         0,
-                        "invoke-static { p0, p1 }, $RUNTIME_CLASS->onStartInputView(Landroid/inputmethodservice/InputMethodService;Landroid/view/inputmethod/EditorInfo;)V",
+                        "invoke-static/range { p0 .. p1 }, $RUNTIME_CLASS->onStartInputView(Landroid/inputmethodservice/InputMethodService;Landroid/view/inputmethod/EditorInfo;)V",
                     )
                     hookedStartInputView = true
                 }
