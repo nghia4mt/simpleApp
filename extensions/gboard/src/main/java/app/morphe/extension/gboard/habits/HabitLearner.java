@@ -507,8 +507,24 @@ public final class HabitLearner {
         String a = deleted.trim().toLowerCase(Locale.ROOT);
         String b = retyped.trim().toLowerCase(Locale.ROOT);
         if (a.length() < 2 || b.length() < 2 || a.equals(b)) return false;
-        if (Math.abs(a.length() - b.length()) > 2) return false;
-        return editDistance(a, b) <= 2;
+        String baseA = stripDiacritics(a);
+        String baseB = stripDiacritics(b);
+        if (Math.abs(baseA.length() - baseB.length()) > 2) return false;
+        return editDistance(baseA, baseB) <= 2;
+    }
+
+    private static String stripDiacritics(String s) {
+        String norm = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD);
+        StringBuilder sb = new StringBuilder(norm.length());
+        for (int i = 0; i < norm.length(); i++) {
+            char c = norm.charAt(i);
+            int type = Character.getType(c);
+            if (type == Character.NON_SPACING_MARK) continue;
+            if (c == 'đ') sb.append('d');
+            else if (c == 'Đ') sb.append('d');
+            else sb.append(c);
+        }
+        return sb.toString();
     }
 
     private static int editDistance(String a, String b) {
