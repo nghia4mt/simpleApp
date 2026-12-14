@@ -92,7 +92,7 @@ public final class GboardSettingsUi {
 
                         TextView pill = new TextView(activity);
                         pill.setTag(PILL_TAG);
-                        pill.setText("Gõ tắt & Chặn theo dõi");
+                        pill.setText("simpleApp Setting");
                         pill.setTextColor(Color.WHITE);
                         pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
                         pill.setTypeface(Typeface.DEFAULT_BOLD);
