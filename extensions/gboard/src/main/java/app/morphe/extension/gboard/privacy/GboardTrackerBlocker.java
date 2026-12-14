@@ -55,12 +55,20 @@ public final class GboardTrackerBlocker {
      * Called on Application.onCreate() to cancel any persisted tracker/training/periodic jobs
      * left over from earlier runs.
      */
-    public static void onApplicationCreate(@Nullable Application app) {
+    public static void onApplicationCreate(@Nullable final Application app) {
         if (app == null) return;
-        if (!GboardSettings.isTrackersDisabled(app)) {
-            return;
-        }
-        cancelBlockedJobs(app);
+        try {
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        if (GboardSettings.isTrackersDisabled(app)) {
+                            cancelBlockedJobs(app);
+                        }
+                    } catch (Throwable ignored) {}
+                }
+            });
+        } catch (Throwable ignored) {}
     }
 
     /**

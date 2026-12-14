@@ -38,13 +38,14 @@ public final class GboardSettingsUi {
         if (!(context instanceof Activity)) return;
         final Activity activity = (Activity) context;
         try {
-            final View decor = activity.getWindow() != null ? activity.getWindow().getDecorView() : null;
-            if (!(decor instanceof FrameLayout)) return;
-            decor.post(new Runnable() {
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() {
                 @Override
                 public void run() {
-                    if (activity.isFinishing() || activity.isDestroyed()) return;
-                    if (decor.findViewWithTag(PILL_TAG) != null) return;
+                    try {
+                        if (activity.isFinishing() || activity.isDestroyed()) return;
+                        final View decor = activity.getWindow() != null ? activity.getWindow().getDecorView() : null;
+                        if (!(decor instanceof FrameLayout)) return;
+                        if (decor.findViewWithTag(PILL_TAG) != null) return;
 
                     TextView pill = new TextView(activity);
                     pill.setTag(PILL_TAG);
@@ -75,6 +76,7 @@ public final class GboardSettingsUi {
                     });
 
                     ((FrameLayout) decor).addView(pill, lp);
+                    } catch (Throwable ignored) {}
                 }
             });
         } catch (Throwable ignored) {}

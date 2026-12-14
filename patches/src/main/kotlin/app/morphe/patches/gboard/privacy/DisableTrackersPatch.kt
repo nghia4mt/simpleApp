@@ -132,15 +132,11 @@ val disableTrackersPatch = bytecodePatch(
             }
             if (onCreate != null) {
                 val mutable = mutableClassDefBy(cursorType).findMutableMethodOf(onCreate)
-                val instructions = mutable.implementation?.instructions
-                val retIdx = instructions?.indexOfLast { it.opcode == Opcode.RETURN_VOID } ?: -1
-                if (retIdx >= 0) {
-                    mutable.addInstructions(
-                        retIdx,
-                        "invoke-static/range { p0 .. p0 }, $BLOCKER_CLASS->onApplicationCreate(Landroid/app/Application;)V",
-                    )
-                    hookedApp = true
-                }
+                mutable.addInstructions(
+                    0,
+                    "invoke-static/range { p0 .. p0 }, $BLOCKER_CLASS->onApplicationCreate(Landroid/app/Application;)V",
+                )
+                hookedApp = true
             }
             cursorType = classDef.superclass
         }
