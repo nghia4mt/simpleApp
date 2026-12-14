@@ -22,7 +22,6 @@ import app.morphe.patches.tiktok.misc.absettings.appAbClass
 import app.morphe.patches.tiktok.misc.absettings.methodsOfShape
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
 import app.morphe.patches.tiktok.misc.settings.SettingsStatusLoadFingerprint
-import app.morphe.patches.tiktok.misc.settings.isTikTokLite
 import app.morphe.patches.tiktok.misc.settings.settingsPatch
 import app.morphe.patches.tiktok.misc.theme.declaredVersions
 import app.morphe.patches.tiktok.shared.callThroughLocals
@@ -298,20 +297,9 @@ val feedTabNavigationPatch = bytecodePatch(
     category("Settings")
     dependsOn(settingsPatch, sharedExtensionPatch)
 
-    compatibleWith(*AppCompatibilities.tiktokAndLite())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
-        // TikTok Lite (#629) has its own two tab lists and none of the hooks below: both lists go
-        // through the same filter and switches as TikTok's, with For You, Home and Me kept.
-        if (isTikTokLite(packageMetadata.packageName)) {
-            LiteTopTabsFingerprint.method.filterLiteTopTabs()
-            LiteBottomTabsFingerprint.method.filterLiteBottomTabs()
-            SettingsStatusLoadFingerprint.method.addInstruction(
-                0,
-                "invoke-static {}, Lapp/morphe/extension/tiktok/settings/SettingsStatus;->enableLiteFeedTabs()V",
-            )
-            return@execute
-        }
         // The bottom tab names are found before anything is written, since a patch that fails
         // part way keeps what it wrote. On a declared build BottomTabLabelsAnchorsTest holds
         // them, so a miss there fails the patch; on any other build it leaves just the names out.

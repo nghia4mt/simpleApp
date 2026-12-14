@@ -11,7 +11,6 @@ import java.util.Locale;
 import java.util.Set;
 
 import app.morphe.extension.tiktok.blockauthor.Reflect;
-import app.morphe.extension.tiktok.feed.LiteVideoRegion;
 import app.morphe.extension.tiktok.settings.L10n;
 import app.morphe.extension.tiktok.settings.Settings;
 import app.morphe.extension.tiktok.settings.SettingsStatus;
@@ -91,9 +90,6 @@ public final class RegionFilter implements IFilter {
     @Override
     public boolean getFiltered(Aweme item) {
         String region = Reflect.string(item, "getRegion", "region");
-        // TikTok Lite's Aweme has no region, so neither list ever matched there (#657, #670).
-        // Its JSON carries one, which LiteVideoRegion keeps where Gson would skip it.
-        if (region == null && SettingsStatus.liteVideoRegionEnabled) region = LiteVideoRegion.region(item);
         if (region == null) return false;
 
         String code = region.trim().toUpperCase(Locale.ROOT);

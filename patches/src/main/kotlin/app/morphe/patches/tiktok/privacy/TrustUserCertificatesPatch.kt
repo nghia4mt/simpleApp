@@ -47,7 +47,7 @@ val trustUserCertificatesPatch = patch(
     default = false,
 ) {
     category("Privacy")
-    compatibleWith(*AppCompatibilities.tiktokAndLite())
+    compatibleWith(*AppCompatibilities.tiktok())
     dependsOn(buildDetailsPatch)
 
     execute {

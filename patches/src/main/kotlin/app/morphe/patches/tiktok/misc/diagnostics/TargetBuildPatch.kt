@@ -28,14 +28,6 @@ internal val TARGET_BUILD_ANCHORS = listOf(
 /** The APKMirror files that carry the supported compile, as the refusal names them. */
 internal const val TARGET_BUILD_FILES = "the bundle (.apkm) or the APK marked arm64-v8a + armeabi-v7a"
 
-/**
- * The anchors for one app. TikTok Lite (#48) is compiled apart from TikTok, so TikTok's names
- * mean nothing there, and no Lite patch calls a method by its obfuscated name yet: a Lite build
- * has nothing to check until one does.
- */
-internal fun targetBuildAnchors(packageName: String): List<String> =
-    if (packageName == AppCompatibilities.TIKTOK_LITE_PACKAGE) emptyList() else TARGET_BUILD_ANCHORS
-
 /** The TikTok anchors this APK doesn't define, by class and exact method signature. */
 internal fun missingTargetAnchors(lookup: (String) -> ClassDef?): List<String> =
     missingTargetAnchors(TARGET_BUILD_ANCHORS, lookup)
@@ -64,7 +56,7 @@ internal fun checkTargetBuild(version: String?, anchors: List<String>, lookup: (
 /** Runs first under the shared extension, so the wrong compile stops before any patch touches it. */
 internal val targetBuildPatch = patch {
     execute {
-        checkTargetBuild(packageMetadata.versionName, targetBuildAnchors(packageMetadata.packageName)) {
+        checkTargetBuild(packageMetadata.versionName, TARGET_BUILD_ANCHORS) {
             classDefByOrNull(it)
         }
     }

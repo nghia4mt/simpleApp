@@ -20,7 +20,6 @@ import app.morphe.patches.tiktok.interaction.engagement.ProfileGridHolderBindFin
 import app.morphe.patches.tiktok.interaction.engagement.profileGridCountPatch
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
 import app.morphe.patches.tiktok.misc.settings.SettingsStatusLoadFingerprint
-import app.morphe.patches.tiktok.misc.settings.isTikTokLite
 import app.morphe.patches.tiktok.misc.settings.settingsPatch
 import app.morphe.util.ControlFlow
 import app.morphe.util.getReference
@@ -55,20 +54,12 @@ val alwaysShowPublishDatePatch = bytecodePatch(
     default = true,
 ) {
     category("Feed")
-    // The grid cell's count comes with the grid patch, which Show engagement rate shares. Lite's
-    // author row is hooked once for this and Show author region.
-    dependsOn(settingsPatch, sharedExtensionPatch, profileGridCountPatch, liteAuthorRowPatch)
+    // The grid cell's count comes with the grid patch, which Show engagement rate shares.
+    dependsOn(settingsPatch, sharedExtensionPatch, profileGridCountPatch)
 
-    compatibleWith(*AppCompatibilities.tiktokAndLite())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
-        if (isTikTokLite(packageMetadata.packageName)) {
-            showPublishDateOnLite()
-            // Lite's grid dates can be written the way its author row writes its own (#588).
-            fillTikTokDateStub(liteAuthorRow().tikTokDateWriter())
-            return@execute
-        }
-
         SettingsStatusLoadFingerprint.method.addInstruction(
             0,
             "invoke-static {}, " +

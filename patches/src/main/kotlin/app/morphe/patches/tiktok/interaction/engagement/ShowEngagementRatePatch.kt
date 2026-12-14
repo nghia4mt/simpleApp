@@ -10,7 +10,6 @@ import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.packageMetadata
-import app.morphe.patches.tiktok.misc.settings.isTikTokLite
 import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.interaction.authorregion.authorRowPatch
@@ -328,13 +327,6 @@ internal val profileGridCountPatch = bytecodePatch {
     dependsOn(sharedExtensionPatch)
 
     execute {
-        // TikTok Lite's profile grids are its own (#502), with one cell bind that sets the count
-        // (#588).
-        if (isTikTokLite(packageMetadata.packageName)) {
-            val cell = liteProfileGridBind()
-            cell.hookLiteGridCount(planLiteGridCount(cell))
-            return@execute
-        }
         ProfileGridBindFingerprint.method.apply {
             if (AccessFlags.STATIC.isSet(accessFlags)) {
                 throw PatchException("$WHAT: the profile grid bind is static.")

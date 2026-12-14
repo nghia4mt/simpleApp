@@ -16,11 +16,9 @@ import app.morphe.patcher.patch.packageMetadata
 import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.interaction.blockauthor.blockAuthorPatch
-import app.morphe.patches.tiktok.interaction.publishdate.liteAuthorRowPatch
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
 import app.morphe.patches.tiktok.misc.inbox.MainActivityOnCreateFingerprint
 import app.morphe.patches.tiktok.misc.settings.SettingsStatusLoadFingerprint
-import app.morphe.patches.tiktok.misc.settings.isTikTokLite
 import app.morphe.patches.tiktok.misc.settings.settingsPatch
 
 private const val EXTENSION_CLASS_DESCRIPTOR =
@@ -66,9 +64,6 @@ internal val authorRowPatch = bytecodePatch {
     dependsOn(sharedExtensionPatch, blockAuthorPatch)
 
     execute {
-        // TikTok Lite has neither activity's row. Show author region writes the country into
-        // Lite's own author row there (#502).
-        if (isTikTokLite(packageMetadata.packageName)) return@execute
         // p0 is the activity. /range because a parameter register is usually above v15.
         listOf(MainActivityOnCreateFingerprint, DetailActivityOnCreateFingerprint).forEach {
             it.method.addInstruction(
@@ -87,11 +82,9 @@ val showAuthorRegionPatch = bytecodePatch(
         "Starts off. Turn it on in simpleApp settings > Feed screen.",
 ) {
     category("Feed")
-    // Lite's author row is hooked once for this and Always show publish date, and Lite's country
-    // is kept once for this and the Feed filter.
-    dependsOn(settingsPatch, sharedExtensionPatch, authorRowPatch, liteAuthorRowPatch, liteVideoRegionPatch)
+    dependsOn(settingsPatch, sharedExtensionPatch, authorRowPatch)
 
-    compatibleWith(*AppCompatibilities.tiktokAndLite())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         SettingsStatusLoadFingerprint.method.addInstruction(
@@ -99,7 +92,6 @@ val showAuthorRegionPatch = bytecodePatch(
             "invoke-static {}, " +
                 "Lapp/morphe/extension/tiktok/settings/SettingsStatus;->enableAuthorRegion()V",
         )
-        if (isTikTokLite(packageMetadata.packageName)) return@execute
         SettingsStatusLoadFingerprint.method.addInstruction(
             0,
             "invoke-static {}, " +

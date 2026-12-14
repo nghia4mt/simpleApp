@@ -353,28 +353,23 @@ private fun settingsIconResourceId(): Int {
 val settingsPatch = bytecodePatch(
     name = "Settings",
     description = "Adds the simpleApp settings page to TikTok, at the top of Settings and " +
-        "privacy. Pressing and holding For You at the top of the feed opens it too. In TikTok " +
-        "Lite, it's the first row in the menu at the top of your profile, and pressing and " +
-        "holding the app's icon offers Open simpleApp settings. That page is where " +
+        "privacy. Pressing and holding For You at the top of the feed opens it too. That page is where " +
         "you turn simpleApp's features on and off, and pick any of TikTok's own Settings and " +
         "privacy rows to hide. Works as soon as you patch it in, with no switch.",
     default = true,
 ) {
     category("Settings")
-    dependsOn(sharedExtensionPatch, forYouShowRepairPatch, managerQueryPatch, ownSettingsActivityPatch)
+    dependsOn(sharedExtensionPatch, forYouShowRepairPatch, managerQueryPatch)
 
-    compatibleWith(*AppCompatibilities.tiktokAndLite())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
-        if (isTikTokLite(packageMetadata.packageName)) {
-            hostSettingsInOwnActivity()
-        } else {
-            // First, before any other write: TikTok's own crash recovery would delete what this
-            // screen saves.
-            keepHushfeedPreferenceFiles(
-                LaunchCrashKeepListFingerprint.method,
-                LaunchCrashKeepListFingerprint.classDef.methods,
-            )
+        // First, before any other write: TikTok's own crash recovery would delete what this
+        // screen saves.
+        keepHushfeedPreferenceFiles(
+            LaunchCrashKeepListFingerprint.method,
+            LaunchCrashKeepListFingerprint.classDef.methods,
+        )
 
             val initializeSettingsMethodDescriptor =
                 "$SETTINGS_EXTENSION_CLASS_DESCRIPTOR->initialize(" +
@@ -440,7 +435,6 @@ val settingsPatch = bytecodePatch(
             } else {
                 addHushfeedRowAtOpenDebug()
             }
-        }
         registerForBuildDetails("enableSettings")
     }
 }

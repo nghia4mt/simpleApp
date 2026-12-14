@@ -32,7 +32,7 @@ val changeAppNamePatch = patch(
     default = false,
 ) {
     category("Interface")
-    compatibleWith(*AppCompatibilities.tiktokAndLite())
+    compatibleWith(*AppCompatibilities.tiktok())
     dependsOn(buildDetailsPatch)
     val appName by stringOption(
         key = "appName",

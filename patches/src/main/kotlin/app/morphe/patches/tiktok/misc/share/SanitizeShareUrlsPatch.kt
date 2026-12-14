@@ -16,7 +16,6 @@ import app.morphe.util.addInstructionsWithLabels
 import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
 import app.morphe.patches.tiktok.misc.settings.SettingsStatusLoadFingerprint
-import app.morphe.patches.tiktok.misc.settings.isTikTokLite
 import app.morphe.patches.tiktok.misc.settings.settingsPatch
 import app.morphe.patches.tiktok.shared.requireLocals
 import app.morphe.patches.tiktok.shared.requireRegisters
@@ -41,10 +40,9 @@ internal fun Method.parameterRegister(index: Int): Int =
         parameterTypes.take(index).sumOf { widthOf(it.toString()) }
 
 /**
- * A share link builder and the register its link comes in. [buildsWhenLeft] is for TikTok Lite's
- * builders, which go on and make TikTok's short link when the extension leaves the link alone.
+ * A share link builder and the register its link comes in.
  */
-internal class ShareLinkSite(val method: MutableMethod, val urlRegister: Int, val buildsWhenLeft: Boolean)
+internal class ShareLinkSite(val method: MutableMethod, val urlRegister: Int)
 
 /** TikTok's builder, which takes the link second. Nothing is written. */
 internal fun tikTokShareLinkSite(method: MutableMethod): ShareLinkSite {
@@ -56,50 +54,23 @@ internal fun tikTokShareLinkSite(method: MutableMethod): ShareLinkSite {
     }
     // The rewrite returns at once, so v0 may be a parameter; the frame has to hold it.
     method.requireRegisters(WHAT, 1)
-    return ShareLinkSite(method, method.parameterRegister(1), buildsWhenLeft = false)
-}
-
-/**
- * TikTok Lite's two builders (#588), which take the link first. Nothing is written. Each goes on
- * to build the link when the extension leaves it alone, so v0 has to be a local of its own.
- */
-internal fun liteShareLinkSites(methods: List<MutableMethod>): List<ShareLinkSite> {
-    if (methods.size != 2) {
-        throw PatchException("$WHAT: expected TikTok Lite's two share link builders, found ${methods.size}.")
-    }
-    return methods.map { method ->
-        method.requireLocals(WHAT, 1)
-        ShareLinkSite(method, method.parameterRegister(0), buildsWhenLeft = true)
-    }
+    return ShareLinkSite(method, method.parameterRegister(1))
 }
 
 /**
  * The link goes through the extension at the top of the builder. TikTok's builder returns what
- * comes back. Lite's returns it too unless it's null, and then builds the link as it always did.
+ * comes back.
  */
 internal fun ShareLinkSite.hook() {
     // Range form: a parameter of a large frame sits past v15.
     val url = "{v$urlRegister .. v$urlRegister}"
-    if (!buildsWhenLeft) {
-        method.addInstructions(
-            0,
-            """
-                invoke-static/range $url, $EXTENSION_CLASS_DESCRIPTOR->rewriteShareUrl(Ljava/lang/String;)Ljava/lang/String;
-                move-result-object v0
-                return-object v0
-            """,
-        )
-        return
-    }
-    method.addInstructionsWithLabels(
+    method.addInstructions(
         0,
         """
-            invoke-static/range $url, $EXTENSION_CLASS_DESCRIPTOR->rewriteLiteShareUrl(Ljava/lang/String;)Ljava/lang/String;
+            invoke-static/range $url, $EXTENSION_CLASS_DESCRIPTOR->rewriteShareUrl(Ljava/lang/String;)Ljava/lang/String;
             move-result-object v0
-            if-eqz v0, :build_share_link
             return-object v0
         """,
-        ExternalLabel("build_share_link", method.getInstruction(0)),
     )
 }
 
@@ -114,21 +85,17 @@ val sanitizeShareUrlsPatch = bytecodePatch(
     category("Interaction")
     dependsOn(settingsPatch, sharedExtensionPatch)
 
-    compatibleWith(*AppCompatibilities.tiktokAndLite())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         // Everything is found and checked before anything is written.
-        val sites = if (isTikTokLite(packageMetadata.packageName)) {
-            liteShareLinkSites(LiteShareLinkFingerprint.matchAllOrNull().orEmpty().map { it.method })
-        } else {
-            listOf(tikTokShareLinkSite(ShareUrlTrackerFingerprint.method))
-        }
+        val site = tikTokShareLinkSite(ShareUrlTrackerFingerprint.method)
 
         SettingsStatusLoadFingerprint.method.addInstruction(
             0,
             "invoke-static {}, " +
                 "Lapp/morphe/extension/tiktok/settings/SettingsStatus;->enableSanitizeShareUrls()V",
         )
-        sites.forEach { it.hook() }
+        site.hook()
     }
 }

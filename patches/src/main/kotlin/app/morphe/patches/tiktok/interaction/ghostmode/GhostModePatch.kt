@@ -25,7 +25,6 @@ import app.morphe.patches.tiktok.misc.theme.declaredVersions
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
 import app.morphe.patches.tiktok.misc.navigation.MainNewIntentFingerprint
 import app.morphe.patches.tiktok.misc.settings.SettingsStatusLoadFingerprint
-import app.morphe.patches.tiktok.misc.settings.isTikTokLite
 import app.morphe.patches.tiktok.misc.settings.settingsPatch
 import app.morphe.patches.tiktok.promobanners.ProfileConversionFingerprint
 import app.morphe.patches.tiktok.shared.guardAtEntry
@@ -705,14 +704,9 @@ val ghostModePatch = bytecodePatch(
     category("Privacy")
     dependsOn(settingsPatch, sharedExtensionPatch)
 
-    compatibleWith(*AppCompatibilities.tiktokAndLite())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
-        if (isTikTokLite(packageMetadata.packageName)) {
-            ghostModeOnLite()
-            return@execute
-        }
-
         // Worked out before the first write, so a build that moved TikTok's network lancet
         // fails Ghost mode by name with nothing written.
         val lancets = classDefByOrNull(CALL_SERVER_INTERCEPTOR)?.methods

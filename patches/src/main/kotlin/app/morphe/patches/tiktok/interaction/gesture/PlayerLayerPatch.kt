@@ -11,7 +11,6 @@ import app.morphe.patcher.patch.packageMetadata
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
-import app.morphe.patches.tiktok.misc.settings.isTikTokLite
 import app.morphe.patches.tiktok.shared.callThroughLocals
 import app.morphe.patches.tiktok.shared.objectIn
 import app.morphe.patches.tiktok.shared.valueIn
@@ -156,7 +155,6 @@ internal val playerLayerPatch = bytecodePatch {
     dependsOn(sharedExtensionPatch)
 
     execute {
-        if (isTikTokLite(packageMetadata.packageName)) return@execute
         // p0 is the TTPlayerSurface, p1 the parent SurfaceControl, then width, height, visible.
         PlayerLayerReparentFingerprint.method.addInstruction(
             0,

@@ -15,7 +15,6 @@ import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.packageMetadata
 import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
-import app.morphe.patches.tiktok.misc.settings.isTikTokLite
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.interaction.blockauthor.blockAuthorPatch
@@ -130,23 +129,13 @@ val doubleTapPatch = bytecodePatch(
     description = "Lets a double tap on a video do nothing, open its comments, copy the link, save " +
         "the sound or the frame on screen, name the song with Shazam, speed the video up, jump back or " +
         "forward, or set a sleep timer instead of liking it, so you don't like videos by accident. " +
-        "Each corner of the video can get its own action too. In TikTok Lite, a double tap can do nothing " +
-        "instead of liking. Starts off. Pick an action in simpleApp settings > Feed screen.",
+        "Each corner of the video can get its own action too. Starts off. Pick an action in simpleApp settings > Feed screen.",
 ) {
     category("Interaction")
-    compatibleWith(*AppCompatibilities.tiktokAndLite())
+    compatibleWith(*AppCompatibilities.tiktok())
     // The frame save the gestures offer reads the player's own layer where it draws into one.
     dependsOn(settingsPatch, sharedExtensionPatch, blockAuthorPatch, playerLayerPatch)
     execute {
-        // TikTok Lite (#631) has none of the routes below: each of its feed double tap listeners
-        // asks the extension, which offers TikTok's default or nothing there.
-        if (isTikTokLite(packageMetadata.packageName)) {
-            liteDoubleTapListeners(LiteDoubleTapFingerprint.matchAllOrNull().orEmpty().map { it.method })
-                .forEach { it.hookLiteDoubleTap() }
-            SettingsStatusLoadFingerprint.method.addInstruction(0,
-                "invoke-static {}, Lapp/morphe/extension/tiktok/settings/SettingsStatus;->enableLiteDoubleTap()V")
-            return@execute
-        }
         doubleTapRouteMethods.forEach { (owner, name) ->
             doubleTapRoute(owner, name).method.apply {
                 requireLocals("Double tap", 1)

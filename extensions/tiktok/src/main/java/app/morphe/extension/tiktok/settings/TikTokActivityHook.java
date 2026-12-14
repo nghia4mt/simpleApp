@@ -83,15 +83,6 @@ public class TikTokActivityHook {
         if (showSettingsRow()) rows.add(row);
     }
 
-    /**
-     * Whether the page opens in Hushfeed's own {@link HushfeedSettingsActivity} rather than in
-     * TikTok's ad personalisation screen. The Settings patch turns it on for TikTok Lite (#48),
-     * which has no such screen.
-     */
-    static boolean ownSettingsActivity() {
-        return false;
-    }
-
     /** TikTok's ad personalisation screen, which the Settings patch hooks to show the page. */
     public static boolean initialize(AdPersonalizationActivity base) {
         return initialize((Activity) base);
@@ -245,8 +236,7 @@ public class TikTokActivityHook {
     private static void startSettingsActivity(String section, String settingKey, String page) {
         Context appContext = Utils.getContext();
         if (appContext != null) {
-            Intent intent = new Intent(appContext,
-                    ownSettingsActivity() ? HushfeedSettingsActivity.class : AdPersonalizationActivity.class);
+            Intent intent = new Intent(appContext, AdPersonalizationActivity.class);
             intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             intent.setAction(SETTINGS_ACTION);
             intent.putExtra(SETTINGS_EXTRA, true);

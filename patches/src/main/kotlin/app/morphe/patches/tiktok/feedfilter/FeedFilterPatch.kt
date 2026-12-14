@@ -21,14 +21,12 @@ import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.util.removeFlags
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patches.shared.compat.AppCompatibilities
-import app.morphe.patches.tiktok.interaction.authorregion.liteVideoRegionPatch
 import app.morphe.patches.tiktok.misc.extension.MainActivityOnCreateFingerprint
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
 import app.morphe.patches.tiktok.misc.navigation.MainNewIntentFingerprint
 import app.morphe.patches.tiktok.misc.navigation.writes
 import app.morphe.patches.tiktok.misc.optimizer.isBranchTarget
 import app.morphe.patches.tiktok.misc.settings.SettingsStatusLoadFingerprint
-import app.morphe.patches.tiktok.misc.settings.isTikTokLite
 import app.morphe.patches.tiktok.misc.settings.settingsPatch
 import app.morphe.patches.tiktok.misc.theme.declaredVersions
 import app.morphe.patches.tiktok.privacy.invokeSitesOf
@@ -89,20 +87,11 @@ val feedFilterPatch = bytecodePatch(
     default = true,
 ) {
     category("Feed")
-    // On TikTok Lite the country lists read the country Lite's Gson would skip (#657, #670).
-    dependsOn(settingsPatch,
-        sharedExtensionPatch,
-        liteVideoRegionPatch,
-    )
+    dependsOn(settingsPatch, sharedExtensionPatch)
 
-    compatibleWith(*AppCompatibilities.tiktokAndLite())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
-        if (isTikTokLite(packageMetadata.packageName)) {
-            filterLiteFeed()
-            return@execute
-        }
-
         // Enables the feed filter extension after settings were loaded, and the rows for what only
         // this branch hooks: search, Friends, Following, offline videos, the count and the views
         // around a video. TikTok Lite's branch above filters the feed's items only (#48).

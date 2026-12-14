@@ -4,7 +4,7 @@ Minimal personal [Morphe](https://morphe.software/) patch bundle for TikTok, foc
 
 ## Target App
 
-- **Package**: `com.zhiliaoapp.musically` (TikTok)
+- **Package**: `com.zhiliaoapp.musically` (Global TikTok only)
 - **Version**: `48.2.1` (`2024802010`, `nodpi`, `arm64-v8a + armeabi-v7a` plain `.apk`)
 
 ## Included Features
