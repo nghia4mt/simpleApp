@@ -13,7 +13,7 @@ import app.morphe.patcher.Patcher
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.shared.misc.extension.localBundleFile
-import app.morphe.patches.tiktok.misc.optimizer.StripSummary
+import app.morphe.patches.tiktok.shared.StripSummary
 import java.io.File
 import java.net.URL
 import java.util.Locale

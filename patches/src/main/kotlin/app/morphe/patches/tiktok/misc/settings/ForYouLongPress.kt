@@ -8,8 +8,8 @@ import app.morphe.patcher.patch.classDefByOrNull
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.packageMetadata
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
-import app.morphe.patches.tiktok.misc.navigation.isTopTabLayoutConstructor
-import app.morphe.patches.tiktok.misc.navigation.writes
+import app.morphe.patches.tiktok.shared.isTopTabLayoutConstructor
+import app.morphe.patches.tiktok.shared.writes
 import app.morphe.util.addInstructions
 import app.morphe.util.findFreeRegister
 import app.morphe.util.findMutableMethodOf

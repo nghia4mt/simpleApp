@@ -10,8 +10,8 @@ import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.smali.ExternalLabel
-import app.morphe.patches.tiktok.misc.comment.STICKER_API
-import app.morphe.patches.tiktok.misc.comment.isSavedStickersRead
+import app.morphe.patches.tiktok.shared.STICKER_API
+import app.morphe.patches.tiktok.shared.isSavedStickersRead
 import app.morphe.util.addInstructions
 import app.morphe.util.addInstructionsWithLabels
 import com.android.tools.smali.dexlib2.AccessFlags

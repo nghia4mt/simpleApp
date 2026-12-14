@@ -237,16 +237,14 @@ public class TikTokPreferenceFragment extends AbstractPreferenceFragment {
         /** Whether the bundle carries the patches behind this page. */
         boolean isAvailable() {
             switch (this) {
-                case FEED_FILTER: return FeedFilterPreferenceCategory.isAvailable();
                 case PLAYBACK: return PlaybackPreferenceCategory.isAvailable();
                 case DOWNLOADS: return DownloadsPreferenceCategory.isAvailable();
                 case PRIVACY: return PrivacyPreferenceCategory.isAvailable();
-                case BEHAVIOR: return ExtensionPreferenceCategory.isAvailable();
                 // Pause simpleApp lives here, so the page is there whatever the bundle carries.
                 case DIAGNOSTICS:
-                case LOOK:
                 case BACKUP:
                     return true;
+                case FEED_FILTER:
                 case FEED_NAVIGATION:
                 case INTERFACE:
                 case SCREEN_TIME:
@@ -254,6 +252,8 @@ public class TikTokPreferenceFragment extends AbstractPreferenceFragment {
                 case SHARE:
                 case INBOX:
                 case REGION:
+                case BEHAVIOR:
+                case LOOK:
                 default:
                     return false;
             }

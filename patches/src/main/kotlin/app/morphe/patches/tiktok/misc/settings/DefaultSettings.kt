@@ -56,17 +56,8 @@ internal val defaultSettingsCatalog: JsonObject by lazy {
 
 private val DEFAULT_ON_PRIVACY_KEYS = setOf(
     "disable_analytics",
-    "stop_ai_profiling",
-    "block_contact_list",
-    "block_installed_apps",
-    "block_location",
-    "block_clipboard_reads",
-    "hide_vpn",
-    "block_advertising_id",
-    "hide_root",
-    "block_webview_js_interfaces",
-    "block_motion_sensors",
-    "stop_benchmark_runs",
+    "down_watermark",
+    "ghost_mode",
 )
 
 private fun PatchDefinition.addDefaultSettings(patchName: String) {

@@ -9,7 +9,7 @@ import app.morphe.patcher.patch.classDefByOrNull
 import app.morphe.patcher.patch.packageMetadata
 import app.morphe.patcher.patch.patch
 import app.morphe.patches.shared.compat.AppCompatibilities
-import app.morphe.patches.tiktok.misc.inbox.TOKEN_RESULT
+import app.morphe.patches.tiktok.shared.TOKEN_RESULT
 import com.android.tools.smali.dexlib2.iface.ClassDef
 
 /**
