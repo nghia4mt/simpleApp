@@ -58,6 +58,7 @@ private val DEFAULT_ON_PRIVACY_KEYS = setOf(
     "disable_analytics",
     "down_watermark",
     "ghost_mode",
+    "stop_video_looping",
 )
 
 private fun PatchDefinition.addDefaultSettings(patchName: String) {

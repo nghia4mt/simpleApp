@@ -14,6 +14,7 @@ Minimal personal [Morphe](https://morphe.software/) patch bundle for TikTok, foc
   - `Disable telemetry` (stops TikTok sending usage statistics and crash reports; enabled by default)
 - **Playback**:
   - `Play original audio` (plays videos and mini dramas with their original audio instead of TikTok's AI dub)
+  - `Stop video looping` (stops a video at its end instead of playing it again; enabled by default)
 - **Downloads**:
   - `Downloads` (watermark-free video/photo saves; enabled by default)
 - **Settings UI**:
