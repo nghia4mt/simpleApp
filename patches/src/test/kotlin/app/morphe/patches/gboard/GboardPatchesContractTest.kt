@@ -14,7 +14,7 @@ class GboardPatchesContractTest {
     fun `gboard patches declare official compatibility target and signers`() {
         val compat = AppCompatibilities.gboard().single()
         assertEquals("com.google.android.inputmethod.latin", compat.packageName)
-        assertTrue(compat.signatures.isNotEmpty())
+        assertTrue(!compat.signatures.isNullOrEmpty())
         assertTrue(compat.targets.any { it.version == AppCompatibilities.GBOARD_1883_VERSION_NAME })
     }
 
