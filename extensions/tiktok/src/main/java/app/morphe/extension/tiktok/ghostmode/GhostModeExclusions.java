@@ -818,8 +818,11 @@ public final class GhostModeExclusions {
             }
         }
         List<Friend> merged = new ArrayList<>(byUid.values());
-        Collections.sort(merged, Comparator.comparing(
-                f -> (f.nickname.isEmpty() ? f.entryValue() : f.nickname).toLowerCase(Locale.ROOT)));
+        Collections.sort(merged, (a, b) -> {
+            String ka = (a.nickname.isEmpty() ? a.entryValue() : a.nickname).toLowerCase(Locale.ROOT);
+            String kb = (b.nickname.isEmpty() ? b.entryValue() : b.nickname).toLowerCase(Locale.ROOT);
+            return ka.compareTo(kb);
+        });
         return merged;
     }
 
@@ -907,8 +910,11 @@ public final class GhostModeExclusions {
                 }
             }
             List<Friend> result = new ArrayList<>(mutuals.isEmpty() ? all.values() : mutuals.values());
-            Collections.sort(result, Comparator.comparing(
-                    f -> (f.nickname.isEmpty() ? f.entryValue() : f.nickname).toLowerCase(Locale.ROOT)));
+            Collections.sort(result, (a, b) -> {
+                String ka = (a.nickname.isEmpty() ? a.entryValue() : a.nickname).toLowerCase(Locale.ROOT);
+                String kb = (b.nickname.isEmpty() ? b.entryValue() : b.nickname).toLowerCase(Locale.ROOT);
+                return ka.compareTo(kb);
+            });
             return result;
         } catch (RuntimeException unreadable) {
             Logger.printDebug(() -> "Ghost mode exclusions: friends list unreadable");
