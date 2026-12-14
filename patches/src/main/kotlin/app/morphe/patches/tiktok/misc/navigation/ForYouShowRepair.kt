@@ -29,6 +29,8 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
 
 private const val REPAIR = "Lapp/morphe/extension/tiktok/navigation/ForYouShowRepair;"
+private const val FOR_YOU_FRAGMENT = "Lcom/ss/android/ugc/aweme/feed/ui/FeedRecommendFragment;"
+private const val HOX = "Lcom/bytedance/hox/Hox;"
 private const val BUNDLE = "Landroid/os/Bundle;"
 private const val STRING = "Ljava/lang/String;"
 private const val LISTENERS = "Ljava/util/concurrent/CopyOnWriteArrayList;"
