@@ -32,18 +32,26 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
-      - name: Run unit tests (Gboard extension & Patches)
-        env:
-          GITHUB_ACTOR: ${{ github.actor }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./gradlew :extensions:gboard:test :patches:test --no-daemon -Pgpr.user="${{ github.actor }}" -Pgpr.key="${{ secrets.GITHUB_TOKEN }}"
-
-      - name: Build Morphe patch bundle
+      - name: Run unit tests & build Morphe patch bundle
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SIMPLEAPP_BUNDLE_SIGNING_KEY: ${{ secrets.SIMPLEAPP_BUNDLE_SIGNING_KEY }}
-        run: ./gradlew build :patches:buildAndroid --no-daemon -Pgpr.user="${{ github.actor }}" -Pgpr.key="${{ secrets.GITHUB_TOKEN }}"
+        run: |
+          for attempt in 1 2 3; do
+            echo "=== Attempt $attempt: unit tests + build ==="
+            if ./gradlew :extensions:gboard:test :patches:test build :patches:buildAndroid \
+              --no-daemon \
+              -Pgpr.user="${{ github.actor }}" \
+              -Pgpr.key="${{ secrets.GITHUB_TOKEN }}"; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Gradle failed (possible transient Maven 429); retrying in 20s..."
+              sleep 20
+            fi
+          done
+          exit 1
 
       - name: Verify bundle DEX payloads, Java 17 class floor, metadata & signature
         env:
