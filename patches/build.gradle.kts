@@ -54,7 +54,7 @@ group = "app.morphe"
 patches {
     about {
         name = "simpleApp"
-        description = "Personal minimal TikTok patches (anti-tracker & watermark-free downloads)"
+        description = "Personal minimal patches for TikTok 48.2.1 & Gboard (anti-tracker, text shortcuts, watermark-free downloads)"
         source = "https://github.com/nghia4mt/simpleApp"
         author = "nghia4mt"
         contact = ""

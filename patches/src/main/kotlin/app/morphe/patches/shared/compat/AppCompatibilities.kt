@@ -49,6 +49,19 @@ internal object AppCompatibilities {
         ),
     )
 
+    private const val GBOARD_COLOR = 0x1A73E8
+
+    /** Gboard's package name. */
+    const val GBOARD_PACKAGE = "com.google.android.inputmethod.latin"
+
+    fun gboard(): Array<Compatibility> = arrayOf(
+        Compatibility(
+            name = "Gboard",
+            packageName = GBOARD_PACKAGE,
+            appIconColor = GBOARD_COLOR,
+        ),
+    )
+
     /** Every app the bundle declares, for the checks that cover all of them. */
-    fun declared(): List<Compatibility> = tiktok().toList()
+    fun declared(): List<Compatibility> = tiktok().toList() + gboard().toList()
 }

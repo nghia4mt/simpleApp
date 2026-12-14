@@ -69,7 +69,7 @@ object BundleVerifier {
     }
 
     /** The DEX files every bundle carries: the patches, then the two extensions. */
-    val DEX_PAYLOADS = listOf("classes.dex", "extensions/tiktok.mpe", "extensions/shared.mpe")
+    val DEX_PAYLOADS = listOf("classes.dex", "extensions/tiktok.mpe", "extensions/gboard.mpe", "extensions/shared.mpe")
 
     /** Java 17's class file major version, the newest Morphe patcher 2.1 loads. */
     const val NEWEST_CLASS_MAJOR = 61
