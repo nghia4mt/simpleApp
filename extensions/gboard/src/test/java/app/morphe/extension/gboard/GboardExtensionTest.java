@@ -1,0 +1,104 @@
+package app.morphe.extension.gboard;
+
+import org.junit.Before;
+import org.junit.Test;
+
+import java.util.Arrays;
+import java.util.List;
+
+import app.morphe.extension.gboard.habits.HabitLearner;
+import app.morphe.extension.gboard.settings.GboardSettings;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+public class GboardExtensionTest {
+
+    @Before
+    public void setUp() {
+        HabitLearner.clearAll(null);
+    }
+
+    @Test
+    public void testShortcutsJsonRoundTrip() {
+        List<GboardSettings.ShortcutEntry> input = Arrays.asList(
+                new GboardSettings.ShortcutEntry("ko", "không"),
+                new GboardSettings.ShortcutEntry("dc", "được"),
+                new GboardSettings.ShortcutEntry("addr", "Số 1, \"Hà Nội\"\nViệt Nam")
+        );
+        String json = GboardSettings.encodeJson(input);
+        List<GboardSettings.ShortcutEntry> decoded = GboardSettings.decodeJson(json);
+
+        assertEquals(3, decoded.size());
+        assertEquals("ko", decoded.get(0).shortcut);
+        assertEquals("không", decoded.get(0).phrase);
+        assertEquals("dc", decoded.get(1).shortcut);
+        assertEquals("được", decoded.get(1).phrase);
+        assertEquals("addr", decoded.get(2).shortcut);
+        assertEquals("Số 1, \"Hà Nội\"\nViệt Nam", decoded.get(2).phrase);
+    }
+
+    @Test
+    public void testShortcutValidation() {
+        assertTrue(GboardSettings.isValidShortcutKey("ko"));
+        assertTrue(GboardSettings.isValidShortcutKey("00h"));
+        assertFalse(GboardSettings.isValidShortcutKey(""));
+        assertFalse(GboardSettings.isValidShortcutKey("has space"));
+        assertFalse(GboardSettings.isValidPhrase("   "));
+        assertTrue(GboardSettings.isValidPhrase("không"));
+    }
+
+    @Test
+    public void testHabit25sDelayPreventsLearningDeletedTypo() {
+        long t0 = 10_000L;
+        HabitLearner.recordCommittedWordAt(null, "khogn", " ", true, t0);
+        // Before 25s elapses, user deletes the typo
+        HabitLearner.onWordDeletedAt("khogn", t0 + 2_000L);
+        // Advance past 25s and flush
+        HabitLearner.flushDuePending(t0 + HabitLearner.PENDING_COMMIT_DELAY_MS + 1_000L);
+
+        HabitLearner.StatsSummary stats = HabitLearner.getStats(null);
+        assertEquals("Deleted typo should not be learned", 0, stats.totalWords);
+    }
+
+    @Test
+    public void testHabitDeleteRetypeCreatesAutoCorrectionRule() {
+        long t0 = 50_000L;
+        HabitLearner.recordCommittedWordAt(null, "khogn", " ", true, t0);
+        HabitLearner.onWordDeletedAt("khogn", t0 + 1_500L);
+        HabitLearner.recordCommittedWordAt(null, "không", " ", true, t0 + 3_000L);
+
+        assertEquals("không", HabitLearner.lookupLearnedCorrection(null, "khogn"));
+        assertEquals("Không", HabitLearner.lookupLearnedCorrection(null, "Khogn"));
+        assertEquals("KHÔNG", HabitLearner.lookupLearnedCorrection(null, "KHOGN"));
+        assertNull(HabitLearner.lookupLearnedCorrection(null, "không"));
+    }
+
+    @Test
+    public void testHabitVocabularyNgramsAndSentenceDensity() {
+        long t = 100_000L;
+        HabitLearner.recordCommittedWordAt(null, "xin", " ", true, t);
+        HabitLearner.recordCommittedWordAt(null, "chào", " ", true, t + 100);
+        HabitLearner.recordCommittedWordAt(null, "bạn", ".", true, t + 200);
+        HabitLearner.recordCommittedWordAt(null, "hello", " ", true, t + 300);
+        HabitLearner.recordCommittedWordAt(null, "world", "!", true, t + 400);
+
+        HabitLearner.StatsSummary stats = HabitLearner.getStats(null);
+        assertEquals(2, stats.viWords); // chào, bạn
+        assertEquals(3, stats.enWords); // xin, hello, world
+        assertEquals(5, stats.totalWords);
+        assertEquals(3, stats.ngramCount); // "xin chào", "chào bạn", "hello world"
+        assertEquals(2, stats.bosCount); // "xin", "hello"
+        assertEquals(2, stats.sentencesAnalyzed);
+        assertTrue(stats.avgDensity > 1.4f && stats.avgDensity < 1.6f);
+
+        HabitLearner.deleteWord(null, "hello");
+        assertEquals(4, HabitLearner.getStats(null).totalWords);
+
+        HabitLearner.clearAll(null);
+        assertEquals(0, HabitLearner.getStats(null).totalWords);
+        assertEquals(0, HabitLearner.getStats(null).ngramCount);
+    }
+}

@@ -1,4 +1,4 @@
-name: Build Morphe Patch Bundle
+name: Build & Test Morphe Patch Bundle
 
 on:
   push:
@@ -14,7 +14,8 @@ permissions:
   packages: read
 
 jobs:
-  build:
+  test-worker:
+    name: Pre-publish Test & Verification Worker
     runs-on: ubuntu-latest
 
     steps:
@@ -31,6 +32,12 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
+      - name: Run unit tests (Gboard extension & Patches)
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./gradlew :extensions:gboard:test :patches:test --no-daemon -Pgpr.user="${{ github.actor }}" -Pgpr.key="${{ secrets.GITHUB_TOKEN }}"
+
       - name: Build Morphe patch bundle
         env:
           GITHUB_ACTOR: ${{ github.actor }}
@@ -38,34 +45,100 @@ jobs:
           SIMPLEAPP_BUNDLE_SIGNING_KEY: ${{ secrets.SIMPLEAPP_BUNDLE_SIGNING_KEY }}
         run: ./gradlew build :patches:buildAndroid --no-daemon -Pgpr.user="${{ github.actor }}" -Pgpr.key="${{ secrets.GITHUB_TOKEN }}"
 
-      - name: Verify MorpheSig1 bundle signature
-        if: env.SIMPLEAPP_BUNDLE_SIGNING_KEY != ''
+      - name: Verify bundle DEX payloads, Java 17 class floor, metadata & signature
         env:
           SIMPLEAPP_BUNDLE_SIGNING_KEY: ${{ secrets.SIMPLEAPP_BUNDLE_SIGNING_KEY }}
+          GITHUB_REF: ${{ github.ref }}
         run: |
           python3 - << 'EOF'
-          import glob, sys
-          files = [f for f in glob.glob("patches/build/libs/patches-*.mpp") if not f.endswith(("-javadoc.mpp", "-sources.mpp"))]
+          import glob, json, os, struct, zipfile
+
+          files = [
+              f for f in glob.glob("patches/build/libs/patches-*.mpp")
+              if not f.endswith(("-javadoc.mpp", "-sources.mpp"))
+          ]
           assert len(files) == 1, f"Expected 1 bundle, got {files}"
-          data = open(files[0], "rb").read()
-          end = next((i for i in range(len(data) - 22, max(-1, len(data) - 22 - 0xFFFF - 1), -1)
-                      if data[i:i+4] == b"PK\x05\x06" and (data[i+20] | (data[i+21] << 8)) == len(data) - i - 22), None)
-          assert end is not None, "EOCD not found"
-          comment = data[end+22:].decode("ascii")
-          assert comment.startswith("MorpheSig1 "), f"Missing MorpheSig1 comment: {comment!r}"
-          print("Verified:", comment)
+          bundle_path = files[0]
+
+          # 1. Verify required DEX payloads and Java <= 17 bytecode floor
+          required_dex = [
+              "classes.dex",
+              "extensions/tiktok.mpe",
+              "extensions/gboard.mpe",
+              "extensions/shared.mpe",
+          ]
+          with zipfile.ZipFile(bundle_path, "r") as zf:
+              names = set(zf.namelist())
+              for dex_name in required_dex:
+                  assert dex_name in names, f"Missing DEX payload: {dex_name}"
+                  hdr = zf.read(dex_name)[:100]
+                  assert len(hdr) == 100 and hdr[:4] == b"dex\n", f"Invalid DEX header: {dex_name}"
+                  class_defs = struct.unpack_from("<I", hdr, 96)[0]
+                  assert class_defs > 0, f"Empty DEX payload: {dex_name}"
+                  print(f"OK DEX: {dex_name} ({class_defs} classes)")
+
+              too_new = []
+              for info in zf.infolist():
+                  if info.filename.endswith(".class"):
+                      data = zf.read(info.filename)[:8]
+                      if len(data) == 8 and data[:4] == b"\xca\xfe\xba\xbe":
+                          major = (data[6] << 8) | data[7]
+                          if major > 61:
+                              too_new.append(f"{info.filename} (major {major})")
+              assert not too_new, f"Classes newer than Java 17 (major 61): {too_new[:10]}"
+              print("OK Java class version floor (<= 61)")
+
+          # 2. Verify MorpheSig1 comment signature if signing key is set
+          if os.environ.get("SIMPLEAPP_BUNDLE_SIGNING_KEY"):
+              raw = open(bundle_path, "rb").read()
+              end = next(
+                  (i for i in range(len(raw) - 22, max(-1, len(raw) - 22 - 0xFFFF - 1), -1)
+                   if raw[i:i+4] == b"PK\x05\x06" and (raw[i+20] | (raw[i+21] << 8)) == len(raw) - i - 22),
+                  None,
+              )
+              assert end is not None, "EOCD not found"
+              comment = raw[end+22:].decode("ascii")
+              assert comment.startswith("MorpheSig1 "), f"Missing MorpheSig1 comment: {comment!r}"
+              print("OK Signature:", comment[:48] + "...")
+
+          # 3. Verify patches-bundle.json metadata
+          meta = json.load(open("patches-bundle.json", "r", encoding="utf-8"))
+          for key in ("version", "download_url", "public_key", "description"):
+              assert meta.get(key), f"patches-bundle.json missing {key}"
+          ref = os.environ.get("GITHUB_REF", "")
+          if ref.startswith("refs/tags/v"):
+              tag_ver = ref[len("refs/tags/v"):]
+              assert meta["version"] == tag_ver, (
+                  f"patches-bundle.json version ({meta['version']}) != tag ({tag_ver})"
+              )
+              assert f"/v{tag_ver}/" in meta["download_url"], (
+                  f"patches-bundle.json download_url does not match tag v{tag_ver}"
+              )
+          print(f"OK patches-bundle.json (v{meta['version']})")
           EOF
 
-      - name: Upload .mpp artifact
+      - name: Upload verified .mpp artifact
         uses: actions/upload-artifact@v4
         with:
           name: simpleApp-patches
           path: patches/build/libs/*.mpp
           if-no-files-found: error
 
+  publish:
+    name: Publish GitHub Release
+    needs: test-worker
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download verified .mpp artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: simpleApp-patches
+          path: release-assets
+
       - name: Create GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: patches/build/libs/*.mpp
+          files: release-assets/*.mpp
           generate_release_notes: true

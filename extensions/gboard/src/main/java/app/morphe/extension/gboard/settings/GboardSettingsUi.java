@@ -226,6 +226,49 @@ public final class GboardSettingsUi {
                     }
                 });
 
+        switchesCard.addView(divider(activity, p.border));
+
+        addSwitchRow(
+                activity,
+                p,
+                switchesCard,
+                "Học thói quen từ vựng & tự sửa",
+                "Ghi nhớ từ vựng, cụm N-gram và cặp xoá-gõ-lại cục bộ (chờ 25 giây tránh học từ sai)",
+                GboardSettings.isHabitLearningEnabled(activity),
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                        GboardSettings.setHabitLearningEnabled(activity, isChecked);
+                    }
+                });
+
+        switchesCard.addView(divider(activity, p.border));
+
+        LinearLayout habitsRow = new LinearLayout(activity);
+        habitsRow.setOrientation(LinearLayout.HORIZONTAL);
+        habitsRow.setGravity(Gravity.CENTER_VERTICAL);
+        habitsRow.setPadding(0, dp(activity, 12), 0, dp(activity, 12));
+
+        TextView habitsTitle = new TextView(activity);
+        habitsTitle.setText("Dữ liệu thói quen đã học");
+        habitsTitle.setTextColor(p.textPrimary);
+        habitsTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+        habitsTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        habitsRow.addView(habitsTitle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView habitsAction = buildPillButton(activity, "Xem chi tiết ›", p.accent, p.subtleBtnBg, 12, 6);
+        habitsRow.addView(habitsAction);
+
+        View.OnClickListener openHabits = new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                GboardHabitsUi.showHabitsOverviewDialog(activity);
+            }
+        };
+        habitsRow.setOnClickListener(openHabits);
+        habitsAction.setOnClickListener(openHabits);
+        switchesCard.addView(habitsRow);
+
         body.addView(switchesCard, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 

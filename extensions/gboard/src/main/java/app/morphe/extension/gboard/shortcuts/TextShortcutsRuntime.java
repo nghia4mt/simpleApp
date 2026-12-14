@@ -12,11 +12,13 @@ import androidx.annotation.Nullable;
 import java.lang.ref.WeakReference;
 import java.util.Locale;
 
+import app.morphe.extension.gboard.habits.HabitLearner;
 import app.morphe.extension.gboard.settings.GboardSettings;
 
 /**
- * Runtime engine for Vietnamese/general text shortcuts (gõ tắt, e.g. "ko" -> "không").
- * Adapted from GBrams / GboardPatches text-shortcuts runtime.
+ * Runtime engine for Vietnamese/general text shortcuts (gõ tắt, e.g. "ko" -> "không")
+ * and local typing habit learning (vocabulary, N-grams, delete-retype auto-corrections).
+ * Adapted from GBrams / GboardPatches.
  */
 public final class TextShortcutsRuntime {
     private static final long UNDO_WINDOW_MS = 6_000L;
@@ -27,20 +29,24 @@ public final class TextShortcutsRuntime {
     private static volatile String lastExpandedText;
     private static volatile String lastOriginalShortcut;
     private static volatile long lastExpansionTimeMs;
+    private static volatile String lastCommittedToken;
 
     private TextShortcutsRuntime() {}
 
     public static void onServiceCreated(@Nullable InputMethodService service) {
         if (service != null) {
             activeServiceRef = new WeakReference<>(service);
+            HabitLearner.ensureLoaded(service);
         }
     }
 
     public static void onStartInputView(@Nullable InputMethodService service, @Nullable EditorInfo editorInfo) {
         if (service != null) {
             activeServiceRef = new WeakReference<>(service);
+            HabitLearner.onSessionBoundary(service);
         }
         passwordFieldActive = isPasswordEditor(editorInfo);
+        lastCommittedToken = null;
         clearUndoState();
     }
 
@@ -51,27 +57,61 @@ public final class TextShortcutsRuntime {
                 return false;
             }
             GboardSettings.Snapshot snapshot = GboardSettings.getSnapshot(service);
-            if (!snapshot.enabled || snapshot.exactMap.isEmpty()) {
-                return false;
-            }
+            boolean habitEnabled = GboardSettings.isHabitLearningEnabled(service);
 
             if (keyCode == KeyEvent.KEYCODE_DEL) {
-                if (snapshot.autoExpand) {
-                    InputConnection ic = service.getCurrentInputConnection();
-                    if (ic != null && maybeUndoLastExpansion(ic)) {
+                InputConnection ic = service.getCurrentInputConnection();
+                if (ic != null) {
+                    if (maybeUndoLastExpansion(ic)) {
                         return true;
+                    }
+                    if (habitEnabled) {
+                        CharSequence before = ic.getTextBeforeCursor(36, 0);
+                        String trailing = extractTrailingToken(before);
+                        if (trailing != null && trailing.length() >= 2) {
+                            HabitLearner.onWordDeleted(trailing);
+                        } else if (lastCommittedToken != null) {
+                            HabitLearner.onWordDeleted(lastCommittedToken);
+                            lastCommittedToken = null;
+                        }
                     }
                 }
                 clearUndoState();
                 return false;
             }
 
-            if (snapshot.autoExpand) {
-                String trigger = resolveTriggerText(keyCode, keyData);
-                if (trigger != null) {
-                    InputConnection ic = service.getCurrentInputConnection();
-                    if (ic != null && tryExpandBeforeCursor(ic, snapshot, trigger)) {
-                        return true;
+            String trigger = resolveTriggerText(keyCode, keyData);
+            if (trigger != null) {
+                InputConnection ic = service.getCurrentInputConnection();
+                if (ic != null) {
+                    int fetchLen = Math.max(snapshot.maxShortcutLength + 2, 36);
+                    CharSequence before = ic.getTextBeforeCursor(fetchLen, 0);
+                    String token = extractTrailingToken(before);
+
+                    // 1. Text shortcuts (gõ tắt) take top priority when enabled.
+                    if (snapshot.enabled && snapshot.autoExpand && !snapshot.exactMap.isEmpty() && token != null) {
+                        String phrase = lookupPhrase(snapshot, token);
+                        if (phrase != null) {
+                            replaceBeforeCursor(ic, token, phrase, trigger);
+                            if (habitEnabled) {
+                                HabitLearner.recordCommittedWord(service, phrase, trigger, true);
+                            }
+                            lastCommittedToken = phrase;
+                            return true;
+                        }
+                    }
+
+                    // 2. Learned delete-retype auto-correction (e.g. "khogn" -> "không").
+                    if (habitEnabled && token != null) {
+                        String learned = HabitLearner.lookupLearnedCorrection(service, token);
+                        if (learned != null) {
+                            replaceBeforeCursor(ic, token, learned, trigger);
+                            HabitLearner.recordCommittedWord(service, learned, trigger, true);
+                            lastCommittedToken = learned;
+                            return true;
+                        }
+                        HabitLearner.recordCommittedWord(service, token, trigger, true);
+                        lastCommittedToken = token;
                     }
                 }
             }
@@ -81,6 +121,25 @@ public final class TextShortcutsRuntime {
         } catch (Throwable ignored) {
             return false;
         }
+    }
+
+    private static void replaceBeforeCursor(
+            InputConnection ic,
+            String originalToken,
+            String replacement,
+            String trigger) {
+        String expanded = replacement + trigger;
+        ic.beginBatchEdit();
+        try {
+            ic.finishComposingText();
+            ic.deleteSurroundingText(originalToken.length(), 0);
+            ic.commitText(expanded, 1);
+        } finally {
+            ic.endBatchEdit();
+        }
+        lastExpandedText = expanded;
+        lastOriginalShortcut = originalToken;
+        lastExpansionTimeMs = SystemClock.uptimeMillis();
     }
 
     @Nullable
@@ -102,38 +161,6 @@ public final class TextShortcutsRuntime {
             }
         }
         return null;
-    }
-
-    private static boolean tryExpandBeforeCursor(
-            InputConnection ic,
-            GboardSettings.Snapshot snapshot,
-            String trigger) {
-        int fetchLen = Math.max(snapshot.maxShortcutLength + 2, 16);
-        CharSequence before = ic.getTextBeforeCursor(fetchLen, 0);
-        String token = extractTrailingToken(before);
-        if (token == null || token.isEmpty()) {
-            return false;
-        }
-
-        String phrase = lookupPhrase(snapshot, token);
-        if (phrase == null) {
-            return false;
-        }
-
-        String expanded = phrase + trigger;
-        ic.beginBatchEdit();
-        try {
-            ic.finishComposingText();
-            ic.deleteSurroundingText(token.length(), 0);
-            ic.commitText(expanded, 1);
-        } finally {
-            ic.endBatchEdit();
-        }
-
-        lastExpandedText = expanded;
-        lastOriginalShortcut = token;
-        lastExpansionTimeMs = SystemClock.uptimeMillis();
-        return true;
     }
 
     @Nullable
@@ -184,7 +211,7 @@ public final class TextShortcutsRuntime {
     }
 
     @Nullable
-    private static String extractTrailingToken(@Nullable CharSequence text) {
+    static String extractTrailingToken(@Nullable CharSequence text) {
         if (text == null || text.length() == 0) {
             return null;
         }

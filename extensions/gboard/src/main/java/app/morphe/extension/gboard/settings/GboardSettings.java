@@ -26,6 +26,7 @@ public final class GboardSettings {
     private static final String KEY_SHORTCUTS_AUTO_EXPAND = "text_shortcuts_auto_expand";
     private static final String KEY_SHORTCUTS_JSON = "text_shortcuts_json";
     private static final String KEY_DEFAULTS_SEEDED = "text_shortcuts_seeded_v1";
+    private static final String KEY_HABIT_LEARNING_ENABLED = "habit_learning_enabled";
 
     public static final class ShortcutEntry {
         public final String shortcut;
@@ -135,6 +136,18 @@ public final class GboardSettings {
             sp.edit().putBoolean(KEY_SHORTCUTS_AUTO_EXPAND, autoExpand).apply();
         }
         cachedSnapshot = null;
+    }
+
+    public static boolean isHabitLearningEnabled(@Nullable Context ctx) {
+        SharedPreferences sp = getPrefs(ctx);
+        return sp == null || sp.getBoolean(KEY_HABIT_LEARNING_ENABLED, true);
+    }
+
+    public static void setHabitLearningEnabled(@Nullable Context ctx, boolean enabled) {
+        SharedPreferences sp = getPrefs(ctx);
+        if (sp != null) {
+            sp.edit().putBoolean(KEY_HABIT_LEARNING_ENABLED, enabled).apply();
+        }
     }
 
     @NonNull
