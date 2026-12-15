@@ -245,6 +245,10 @@ public class ResourceUtils {
         return null;
     }
 
+    public static boolean hasTranslations() {
+        return false;
+    }
+
     public static String[] getStringArray(Setting<?> setting, String suffix) {
         return getStringArray(setting.key + suffix);
     }

@@ -711,6 +711,10 @@ public class Utils {
         return (color & 0x00FFFFFF) | (alpha << 24);
     }
 
+    public static void showSnackbarShort(String message) {
+        showToastShort(message);
+    }
+
     public static boolean isTablet() {
         return context.getResources().getConfiguration().smallestScreenWidthDp >= 600;
     }

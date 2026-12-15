@@ -80,6 +80,20 @@ public abstract class Setting<T> {
         };
     }
 
+    public static <T extends Enum<?>> Availability parentNot(EnumSetting<T> parent, T value) {
+        return new Availability() {
+            @Override
+            public boolean isAvailable() {
+                return parent.get() != value;
+            }
+
+            @Override
+            public List<Setting<?>> getParentSettings() {
+                return Collections.singletonList(parent);
+            }
+        };
+    }
+
     /**
      * Availability based on all parents being enabled.
      */
@@ -357,6 +371,14 @@ public abstract class Setting<T> {
         } else {
             saveToPreferences();
         }
+    }
+
+    public static String exportToJson(@Nullable android.app.Activity alertDialogContext) {
+        return "";
+    }
+
+    public static boolean importFromJSON(android.app.Activity alertDialogContext, String settingsJsonString) {
+        return false;
     }
 
     /**

@@ -69,6 +69,10 @@ public class Logger {
     public static synchronized void clearLogBufferData() {
     }
 
+    public static java.util.List<String> getLogBuffer() {
+        return java.util.Collections.emptyList();
+    }
+
     public static void printExceptionIfDebug(LogMessage message) {
         printExceptionIfDebug(message, null);
     }
