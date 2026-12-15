@@ -11,7 +11,7 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 import app.morphe.extension.shared.Logger;
-import app.morphe.extension.shared.settings.HushfacebookPause;
+import app.morphe.extension.shared.settings.HushfeedPause;
 
 /**
  * The posts the person hid since Facebook started, so a pull to refresh can't put one back (#444).
@@ -85,7 +85,7 @@ public final class HiddenPosts {
             synchronized (IDS) {
                 if (IDS.isEmpty()) return null;
             }
-            if (HushfacebookPause.isPaused()) return null;
+            if (HushfeedPause.isPaused()) return null;
             PostText.Members members = PostText.members();
             if (members.treeModel == null || members.cachedString == null || !members.treeModel.isInstance(unit)) {
                 return null;

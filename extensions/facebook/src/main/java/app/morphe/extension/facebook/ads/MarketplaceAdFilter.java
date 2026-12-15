@@ -26,7 +26,7 @@ import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.diagnostics.DiagnosticCategory;
 import app.morphe.extension.shared.diagnostics.FeedFilterCounters;
 import app.morphe.extension.shared.diagnostics.HookStatus;
-import app.morphe.extension.shared.settings.HushfacebookPause;
+import app.morphe.extension.shared.settings.HushfeedPause;
 
 /**
  * What the Hide sponsored Marketplace listings patch does to the requests Marketplace's feed sends.
@@ -598,7 +598,7 @@ public final class MarketplaceAdFilter {
     /** Whether a listing's page says when it was listed. Out while paused or before the settings are ready. */
     static boolean listingDate() {
         try {
-            return Utils.settingsReady() && !HushfacebookPause.isPaused() && Settings.MARKETPLACE_LISTING_DATE.get();
+            return Utils.settingsReady() && !HushfeedPause.isPaused() && Settings.MARKETPLACE_LISTING_DATE.get();
         } catch (Throwable failure) {
             HookStatus.threw(FamilyNames.SPONSORED_MARKETPLACE, "listing date read", failure);
             return false;
@@ -643,7 +643,7 @@ public final class MarketplaceAdFilter {
      */
     static boolean hidesFeed() {
         try {
-            return Utils.settingsReady() && !HushfacebookPause.isPaused() && Settings.HIDE_MARKETPLACE_FEED.get();
+            return Utils.settingsReady() && !HushfeedPause.isPaused() && Settings.HIDE_MARKETPLACE_FEED.get();
         } catch (Throwable failure) {
             HookStatus.threw(FamilyNames.SPONSORED_MARKETPLACE, "feed switch read", failure);
             return false;
@@ -656,7 +656,7 @@ public final class MarketplaceAdFilter {
      */
     static boolean hidesShipping() {
         try {
-            return Utils.settingsReady() && !HushfacebookPause.isPaused()
+            return Utils.settingsReady() && !HushfeedPause.isPaused()
                     && Settings.HIDE_SHIPPED_MARKETPLACE_LISTINGS.get();
         } catch (Throwable failure) {
             HookStatus.threw(FamilyNames.SPONSORED_MARKETPLACE, "shipping switch read", failure);
@@ -670,7 +670,7 @@ public final class MarketplaceAdFilter {
      */
     static boolean hidesEbay() {
         try {
-            return Utils.settingsReady() && !HushfacebookPause.isPaused()
+            return Utils.settingsReady() && !HushfeedPause.isPaused()
                     && Settings.HIDE_EBAY_MARKETPLACE_LISTINGS.get();
         } catch (Throwable failure) {
             HookStatus.threw(FamilyNames.SPONSORED_MARKETPLACE, "eBay switch read", failure);
@@ -722,7 +722,7 @@ public final class MarketplaceAdFilter {
      */
     private static boolean advancedSearch() {
         try {
-            return Utils.settingsReady() && !HushfacebookPause.isPaused() && Settings.MARKETPLACE_ADVANCED_SEARCH.get();
+            return Utils.settingsReady() && !HushfeedPause.isPaused() && Settings.MARKETPLACE_ADVANCED_SEARCH.get();
         } catch (Throwable failure) {
             HookStatus.threw(FamilyNames.SPONSORED_MARKETPLACE, "advanced search read", failure);
             return false;

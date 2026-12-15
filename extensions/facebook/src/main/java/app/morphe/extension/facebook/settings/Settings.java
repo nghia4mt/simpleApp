@@ -5,6 +5,7 @@ import app.morphe.extension.facebook.download.SaveTo;
 import app.morphe.extension.facebook.download.SendLink;
 import app.morphe.extension.facebook.feed.PostAge;
 import app.morphe.extension.facebook.feed.ReactionCeiling;
+import app.morphe.extension.facebook.feed.SeenPosts;
 import app.morphe.extension.shared.settings.BaseSettings;
 import app.morphe.extension.shared.settings.BooleanSetting;
 import app.morphe.extension.shared.settings.EnumSetting;
@@ -213,8 +214,8 @@ public final class Settings extends BaseSettings {
             new BooleanSetting("facebook_reel_cast_button", false);
     public static final BooleanSetting HIDE_SEEN_POSTS =
             new BooleanSetting("facebook_hide_seen_posts", false);
-    public static final BooleanSetting SEEN_POSTS_KEEP =
-            new BooleanSetting("facebook_seen_posts_keep", false);
+    public static final EnumSetting<SeenPosts.Keep> SEEN_POSTS_KEEP =
+            new EnumSetting<>("facebook_seen_posts_keep", SeenPosts.Keep.SEVEN_DAYS);
     public static final BooleanSetting SEEN_POSTS_COME_BACK_ONCE =
             new BooleanSetting("facebook_seen_posts_come_back_once", false);
     public static final StringSetting KEPT_LANGUAGES =

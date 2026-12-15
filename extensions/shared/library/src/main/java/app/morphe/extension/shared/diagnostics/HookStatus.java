@@ -120,6 +120,14 @@ public final class HookStatus {
         }
     }
 
+    public static void invoked(String family) {
+        bound(family, "invoked");
+    }
+
+    public static void counted(String family, String name) {
+        bound(family, name);
+    }
+
     /**
      * A view this build does not have under the id the extension knows it by.
      *
