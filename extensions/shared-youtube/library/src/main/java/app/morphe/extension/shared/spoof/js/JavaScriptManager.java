@@ -40,7 +40,7 @@ public final class JavaScriptManager {
     }
 
     @Nullable
-    public static String downloadUrl(String url) throws IOException {
+    public static String downloadUrl(String url) {
         return null;
     }
 }
