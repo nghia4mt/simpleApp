@@ -13,8 +13,12 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.addPatchInterface
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
+import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import app.morphe.util.findFieldFromToString
+import com.android.tools.smali.dexlib2.AccessFlags
+import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 
 const val EXTENSION_CONTEXT_INTERFACE =
     "Lapp/morphe/extension/shared/patches/components/ContextInterface;"
@@ -40,8 +44,8 @@ val conversionContextPatch = patch(
         val toStringMethod: MutableMethod
         val stringBuilderField: FieldReference
         val identifierField: FieldReference
-        val horizontalSwipeField: FieldReference
-        val heightConstraint: FieldReference
+        val horizontalSwipeField: FieldReference?
+        val heightConstraint: FieldReference?
 
         with(ConversionContextToStringFingerprint) {
             conversionContextClassDef = classDef
@@ -50,8 +54,12 @@ val conversionContextPatch = patch(
                 field.type == "Ljava/lang/StringBuilder;"
             }
             identifierField = method.findFieldFromToString(IDENTIFIER_PROPERTY)
-            horizontalSwipeField = method.findFieldFromToString(HORIZONTAL_COLLECTION_SWIPE_PROTECTOR_PROPERTY)
-            heightConstraint = method.findFieldFromToString(HEIGHT_CONSTRAINT_PROPERTY)
+            horizontalSwipeField = runCatching {
+                method.findFieldFromToString(HORIZONTAL_COLLECTION_SWIPE_PROTECTOR_PROPERTY)
+            }.getOrNull()
+            heightConstraint = runCatching {
+                method.findFieldFromToString(HEIGHT_CONSTRAINT_PROPERTY)
+            }.getOrNull()
         }
 
         // Replace toString() to only include information patches care about.
@@ -88,7 +96,35 @@ val conversionContextPatch = patch(
                 "patch_getHorizontalCollectionSwipeProtector" to horizontalSwipeField,
                 "patch_getHeightConstraint" to heightConstraint,
             ).forEach { (interfaceMethodName, classFieldReference) ->
-                addPatchInterface(EXTENSION_CONTEXT_INTERFACE, interfaceMethodName, classFieldReference)
+                if (classFieldReference != null) {
+                    addPatchInterface(EXTENSION_CONTEXT_INTERFACE, interfaceMethodName, classFieldReference)
+                } else {
+                    val returnType = if (interfaceMethodName == "patch_getHeightConstraint") {
+                        "Ljava/lang/Integer;"
+                    } else {
+                        "Ljava/lang/Object;"
+                    }
+                    methods.add(
+                        ImmutableMethod(
+                            type,
+                            interfaceMethodName,
+                            emptyList(),
+                            returnType,
+                            AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                            null,
+                            null,
+                            MutableMethodImplementation(1)
+                        ).toMutable().apply {
+                            addInstructions(
+                                0,
+                                """
+                                    const/4 v0, 0x0
+                                    return-object v0
+                                """
+                            )
+                        }
+                    )
+                }
             }
         }
     }
