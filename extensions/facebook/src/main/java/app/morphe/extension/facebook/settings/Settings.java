@@ -211,4 +211,12 @@ public final class Settings extends BaseSettings {
             new BooleanSetting("facebook_feed_video_cast_button", false);
     public static final BooleanSetting REEL_CAST_BUTTON =
             new BooleanSetting("facebook_reel_cast_button", false);
+    public static final BooleanSetting HIDE_SEEN_POSTS =
+            new BooleanSetting("facebook_hide_seen_posts", false);
+    public static final BooleanSetting SEEN_POSTS_KEEP =
+            new BooleanSetting("facebook_seen_posts_keep", false);
+    public static final BooleanSetting SEEN_POSTS_COME_BACK_ONCE =
+            new BooleanSetting("facebook_seen_posts_come_back_once", false);
+    public static final StringSetting KEPT_LANGUAGES =
+            new StringSetting("facebook_kept_languages", "");
 }
