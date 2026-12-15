@@ -43,7 +43,7 @@ public class ImportExportPreference extends Preference implements Preference.OnP
     @Override
     public boolean onPreferenceClick(Preference preference) {
         try {
-            AbstractPreferenceFragment fragment = AbstractPreferenceFragment.instance.get();
+            SharedYouTubePreferenceFragment fragment = SharedYouTubePreferenceFragment.instance.get();
             if (fragment != null) {
                 fragment.showImportExportTextDialog();
             }

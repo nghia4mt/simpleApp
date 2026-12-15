@@ -23,7 +23,7 @@ import java.lang.ref.WeakReference;
 
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
-import app.morphe.extension.shared.settings.preference.AbstractPreferenceFragment;
+import app.morphe.extension.shared.settings.preference.SharedYouTubePreferenceFragment;
 import app.morphe.extension.shared.settings.preference.CustomFontFilePreference;
 import app.morphe.extension.youtube.patches.CustomSeekbarThumbPatch;
 import app.morphe.extension.youtube.settings.Settings;
@@ -75,7 +75,7 @@ public class CustomSeekbarThumbPreference extends Preference {
     }
 
     private static void openPicker() {
-        AbstractPreferenceFragment fragment = AbstractPreferenceFragment.instance.get();
+        SharedYouTubePreferenceFragment fragment = SharedYouTubePreferenceFragment.instance.get();
         if (fragment == null) {
             Logger.printException(() -> "No settings fragment to open the file picker");
             return;

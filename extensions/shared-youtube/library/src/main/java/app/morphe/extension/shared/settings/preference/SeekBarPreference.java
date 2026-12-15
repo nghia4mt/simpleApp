@@ -205,7 +205,7 @@ public class SeekBarPreference extends Preference {
                     if (pending[0] != config.setting.get()) {
                         config.setting.save(pending[0]);
                         if (config.setting.rebootApp) {
-                            AbstractPreferenceFragment.setRestartNeeded();
+                            SharedYouTubePreferenceFragment.setRestartNeeded();
                         }
                     }
                 })

@@ -161,6 +161,10 @@ public class ResourceUtils {
         return getIdentifier(ResourceType.RAW, name);
     }
 
+    public static int getSystemStringIdentifier(String name) {
+        return Resources.getSystem().getIdentifier(name, "string", "android");
+    }
+
     public static int getStringIdentifier(String name) {
         return getIdentifier(ResourceType.STRING, name);
     }
@@ -214,12 +218,29 @@ public class ResourceUtils {
         return getActivityOrContext().getString(identifier);
     }
 
+    public static String getString(int stringIdentifier) {
+        String translation = getTranslation(stringIdentifier);
+        return translation != null
+                ? translation
+                : getActivityOrContext().getString(stringIdentifier);
+    }
+
     public static String getStringOrThrow(String name) {
         return checkResourceNotNull(getString(name), ResourceType.STRING, name);
     }
 
+    @Nullable
+    public static String getStringByLocale(String name, java.util.Locale locale) {
+        final int identifier = getStringIdentifier(name);
+        if (identifier == 0) {
+            handleException(ResourceType.STRING, name);
+            return name;
+        }
+        return getActivityOrContext().getString(identifier);
+    }
+
     public static String getSystemStringByLocale(String name, java.util.Locale locale) {
-        final int identifier = android.content.res.Resources.getSystem().getIdentifier(name, "string", "android");
+        final int identifier = getSystemStringIdentifier(name);
         if (identifier == 0) {
             handleException(ResourceType.STRING, name);
             return name;

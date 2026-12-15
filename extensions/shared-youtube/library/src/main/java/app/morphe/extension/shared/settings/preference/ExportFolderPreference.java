@@ -39,7 +39,7 @@ public final class ExportFolderPreference extends Preference {
 
     @Override
     protected void onClick() {
-        AbstractPreferenceFragment fragment = AbstractPreferenceFragment.instance.get();
+        SharedYouTubePreferenceFragment fragment = SharedYouTubePreferenceFragment.instance.get();
         if (fragment == null || !fragment.isAdded()) {
             return;
         }

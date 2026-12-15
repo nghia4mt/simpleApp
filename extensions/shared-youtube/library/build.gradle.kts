@@ -18,8 +18,8 @@ android {
 
 dependencies {
     implementation(libs.gson)
+    implementation(libs.protobuf.javalite)
     compileOnly(libs.annotation)
-    compileOnly(libs.protobuf.javalite)
     compileOnly(project(":extensions:shared:library"))
     compileOnly(project(":extensions:shared-youtube:stub"))
 }

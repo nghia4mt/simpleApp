@@ -29,7 +29,7 @@ import app.morphe.extension.shared.ResourceType;
 import app.morphe.extension.shared.ResourceUtils;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.patches.SettingsNamePatch;
-import app.morphe.extension.shared.settings.preference.AbstractPreferenceFragment;
+import app.morphe.extension.shared.settings.preference.SharedYouTubePreferenceFragment;
 import app.morphe.extension.shared.settings.preference.ToolbarPreferenceFragment;
 import app.morphe.extension.shared.ui.Dim;
 import app.morphe.extension.shared.ui.LanguageDirection;
@@ -109,7 +109,7 @@ public abstract class BaseActivityHook extends Activity {
      * Closes the settings, after first showing the restart dialog if a changed setting requires it.
      */
     public static void closeSettings(Activity activity) {
-        if (!AbstractPreferenceFragment.showRestartDialogIfNeeded(activity)) {
+        if (!SharedYouTubePreferenceFragment.showRestartDialogIfNeeded(activity)) {
             activity.finish();
         }
     }

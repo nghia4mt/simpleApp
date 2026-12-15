@@ -43,7 +43,7 @@ public class ExportLogToClipboardPreference extends Preference implements Prefer
     @Override
     public boolean onPreferenceClick(Preference preference) {
         try {
-            AbstractPreferenceFragment fragment = AbstractPreferenceFragment.instance.get();
+            SharedYouTubePreferenceFragment fragment = SharedYouTubePreferenceFragment.instance.get();
             if (fragment != null) {
                 fragment.showLogDialog();
             }

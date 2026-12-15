@@ -72,6 +72,7 @@ import app.morphe.extension.shared.settings.AppLanguage;
 import app.morphe.extension.shared.settings.BaseSettings;
 import app.morphe.extension.shared.settings.BooleanSetting;
 import app.morphe.extension.shared.settings.HushfeedPause;
+import app.morphe.extension.shared.settings.StringSetting;
 import app.morphe.extension.shared.ui.Dim;
 
 public class Utils {
@@ -93,6 +94,22 @@ public class Utils {
     private static Boolean isDarkModeEnabled;
 
     private static boolean appIsUsingBoldIcons;
+
+    /**
+     * Shows a message in the app's own snackbar, set by the patch that hooks it.
+     */
+    public interface SnackbarPresenter {
+        /**
+         * Called on the main thread.
+         *
+         * @param longDuration Whether the message was asked to show for a long time.
+         * @return Whether the snackbar was shown. If not, the message is shown in a toast.
+         */
+        boolean showSnackbar(String message, boolean longDuration);
+    }
+
+    @Nullable
+    private static volatile SnackbarPresenter snackbarPresenter;
 
     // Cached Collator instance with its locale.
     @Nullable
@@ -381,20 +398,62 @@ public class Utils {
         return meaninglessValue;
     }
 
-    public static boolean containsAny(String value, String... targets) {
+    public static boolean containsAny(CharSequence value, CharSequence... targets) {
         return indexOfFirstFound(value, targets) >= 0;
     }
 
-    public static int indexOfFirstFound(String value, String... targets) {
+    public static int indexOfFirstFound(CharSequence value, CharSequence... targets) {
         if (isNotEmpty(value)) {
-            for (String string : targets) {
-                if (!string.isEmpty()) {
-                    final int indexOf = value.indexOf(string);
+            for (CharSequence string : targets) {
+                if (isNotEmpty(string)) {
+                    final int indexOf = indexOf(value, string);
                     if (indexOf >= 0) return indexOf;
                 }
             }
         }
         return -1;
+    }
+
+    public static boolean startsWithAny(CharSequence value, CharSequence... targets) {
+        if (isNotEmpty(value)) {
+            for (CharSequence string : targets) {
+                if (isNotEmpty(string) && startsWith(value, string)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    public static boolean endsWith(CharSequence text, String suffix) {
+        final int suffixLength = suffix.length();
+        if (suffixLength == 0) {
+            return true;
+        }
+        final int start = text.length() - suffixLength;
+        if (start < 0) {
+            return false;
+        }
+        for (int i = 0; i < suffixLength; i++) {
+            if (text.charAt(start + i) != suffix.charAt(i)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public static List<String> getFilterStrings(StringSetting setting) {
+        String[] filterArray = setting.get().split("\\n");
+        List<String> filters = new ArrayList<>(filterArray.length);
+
+        for (String line : filterArray) {
+            String trimmed = line.trim();
+            if (!trimmed.isEmpty()) {
+                filters.add(trimmed);
+            }
+        }
+
+        return filters;
     }
 
     public static boolean equalsAny(String value, String...targets) {
@@ -711,8 +770,54 @@ public class Utils {
         return (color & 0x00FFFFFF) | (alpha << 24);
     }
 
+    /**
+     * @param presenter The app's own snackbar, or null to show toasts again.
+     */
+    public static void setSnackbarPresenter(@Nullable SnackbarPresenter presenter) {
+        snackbarPresenter = presenter;
+    }
+
+    /**
+     * Safe to call from any thread.
+     */
     public static void showSnackbarShort(String message) {
-        showToastShort(message);
+        showSnackbar(message, Toast.LENGTH_SHORT);
+    }
+
+    /**
+     * Safe to call from any thread.
+     */
+    public static void showSnackbarLong(String message) {
+        showSnackbar(message, Toast.LENGTH_LONG);
+    }
+
+    /**
+     * Shows the message in the app's own snackbar, set with {@link #setSnackbarPresenter}.
+     * Where the app cannot show it, such as with no snackbar set, while the app is in the
+     * background or on a screen of its own, the message is shown in a toast instead.
+     * <p>
+     * Safe to call from any thread.
+     *
+     * @param message  Message to show.
+     * @param duration Either {@link Toast#LENGTH_SHORT} or {@link Toast#LENGTH_LONG}.
+     */
+    public static void showSnackbar(String message, int duration) {
+        Objects.requireNonNull(message);
+        runOnMainThreadNowOrLater(() -> {
+            SnackbarPresenter presenter = snackbarPresenter;
+            if (presenter != null) {
+                try {
+                    if (presenter.showSnackbar(message, duration == Toast.LENGTH_LONG)) {
+                        Logger.printDebug(() -> "Showing snackbar: " + message);
+                        return;
+                    }
+                } catch (Exception ex) {
+                    Logger.printException(() -> "showSnackbar failure", ex);
+                }
+            }
+
+            showToast(message, duration);
+        });
     }
 
     public static void setPreferenceTitlesToMultiLine(android.preference.PreferenceGroup group) {

@@ -206,7 +206,7 @@ public abstract class SeekBarsPreviewPreference extends Preference {
                             if (pending[profile][i] != setting.get()) {
                                 setting.save(pending[profile][i]);
                                 onSettingSaved(setting);
-                                if (setting.rebootApp) AbstractPreferenceFragment.setRestartNeeded();
+                                if (setting.rebootApp) SharedYouTubePreferenceFragment.setRestartNeeded();
                             }
                         }
                     }

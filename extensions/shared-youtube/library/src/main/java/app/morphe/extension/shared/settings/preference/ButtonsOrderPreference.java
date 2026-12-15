@@ -191,7 +191,7 @@ public abstract class ButtonsOrderPreference extends Preference {
                     if (!newOrder.equals(setting.get())) {
                         setting.save(newOrder);
                         // The buttons are ordered when the bar is created.
-                        AbstractPreferenceFragment.setRestartNeeded();
+                        SharedYouTubePreferenceFragment.setRestartNeeded();
                         onOrderChanged();
                     }
                 })
@@ -199,7 +199,7 @@ public abstract class ButtonsOrderPreference extends Preference {
                 .setNeutralButton(str("morphe_settings_reset"), () -> {
                     if (!setting.isSetToDefault()) {
                         setting.resetToDefault();
-                        AbstractPreferenceFragment.setRestartNeeded();
+                        SharedYouTubePreferenceFragment.setRestartNeeded();
                         onOrderChanged();
                     }
                 })

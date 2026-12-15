@@ -78,9 +78,9 @@ final class SettingChange {
             if (setting == BaseSettings.MORPHE_LANGUAGE) {
                 // The settings keep their language until the app restarts,
                 // so a restart left for later makes the change look ignored.
-                AbstractPreferenceFragment.showRestartDialog(preference.getContext());
+                SharedYouTubePreferenceFragment.showRestartDialog(preference.getContext());
             } else if (setting.rebootApp) {
-                AbstractPreferenceFragment.setRestartNeeded();
+                SharedYouTubePreferenceFragment.setRestartNeeded();
             }
         } catch (RuntimeException ex) {
             Logger.printException(() -> "Could not save " + setting.key + ": " + newValue, ex);
@@ -93,15 +93,15 @@ final class SettingChange {
             P preference, Setting<?> setting, String newValue) {
         Utils.verifyOnMainThread();
 
-        if (AbstractPreferenceFragment.confirmDialogTitle == null) {
-            AbstractPreferenceFragment.confirmDialogTitle = str("morphe_settings_confirm_user_dialog_title");
+        if (SharedYouTubePreferenceFragment.confirmDialogTitle == null) {
+            SharedYouTubePreferenceFragment.confirmDialogTitle = str("morphe_settings_confirm_user_dialog_title");
         }
 
         CharSequence message = BulletPointPreference.formatIntoBulletPoints(
                 Objects.requireNonNull(setting.userDialogMessage).toString());
 
         CustomDialog dialog = new CustomDialog.Builder(preference.getContext())
-                .setTitle(AbstractPreferenceFragment.confirmDialogTitle)
+                .setTitle(SharedYouTubePreferenceFragment.confirmDialogTitle)
                 .setMessage(message)
                 .setOkButton(() -> saveConfirmed(preference, setting, newValue))
                 // Show the value the setting still has.

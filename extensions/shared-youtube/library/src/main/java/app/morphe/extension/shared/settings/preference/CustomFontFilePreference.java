@@ -78,7 +78,7 @@ public class CustomFontFilePreference extends Preference {
     }
 
     static void openPicker() {
-        AbstractPreferenceFragment fragment = AbstractPreferenceFragment.instance.get();
+        SharedYouTubePreferenceFragment fragment = SharedYouTubePreferenceFragment.instance.get();
         if (fragment == null) {
             Logger.printException(() -> "No settings fragment to open the file picker");
             return;
@@ -123,7 +123,7 @@ public class CustomFontFilePreference extends Preference {
                 preference.updateSummary();
             }
 
-            AbstractPreferenceFragment.setRestartNeeded();
+            SharedYouTubePreferenceFragment.setRestartNeeded();
         } catch (Exception ex) {
             Logger.printException(() -> "handleActivityResult failure", ex);
         }

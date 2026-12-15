@@ -16,10 +16,9 @@ import android.widget.LinearLayout;
 
 import androidx.annotation.GuardedBy;
 
-import org.apache.commons.collections4.BidiMap;
-import org.apache.commons.collections4.bidimap.DualHashBidiMap;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
@@ -73,7 +72,7 @@ public class PlaylistPatch {
     private static volatile boolean syncStarted;
 
     @GuardedBy("itself")
-    private static final BidiMap<String, String> lastVideoIds = new DualHashBidiMap<>();
+    private static final Map<String, String> lastVideoIds = new HashMap<>();
 
     /**
      * Invoked by extension.

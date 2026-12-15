@@ -633,17 +633,17 @@ public abstract class AbstractFeatureFlagsManagerPreference<K extends Comparable
     }
 
     private void exportToFile(String text) {
-        AbstractPreferenceFragment fragment = AbstractPreferenceFragment.instance.get();
+        SharedYouTubePreferenceFragment fragment = SharedYouTubePreferenceFragment.instance.get();
         if (fragment == null) return;
 
-        fragment.exportTextActivity(AbstractPreferenceFragment.exportFileName("Feature_Flags"), text,
+        fragment.exportTextActivity(SharedYouTubePreferenceFragment.exportFileName("Feature_Flags"), text,
                 success -> Utils.showToastShort(str(success
                         ? "morphe_debug_feature_flags_manager_export_file_success"
                         : "morphe_debug_feature_flags_manager_export_file_failed")));
     }
 
     private void importFromFile(EditText editText) {
-        AbstractPreferenceFragment fragment = AbstractPreferenceFragment.instance.get();
+        SharedYouTubePreferenceFragment fragment = SharedYouTubePreferenceFragment.instance.get();
         if (fragment == null) return;
 
         fragment.importTextActivity(text -> {
@@ -767,7 +767,7 @@ public abstract class AbstractFeatureFlagsManagerPreference<K extends Comparable
                     persistFlagStates();
                     FeatureFlagsBisect.start(getFeatureFlags(), candidates);
                     managerDialog.dismiss();
-                    AbstractPreferenceFragment.showRestartDialog(context);
+                    SharedYouTubePreferenceFragment.showRestartDialog(context);
                 })
                 .setCancelButton()
                 .show();
@@ -799,7 +799,7 @@ public abstract class AbstractFeatureFlagsManagerPreference<K extends Comparable
                 () -> {
                     bisect.cancel();
                     Utils.showToastShort(str("morphe_debug_feature_flags_manager_bisect_canceled"));
-                    AbstractPreferenceFragment.showRestartDialog(context);
+                    SharedYouTubePreferenceFragment.showRestartDialog(context);
                 }));
 
         // Insert the answers before the dialog button row.
@@ -831,7 +831,7 @@ public abstract class AbstractFeatureFlagsManagerPreference<K extends Comparable
     private void answerBisect(Context context, FeatureFlagsBisect<K> bisect, boolean behaviorPresent) {
         FeatureFlagsBisect.Result result = bisect.answer(behaviorPresent);
         if (result == FeatureFlagsBisect.Result.CONTINUE) {
-            AbstractPreferenceFragment.showRestartDialog(context);
+            SharedYouTubePreferenceFragment.showRestartDialog(context);
             return;
         }
 
@@ -849,7 +849,7 @@ public abstract class AbstractFeatureFlagsManagerPreference<K extends Comparable
         new CustomDialog.Builder(context)
                 .setTitle(str("morphe_debug_feature_flags_manager_bisect_title"))
                 .setMessage(message)
-                .setOkButton(() -> AbstractPreferenceFragment.showRestartDialog(context))
+                .setOkButton(() -> SharedYouTubePreferenceFragment.showRestartDialog(context))
                 .show();
     }
 
@@ -875,7 +875,7 @@ public abstract class AbstractFeatureFlagsManagerPreference<K extends Comparable
         persistFlagStates();
         Utils.showToastShort(str("morphe_debug_feature_flags_manager_toast_saved"));
 
-        AbstractPreferenceFragment.setRestartNeeded();
+        SharedYouTubePreferenceFragment.setRestartNeeded();
     }
 
     /**
@@ -886,7 +886,7 @@ public abstract class AbstractFeatureFlagsManagerPreference<K extends Comparable
         SharedSettings.FORCED_FEATURE_FLAGS.resetToDefault();
         Utils.showToastShort(str("morphe_debug_feature_flags_manager_toast_reset"));
 
-        AbstractPreferenceFragment.setRestartNeeded();
+        SharedYouTubePreferenceFragment.setRestartNeeded();
     }
 
     /**

@@ -42,7 +42,7 @@ import app.morphe.extension.shared.ui.Dim;
 import app.morphe.extension.shared.ui.LanguageDirection;
 
 @SuppressWarnings({"deprecation", "RedundantSuppression"})
-public class ToolbarPreferenceFragment extends AbstractPreferenceFragment {
+public class ToolbarPreferenceFragment extends SharedYouTubePreferenceFragment {
 
     @Override
     public void onActivityResult(int requestCode, int resultCode, Intent data) {

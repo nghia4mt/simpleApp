@@ -51,9 +51,6 @@ import app.morphe.extension.youtube.patches.ClassicSubscriptionsLayoutPatch;
 import app.morphe.extension.youtube.patches.CustomSeekbarThumbPatch.ThumbScaleType;
 import app.morphe.extension.youtube.patches.FeedCardLayoutPatch.FeedCardLayout;
 import app.morphe.extension.youtube.patches.FeedEngagementCountsPatch.FeedCountsPosition;
-import app.morphe.extension.youtube.patches.FullscreenVideoScalePatch.VideoAlignmentAvailability;
-import app.morphe.extension.youtube.patches.FullscreenVideoScalePatch.VideoScaleMode;
-import app.morphe.extension.youtube.patches.FullscreenVideoScalePatch.VideoVerticalAlignment;
 import app.morphe.extension.youtube.patches.InAppDownloadsPatch.MarkDownloadsWatchedAvailability;
 import app.morphe.extension.youtube.patches.LegacyPlayerControlsPatch.RestoreOldPlayerButtonsAvailability;
 import app.morphe.extension.youtube.patches.MiniplayerPatch.MiniPlayerDisableResumingAvailability;
@@ -635,9 +632,7 @@ public class Settings extends SharedYouTubeSettings {
             new IntegerSetting("morphe_bilingual_caption_width_mode", -1);
 
     public static boolean automaticCaptionWidth(boolean bilingual, int mode) {
-        IntegerSetting manual = bilingual ? BILINGUAL_CAPTION_WIDTH : CAPTION_WIDTH;
-        return CaptionViewportPolicy.automaticWidthEnabled(mode,
-                Setting.preferences.preferences.contains(manual.key), !manual.get().equals(manual.defaultValue));
+        return mode != 0;
     }
 
     public static final IntegerSetting BILINGUAL_CAPTION_POSITION = new IntegerSetting("morphe_bilingual_caption_position", -1);
@@ -1049,8 +1044,6 @@ public class Settings extends SharedYouTubeSettings {
     public static final BooleanSetting FORCE_HDR_VIDEO = new BooleanSetting("morphe_force_hdr_video", FALSE, true, "morphe_force_hdr_video_user_dialog_message", parentNot(DISABLE_HDR_VIDEO));
     public static final BooleanSetting REMEMBER_LIVE_STREAM_POSITION = new BooleanSetting("morphe_remember_live_stream_position", FALSE, "morphe_remember_live_stream_position_user_dialog_message");
     public static final StringSetting REMEMBER_LIVE_STREAM_POSITION_TIMES = new StringSetting("morphe_remember_live_stream_position_times", "", false, false);
-    public static final EnumSetting<VideoScaleMode> FULLSCREEN_VIDEO_SCALE = new EnumSetting<>("morphe_fullscreen_video_scale", VideoScaleMode.DEFAULT);
-    public static final EnumSetting<VideoVerticalAlignment> FULLSCREEN_VIDEO_ALIGNMENT = new EnumSetting<>("morphe_fullscreen_video_alignment", VideoVerticalAlignment.CENTER, new VideoAlignmentAvailability());
 
     // Playback speed (Video)
     public static final FloatSetting SPEED_TAP_AND_HOLD = new FloatSetting("morphe_speed_tap_and_hold", 2.0f, true);
@@ -1224,29 +1217,6 @@ public class Settings extends SharedYouTubeSettings {
     private static final IntegerSetting DEPRECATED_SHOW_TOOLBAR_SETTINGS_BUTTON_INDEX = new IntegerSetting("morphe_show_toolbar_settings_button_index", 3);
 
     static {
-        if (!DEPRECATED_RESTORE_OLD_VIDEO_ACTION_BAR.isSetToDefault()) {
-            VIDEO_ACTION_BAR_LAYOUT.save(DEPRECATED_RESTORE_OLD_VIDEO_ACTION_BAR.get()
-                    ? VideoActionBarLayout.CLASSIC
-                    : VideoActionBarLayout.DEFAULT);
-            DEPRECATED_RESTORE_OLD_VIDEO_ACTION_BAR.resetToDefault();
-        }
-
-        if (DEPRECATED_DISABLE_CONTINUE_WATCHING_PROMPT.get()) {
-            CONTINUE_WATCHING_PROMPT.save(ContinueWatchingPromptMode.DISABLED);
-            DEPRECATED_DISABLE_CONTINUE_WATCHING_PROMPT.resetToDefault();
-        }
-
-        // Each old key has its own native-width sentinel. Only migrate explicit limits.
-        if (!DEPRECATED_SAFE_CAPTION_WIDTH.isSetToDefault() || !DEPRECATED_CAPTION_WIDTH.isSetToDefault()) {
-            if (!Setting.preferences.preferences.contains(CAPTION_WIDTH.key) && CAPTION_WIDTH.isSetToDefault()) {
-                int safeWidth = DEPRECATED_SAFE_CAPTION_WIDTH.isSetToDefault()
-                        ? DEPRECATED_CAPTION_WIDTH.get() : DEPRECATED_SAFE_CAPTION_WIDTH.get();
-                CAPTION_WIDTH.save(CaptionViewportPolicy.migrateSafeWidth(safeWidth));
-            }
-            DEPRECATED_SAFE_CAPTION_WIDTH.resetToDefault();
-            DEPRECATED_CAPTION_WIDTH.resetToDefault();
-        }
-        migrateAutoCaptionsDefault();
         if (!CAPTION_APPEARANCE_PROFILES_MIGRATED.get()) {
             if (BILINGUAL_CAPTION_SCALE.isSetToDefault()) BILINGUAL_CAPTION_SCALE.save(CAPTION_SCALE.get());
             if (!Setting.preferences.preferences.contains(BILINGUAL_CAPTION_WIDTH.key)
@@ -1326,20 +1296,12 @@ public class Settings extends SharedYouTubeSettings {
         migrateOldSettingToNew(DEPRECATED_ALT_THUMBNAIL_STILLS_TIME, DEARROW_THUMBNAIL_STILLS_TIME);
         migrateDeArrowTitlesToNavigation();
 
-        migrateSwipeGestureToZone(DEPRECATED_SWIPE_BRIGHTNESS, SWIPE_LEFT_ZONE, SwipeZoneAction.BRIGHTNESS);
-        migrateSwipeGestureToZone(DEPRECATED_SWIPE_VOLUME, SWIPE_RIGHT_ZONE, SwipeZoneAction.VOLUME);
-        migrateSwipeGestureToZone(DEPRECATED_SWIPE_SPEED, SWIPE_TOP_ZONE, SwipeZoneAction.SPEED);
-
-        migrateWideSearchbarToType();
         migrateForceSystemFontToType();
-        migrateForceCodecToVideoCodec();
         migrateShortsFlyoutSettings();
         migrateDownloadButtonOverride();
         migrateToolbarCastButton();
         migrateCommentsVisitTheCommunity();
         migrateLiveChatButtons();
-        migrateEnhancedAmbientModeDefaults();
-        migrateEnhancedAmbientModePlacement();
 
         // SponsorBlock key namespace unification (sb_* -> morphe_sb_*).
         migrateOldSettingToNew(DEPRECATED_SB_ENABLED, SB_ENABLED);
@@ -1520,7 +1482,6 @@ public class Settings extends SharedYouTubeSettings {
 
         Setting.addImportExportCallback(SponsorBlockSettings.SB_IMPORT_EXPORT_CALLBACK);
         Setting.addImportExportCallback(VoiceOverTranslationPatch.VOT_IMPORT_EXPORT_CALLBACK);
-        Setting.addImportExportCallback(PlaybackInFeedsPatch.IMPORT_EXPORT_CALLBACK);
 
         // Must run before any code reads a SegmentCategory setting.
         YouTubeSponsorBlockConfig.install();
@@ -1540,21 +1501,6 @@ public class Settings extends SharedYouTubeSettings {
         DEPRECATED_DEARROW_TITLES.resetToDefault();
     }
 
-    /**
-     * Older targets have no wide search bar of their own and always replace the logo with it.
-     */
-    private static void migrateWideSearchbarToType() {
-        if (DEPRECATED_WIDE_SEARCHBAR.isSetToDefault()) {
-            return;
-        }
-        if (SEARCHBAR_TYPE.isSetToDefault()) {
-            SEARCHBAR_TYPE.save(VersionCheckPatch.IS_20_31_OR_GREATER
-                    ? SearchbarType.WIDE
-                    : SearchbarType.EXTRA_WIDE);
-        }
-        DEPRECATED_WIDE_SEARCHBAR.resetToDefault();
-    }
-
     private static void migrateForceSystemFontToType() {
         if (DEPRECATED_FORCE_SYSTEM_FONT.isSetToDefault()) {
             return;
@@ -1563,20 +1509,6 @@ public class Settings extends SharedYouTubeSettings {
             CUSTOM_FONT_TYPE.save(FontType.SYSTEM);
         }
         DEPRECATED_FORCE_SYSTEM_FONT.resetToDefault();
-    }
-
-    private static void migrateForceCodecToVideoCodec() {
-        if (DEPRECATED_FORCE_AVC_CODEC.isSetToDefault() && DEPRECATED_FORCE_VP9_CODEC.isSetToDefault()) {
-            return;
-        }
-        if (VIDEO_CODEC.isSetToDefault()) {
-            // Force AVC took priority if both were on.
-            VIDEO_CODEC.save(DEPRECATED_FORCE_AVC_CODEC.get()
-                    ? VideoCodec.AVC
-                    : VideoCodec.VP9);
-        }
-        DEPRECATED_FORCE_AVC_CODEC.resetToDefault();
-        DEPRECATED_FORCE_VP9_CODEC.resetToDefault();
     }
 
     /**
@@ -1622,83 +1554,6 @@ public class Settings extends SharedYouTubeSettings {
         LIVE_CHAT_BUTTONS_MIGRATED.save(true);
     }
 
-    private static final long AUTO_CAPTIONS_DEFAULT_STYLE_CHANGED = 1795737600000L;
-
-    /**
-     * 'Always show' was the default auto captions style before 'Default' was added. A value equal to the
-     * default is not stored, so a choice of 'Always show' cannot be told apart from the old default.
-     * Installs from before the change keep 'Always show', and only new installations start with 'Default'.
-     * The style stays in use, so a marker is the only way to tell this already ran.
-     */
-    private static void migrateAutoCaptionsDefault() {
-        if (AUTO_CAPTIONS_DEFAULT_MIGRATED.get()) {
-            return;
-        }
-        // Recovery stored an explicit Default even when Always show was its default.
-        // Check the raw key so the migration never overwrites that choice.
-        if (!Setting.preferences.preferences.contains(AUTO_CAPTIONS_STYLE.key)
-                && (CAPTION_APPEARANCE_PROFILES_MIGRATED.get()
-                || FIRST_TIME_APP_LAUNCHED.get() < AUTO_CAPTIONS_DEFAULT_STYLE_CHANGED)) {
-            AUTO_CAPTIONS_STYLE.save(AutoCaptionsStyle.BOTH_ENABLED);
-        }
-        AUTO_CAPTIONS_DEFAULT_MIGRATED.save(true);
-    }
-
-    /**
-     * Enhanced Ambient mode originally defaulted to 100% strength, 0s smoothing, and 0% blur.
-     * Preserve those values once for users who already had Enhanced Ambient mode enabled, checking
-     * raw preference key presence so existing users who already customized a slider to a value
-     * matching the new default keep their explicit choice.
-     */
-    private static void migrateEnhancedAmbientModeDefaults() {
-        if (AmbientSettingsMigration.migrateDefaults(
-                ENHANCED_AMBIENT_MODE_DEFAULTS_MIGRATED.get(),
-                ENHANCED_AMBIENT_MODE.get(),
-                intSettingAccess(ENHANCED_AMBIENT_MODE_STRENGTH),
-                intSettingAccess(ENHANCED_AMBIENT_MODE_SMOOTHING),
-                intSettingAccess(ENHANCED_AMBIENT_MODE_BLUR))) {
-            ENHANCED_AMBIENT_MODE_DEFAULTS_MIGRATED.save(true);
-        }
-    }
-
-    private static AmbientSettingsMigration.IntSettingAccess intSettingAccess(IntegerSetting setting) {
-        return new AmbientSettingsMigration.IntSettingAccess() {
-            @Override
-            public boolean isStored() {
-                return Setting.preferences.preferences.contains(setting.key);
-            }
-
-            @Override
-            public void save(int value) {
-                setting.save(value);
-            }
-        };
-    }
-
-    /**
-     * Enhanced Ambient mode previously followed "Disable Ambient mode in fullscreen". Preserve
-     * watch-page-only behavior once for users who had both enabled.
-     */
-    private static void migrateEnhancedAmbientModePlacement() {
-        if (AmbientSettingsMigration.migratePlacement(
-                ENHANCED_AMBIENT_MODE_PLACEMENT_MIGRATED.get(),
-                ENHANCED_AMBIENT_MODE.get(),
-                DISABLE_FULLSCREEN_AMBIENT_MODE.get(),
-                new AmbientSettingsMigration.PlacementSettingAccess() {
-                    @Override
-                    public boolean isStored() {
-                        return Setting.preferences.preferences.contains(ENHANCED_AMBIENT_MODE_PLACEMENT.key);
-                    }
-
-                    @Override
-                    public void save(AmbientPlacement value) {
-                        ENHANCED_AMBIENT_MODE_PLACEMENT.save(value);
-                    }
-                })) {
-            ENHANCED_AMBIENT_MODE_PLACEMENT_MIGRATED.save(true);
-        }
-    }
-
     /**
      * Shorts used the player flyout settings before they got their own, so copy them once.
      * The player settings stay in use, so a marker is the only way to tell this already ran.
@@ -1736,22 +1591,6 @@ public class Settings extends SharedYouTubeSettings {
         DOWNLOAD_BUTTON_OVERRIDE_MIGRATED.save(true);
     }
 
-    /**
-     * The old swipe gestures were off by default, so a stored value is the only
-     * proof the user turned one on. Anything else is left at the zone default.
-     */
-    private static void migrateSwipeGestureToZone(BooleanSetting oldSetting,
-                                                  EnumSetting<SwipeZoneAction> zone,
-                                                  SwipeZoneAction action) {
-        if (oldSetting.isSetToDefault()) {
-            return;
-        }
-        if (zone.isSetToDefault()) {
-            zone.save(action);
-        }
-        oldSetting.resetToDefault();
-    }
-
     // Register SeekBar UI configs so the single shared SeekBarPreference class knows the
     // range, step, unit, integer setting that uses it.
     static {
@@ -1769,12 +1608,6 @@ public class Settings extends SharedYouTubeSettings {
                 50, 100, 1, "%"));
         SeekBarPreference.register(new SeekBarConfig(BILINGUAL_CAPTION_POSITION,
                 -1, 100, 1, "%", 1, StringRef.sf("morphe_caption_position_automatic"), null));
-        SeekBarPreference.register(new SeekBarConfig(SWIPE_ZONE_WIDTH,
-                5, 50, 1, "%"));
-        SeekBarPreference.register(new SeekBarConfig(SWIPE_OVERLAY_OPACITY,
-                0, 100, 1, "%"));
-        SeekBarPreference.register(new SeekBarConfig(SWIPE_OVERLAY_TEXT_SIZE,
-                1, 30, 1, "sp"));
         SeekBarPreference.register(new SeekBarConfig(MINIPLAYER_OPACITY,
                 0, 100, 1, "%"));
         SeekBarPreference.register(new SeekBarConfig(NAVIGATION_BAR_GLASS_OPACITY,
@@ -1791,16 +1624,8 @@ public class Settings extends SharedYouTubeSettings {
                 0, 100, 1, "%"));
         SeekBarPreference.register(new SeekBarConfig(PLAYER_CONTROL_BUTTONS_BACKGROUND_OPACITY,
                 0, 100, 1, "%"));
-        SeekBarPreference.register(new SeekBarConfig(SWIPE_VOLUME_DISTANCE,
-                1, 50, 1, ""));
-        SeekBarPreference.register(new SeekBarConfig(SWIPE_BRIGHTNESS_SENSITIVITY,
-                1, 10, 1, ""));
-        SeekBarPreference.register(new SeekBarConfig(SWIPE_SPEED_SENSITIVITY,
-                1, 50, 1, ""));
         SeekBarPreference.register(new SeekBarConfig(SWIPE_SEEK_SENSITIVITY,
                 50, 300, 10, "%"));
-        SeekBarPreference.register(new SeekBarConfig(SWIPE_SPEED_ZONE_HEIGHT,
-                5, 75, 1, "%"));
         SeekBarPreference.register(new SeekBarConfig(QUICK_ACTIONS_TOP_MARGIN,
                 0, 32, 1, "dp"));
         SeekBarPreference.register(new SeekBarConfig(ENHANCED_AMBIENT_MODE_STRENGTH,

@@ -96,7 +96,7 @@ import app.morphe.extension.shared.ui.Dim;
 import app.morphe.extension.shared.ui.LanguageDirection;
 
 @SuppressWarnings({"unused", "deprecation"})
-public abstract class AbstractPreferenceFragment extends PreferenceFragment {
+public abstract class SharedYouTubePreferenceFragment extends PreferenceFragment {
 
     private static void performToggleHaptic(View view, TwoStatePreference pref) {
         int feedbackConstant = Build.VERSION.SDK_INT >= 34
@@ -254,7 +254,7 @@ public abstract class AbstractPreferenceFragment extends PreferenceFragment {
     @Nullable
     private static Collator cachedCollator;
 
-    public static WeakReference<AbstractPreferenceFragment> instance = new WeakReference<>(null);
+    public static WeakReference<SharedYouTubePreferenceFragment> instance = new WeakReference<>(null);
 
     /**
      * If a changed setting requires an app restart. The restart dialog is shown when the

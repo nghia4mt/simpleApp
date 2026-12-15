@@ -73,7 +73,7 @@ import app.morphe.extension.shared.patches.SettingsNamePatch;
 import app.morphe.extension.shared.settings.BaseSettings;
 import app.morphe.extension.shared.settings.Setting;
 import app.morphe.extension.shared.settings.SharedSettings;
-import app.morphe.extension.shared.settings.preference.AbstractPreferenceFragment;
+import app.morphe.extension.shared.settings.preference.SharedYouTubePreferenceFragment;
 import app.morphe.extension.shared.settings.preference.NewIndicatorSpan;
 import app.morphe.extension.shared.settings.preference.NoTitlePreferenceCategory;
 import app.morphe.extension.shared.settings.preference.SettingsGroupCategory;
@@ -587,7 +587,7 @@ public abstract class BaseSearchViewController {
                     ? null
                     : screen.findPreference(BaseSettings.MORPHE_LANGUAGE.key);
             if (language != null) {
-                AbstractPreferenceFragment.performClick(language, screen);
+                SharedYouTubePreferenceFragment.performClick(language, screen);
             }
         } catch (Exception ex) {
             Logger.printException(() -> "showLanguageDialog failure", ex);

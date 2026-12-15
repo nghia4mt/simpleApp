@@ -47,7 +47,7 @@ import java.util.regex.Pattern;
 import app.morphe.extension.shared.ResourceType;
 import app.morphe.extension.shared.ResourceUtils;
 import app.morphe.extension.shared.Utils;
-import app.morphe.extension.shared.settings.preference.AbstractPreferenceFragment;
+import app.morphe.extension.shared.settings.preference.SharedYouTubePreferenceFragment;
 import app.morphe.extension.shared.settings.preference.ColorPickerPreference;
 import app.morphe.extension.shared.settings.preference.CustomDialogListPreference;
 import app.morphe.extension.shared.settings.preference.NewIndicatorSpan;
@@ -691,7 +691,7 @@ public class SearchResultsAdapter extends ArrayAdapter<BaseSearchResultItem> {
     }
 
     private void handlePreferenceClick(Preference preference) {
-        AbstractPreferenceFragment.performClick(preference, fragment.getPreferenceScreenForSearch());
+        SharedYouTubePreferenceFragment.performClick(preference, fragment.getPreferenceScreenForSearch());
     }
 
     /**

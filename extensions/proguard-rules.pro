@@ -20,4 +20,11 @@
 -keep class kotlin.jvm.internal.Intrinsics {
     public static *;
 }
+-keep class com.google.protobuf.** {
+  *;
+}
+-keep class com.google.gson.** {
+  *;
+}
+-dontwarn java.lang.reflect.AnnotatedType
 -dontwarn javax.lang.model.element.Modifier

@@ -11,6 +11,6 @@ private fun isCallTo(call: MethodReference, target: Method): Boolean =
         call.parameterTypes.map(CharSequence::toString) == target.parameterTypes.map(CharSequence::toString)
 
 internal fun callsMethod(method: Method, target: Method): Boolean =
-    method.implementation?.instructions.orEmpty().any { instruction ->
+    method.implementation?.instructions?.any { instruction ->
         ((instruction as? ReferenceInstruction)?.reference as? MethodReference)?.let { isCallTo(it, target) } == true
-    }
+    } == true

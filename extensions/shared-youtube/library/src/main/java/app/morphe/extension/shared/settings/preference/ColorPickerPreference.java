@@ -217,7 +217,7 @@ public class ColorPickerPreference extends EditTextPreference implements Setting
             if (colorSetting != null) {
                 String newColor = getColorString(currentColor, opacitySliderEnabled);
                 if (colorSetting.rebootApp && !newColor.equals(colorSetting.get())) {
-                    AbstractPreferenceFragment.setRestartNeeded();
+                    SharedYouTubePreferenceFragment.setRestartNeeded();
                 }
                 colorSetting.save(newColor);
             }

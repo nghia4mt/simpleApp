@@ -11,6 +11,8 @@ package app.morphe.extension.shared.settings;
 import static app.morphe.extension.shared.StringRef.str;
 
 
+import android.app.Activity;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -141,6 +143,30 @@ public abstract class Setting<T> {
                 return Collections.unmodifiableList(Arrays.asList(parents));
             }
         };
+    }
+
+    /**
+     * Callback for importing/exporting settings.
+     */
+    public interface ImportExportCallback {
+        /**
+         * Called after all settings have been imported.
+         */
+        void settingsImported(@Nullable Activity context);
+
+        /**
+         * Called after all settings have been exported.
+         */
+        void settingsExported(@Nullable Activity context);
+    }
+
+    private static final List<ImportExportCallback> importExportCallbacks = new ArrayList<>();
+
+    /**
+     * Adds a callback for {@link #importFromJSON(Activity, String)} and {@link #exportToJson(Activity)}.
+     */
+    public static void addImportExportCallback(ImportExportCallback callback) {
+        importExportCallbacks.add(Objects.requireNonNull(callback));
     }
 
     /**
