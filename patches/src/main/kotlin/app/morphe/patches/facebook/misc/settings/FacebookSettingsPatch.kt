@@ -45,7 +45,6 @@ internal val settingsPatch = patch {
         )
         try {
             hookLogoLongPress()
-            watchTitleBar()
         } catch (moved: PatchException) {
             patchLog.warning("${moved.message}. Long-press settings entry skipped.")
         }
