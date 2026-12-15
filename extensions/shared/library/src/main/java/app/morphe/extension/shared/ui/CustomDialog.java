@@ -20,8 +20,6 @@
 
 package app.morphe.extension.shared.ui;
 
-import static app.morphe.extension.shared.settings.preference.ColorPickerPreference.DISABLED_ALPHA;
-
 import android.annotation.SuppressLint;
 import android.app.Dialog;
 import android.content.Context;
