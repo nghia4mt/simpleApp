@@ -91,7 +91,8 @@ public class Logger {
 
     public static void printVerbose(LogMessage message, @Nullable Throwable ex) {
         if (isDebugEnabled()) {
-            printDebug(message, ex);
+            Exception exception = ex == null ? null : (ex instanceof Exception ? (Exception) ex : new Exception(ex));
+            printDebug(message, exception);
         }
     }
 
