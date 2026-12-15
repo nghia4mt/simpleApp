@@ -715,6 +715,19 @@ public class Utils {
         showToastShort(message);
     }
 
+    public static void setPreferenceTitlesToMultiLine(android.preference.PreferenceGroup group) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return;
+        }
+        for (int i = 0, prefCount = group.getPreferenceCount(); i < prefCount; i++) {
+            android.preference.Preference pref = group.getPreference(i);
+            pref.setSingleLineTitle(false);
+            if (pref instanceof android.preference.PreferenceGroup subGroup) {
+                setPreferenceTitlesToMultiLine(subGroup);
+            }
+        }
+    }
+
     public static boolean isTablet() {
         return context.getResources().getConfiguration().smallestScreenWidthDp >= 600;
     }

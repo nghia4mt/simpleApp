@@ -56,6 +56,8 @@ public class Logger {
 
     private static final String LOGGER_CLASS_NAME = Logger.class.getName();
 
+    public static final int CLIPBOARD_MAX_LENGTH = 900_000;
+
     public static String getFilteredLogs() {
         return "";
     }
