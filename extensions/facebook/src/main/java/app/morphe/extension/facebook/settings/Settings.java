@@ -77,7 +77,7 @@ public final class Settings extends BaseSettings {
 
     // --- Download configuration ---
     public static final EnumSetting<SaveTo> SAVE_TO =
-            new EnumSetting<>("facebook_save_to", SaveTo.PUBLIC_FOLDER);
+            new EnumSetting<>("facebook_save_to", SaveTo.MOVIES_AND_PICTURES);
     public static final StringSetting SAVE_STORAGE =
             new StringSetting("facebook_save_storage", "primary");
     public static final StringSetting SAVE_FOLDER =
