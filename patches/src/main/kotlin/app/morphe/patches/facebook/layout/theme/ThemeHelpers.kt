@@ -10,7 +10,7 @@ import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
-import com.android.tools.smali.dexlib2.iface.instruction.formats.SwitchPayload
+import com.android.tools.smali.dexlib2.iface.instruction.SwitchPayload
 
 private const val REACT_TEXT_MANAGER = "Lcom/facebook/react/views/text/ReactTextViewManager;"
 private const val SPANNABLE = "Landroid/text/Spannable;"
