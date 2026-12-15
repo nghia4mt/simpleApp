@@ -728,6 +728,31 @@ public class Utils {
         }
     }
 
+    public static void deleteQuietly(@Nullable java.io.File file) {
+        if (file != null && !file.delete() && file.exists()) {
+            Logger.printDebug(() -> "Could not delete: " + file);
+        }
+    }
+
+    public static boolean startsWith(CharSequence text, CharSequence prefix) {
+        int prefixLength = prefix.length();
+        if (prefixLength > text.length()) {
+            return false;
+        }
+        int index = 0;
+        while (--prefixLength >= 0) {
+            if (text.charAt(index) != prefix.charAt(index)) {
+                return false;
+            }
+            index++;
+        }
+        return true;
+    }
+
+    public static boolean isDarkModeStatusKnown() {
+        return isDarkModeEnabled != null;
+    }
+
     public static boolean isTablet() {
         return context.getResources().getConfiguration().smallestScreenWidthDp >= 600;
     }

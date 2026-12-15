@@ -257,36 +257,6 @@ public class SharedYouTubeSettings extends BaseSettings {
                     : SplashScreenAnimationStyle.MORPHE_COLOR);
         }
         migrateOldSettingToNew(DEPRECATED_SPLASH_SCREEN_ANIMATION_STYLE, SPLASH_SCREEN_STYLE);
-
-        migrateOldSettingToNew(DEPRECATED_MUSIC_DISCORD_RPC_ENABLED, DISCORD_RPC_ENABLED);
-        migrateMusicDiscordActivityName();
-        migrateOldSettingToNew(DEPRECATED_MUSIC_DISCORD_RPC_DETAILS_TEMPLATE, DISCORD_RPC_DETAILS_TEMPLATE);
-        migrateOldSettingToNew(DEPRECATED_MUSIC_DISCORD_RPC_STATE_TEMPLATE, DISCORD_RPC_STATE_TEMPLATE);
-        migrateOldSettingToNew(DEPRECATED_MUSIC_DISCORD_RPC_HIDE_WHEN_PAUSED, DISCORD_RPC_HIDE_WHEN_PAUSED);
-        migrateOldSettingToNew(DEPRECATED_MUSIC_DISCORD_RPC_SHOW_ALBUM, DISCORD_RPC_SHOW_ALBUM);
-        migrateOldSettingToNew(DEPRECATED_MUSIC_DISCORD_RPC_SHOW_BUTTONS, DISCORD_RPC_SHOW_BUTTONS);
-        migrateOldSettingToNew(DEPRECATED_MUSIC_DISCORD_RPC_BUTTON_LABEL, DISCORD_RPC_BUTTON_LABEL);
-        migrateOldSettingToNew(DEPRECATED_MUSIC_DISCORD_RPC_SHOW_TIMESTAMPS, DISCORD_RPC_SHOW_TIMESTAMPS);
-        migrateOldSettingToNew(DEPRECATED_MUSIC_DISCORD_RPC_ACCESS_TOKEN, DISCORD_RPC_ACCESS_TOKEN);
-        migrateOldSettingToNew(DEPRECATED_MUSIC_DISCORD_RPC_REFRESH_TOKEN, DISCORD_RPC_REFRESH_TOKEN);
-        migrateOldSettingToNew(DEPRECATED_MUSIC_DISCORD_RPC_TOKEN_EXPIRY, DISCORD_RPC_TOKEN_EXPIRY);
-        migrateOldSettingToNew(DEPRECATED_MUSIC_DISCORD_RPC_USER_NAME, DISCORD_RPC_USER_NAME);
-    }
-
-    /**
-     * The activity names from the track were named ARTIST and SONG_TITLE.
-     */
-    private static void migrateMusicDiscordActivityName() {
-        if (DEPRECATED_MUSIC_DISCORD_RPC_ACTIVITY_NAME.isSetToDefault()) return;
-
-        String name = DEPRECATED_MUSIC_DISCORD_RPC_ACTIVITY_NAME.get();
-        ActivityName activityName = switch (name) {
-            case "ARTIST" -> ActivityName.AUTHOR;
-            case "SONG_TITLE" -> ActivityName.TITLE;
-            default -> ActivityName.valueOf(name);
-        };
-        DISCORD_RPC_ACTIVITY_NAME.save(activityName);
-        DEPRECATED_MUSIC_DISCORD_RPC_ACTIVITY_NAME.resetToDefault();
     }
 
     @SuppressWarnings("SameReturnValue")

@@ -94,6 +94,15 @@ public abstract class Setting<T> {
         };
     }
 
+    public static Availability parentsAll(Availability... availabilities) {
+        return () -> {
+            for (Availability availability : availabilities) {
+                if (!availability.isAvailable()) return false;
+            }
+            return true;
+        };
+    }
+
     /**
      * Availability based on all parents being enabled.
      */
