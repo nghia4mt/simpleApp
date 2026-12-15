@@ -509,8 +509,10 @@ public final class HabitLearner {
         if (a.length() < 2 || b.length() < 2 || a.equals(b)) return false;
         String baseA = stripDiacritics(a);
         String baseB = stripDiacritics(b);
-        if (Math.abs(baseA.length() - baseB.length()) > 2) return false;
-        return editDistance(baseA, baseB) <= 2;
+        int minLen = Math.min(baseA.length(), baseB.length());
+        int maxDist = minLen <= 3 ? 1 : 2;
+        if (Math.abs(baseA.length() - baseB.length()) > maxDist) return false;
+        return editDistance(baseA, baseB) <= maxDist;
     }
 
     private static String stripDiacritics(String s) {

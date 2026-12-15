@@ -101,4 +101,30 @@ public class GboardExtensionTest {
         assertEquals(0, HabitLearner.getStats(null).totalWords);
         assertEquals(0, HabitLearner.getStats(null).ngramCount);
     }
+
+    @Test
+    public void testShortDistinctWordsNotLearnedAsTypo() {
+        long t0 = 200_000L;
+        HabitLearner.recordCommittedWordAt(null, "em", " ", true, t0);
+        HabitLearner.onWordDeletedAt("em", t0 + 1_000L);
+        HabitLearner.recordCommittedWordAt(null, "làm", " ", true, t0 + 2_000L);
+
+        assertNull("Distinct short words like em/làm must not become an auto-correction rule",
+                HabitLearner.lookupLearnedCorrection(null, "em"));
+
+        // Single-char typo on short word still works (e.g. đag -> đang)
+        HabitLearner.recordCommittedWordAt(null, "đag", " ", true, t0 + 5_000L);
+        HabitLearner.onWordDeletedAt("đag", t0 + 6_000L);
+        HabitLearner.recordCommittedWordAt(null, "đang", " ", true, t0 + 7_000L);
+        assertEquals("đang", HabitLearner.lookupLearnedCorrection(null, "đag"));
+    }
+
+    @Test
+    public void testUndoSuppressesReExpansionOnNextSpace() {
+        app.morphe.extension.gboard.shortcuts.TextShortcutsRuntime.markUndoneToken("em");
+        assertTrue(app.morphe.extension.gboard.shortcuts.TextShortcutsRuntime.shouldSuppressAfterUndo("em"));
+        assertTrue(app.morphe.extension.gboard.shortcuts.TextShortcutsRuntime.shouldSuppressAfterUndo("Em"));
+        assertFalse(app.morphe.extension.gboard.shortcuts.TextShortcutsRuntime.shouldSuppressAfterUndo("ko"));
+        app.morphe.extension.gboard.shortcuts.TextShortcutsRuntime.markUndoneToken(null);
+    }
 }

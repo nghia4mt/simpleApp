@@ -29,6 +29,8 @@ public final class TextShortcutsRuntime {
     private static volatile String lastExpandedText;
     private static volatile String lastOriginalShortcut;
     private static volatile long lastExpansionTimeMs;
+    private static volatile boolean lastExpansionWasLearnedCorrection;
+    private static volatile String suppressedTokenAfterUndo;
     private static volatile String lastCommittedToken;
 
     private TextShortcutsRuntime() {}
@@ -47,6 +49,7 @@ public final class TextShortcutsRuntime {
         }
         passwordFieldActive = isPasswordEditor(editorInfo);
         lastCommittedToken = null;
+        suppressedTokenAfterUndo = null;
         clearUndoState();
     }
 
@@ -62,7 +65,7 @@ public final class TextShortcutsRuntime {
             if (keyCode == KeyEvent.KEYCODE_DEL) {
                 InputConnection ic = service.getCurrentInputConnection();
                 if (ic != null) {
-                    if (maybeUndoLastExpansion(ic)) {
+                    if (maybeUndoLastExpansion(service, ic)) {
                         return true;
                     }
                     if (habitEnabled) {
@@ -76,6 +79,7 @@ public final class TextShortcutsRuntime {
                         }
                     }
                 }
+                suppressedTokenAfterUndo = null;
                 clearUndoState();
                 return false;
             }
@@ -88,11 +92,24 @@ public final class TextShortcutsRuntime {
                     CharSequence before = ic.getTextBeforeCursor(fetchLen, 0);
                     String token = extractTrailingToken(before);
 
+                    // If user just undid an expansion back to this exact token (e.g. em -> làm -> Backspace -> em -> Space),
+                    // keep the original token untouched and consume the suppression.
+                    if (token != null && shouldSuppressAfterUndo(token)) {
+                        suppressedTokenAfterUndo = null;
+                        clearUndoState();
+                        if (habitEnabled) {
+                            HabitLearner.recordCommittedWord(service, token, trigger, true);
+                        }
+                        lastCommittedToken = token;
+                        return false;
+                    }
+                    suppressedTokenAfterUndo = null;
+
                     // 1. Text shortcuts (gõ tắt) take top priority when enabled.
                     if (snapshot.enabled && snapshot.autoExpand && !snapshot.exactMap.isEmpty() && token != null) {
                         String phrase = lookupPhrase(snapshot, token);
                         if (phrase != null) {
-                            replaceBeforeCursor(ic, token, phrase, trigger);
+                            replaceBeforeCursor(ic, token, phrase, trigger, false);
                             if (habitEnabled) {
                                 HabitLearner.recordCommittedWord(service, phrase, trigger, true);
                             }
@@ -105,7 +122,7 @@ public final class TextShortcutsRuntime {
                     if (habitEnabled && token != null) {
                         String learned = HabitLearner.lookupLearnedCorrection(service, token);
                         if (learned != null) {
-                            replaceBeforeCursor(ic, token, learned, trigger);
+                            replaceBeforeCursor(ic, token, learned, trigger, true);
                             HabitLearner.recordCommittedWord(service, learned, trigger, true);
                             lastCommittedToken = learned;
                             return true;
@@ -116,6 +133,7 @@ public final class TextShortcutsRuntime {
                 }
             }
 
+            suppressedTokenAfterUndo = null;
             clearUndoState();
             return false;
         } catch (Throwable ignored) {
@@ -123,11 +141,23 @@ public final class TextShortcutsRuntime {
         }
     }
 
+    /** Pure helper exposed for unit testing the undo -> space suppression flow. */
+    public static boolean shouldSuppressAfterUndo(@Nullable String token) {
+        String suppressed = suppressedTokenAfterUndo;
+        return suppressed != null && token != null && suppressed.equalsIgnoreCase(token);
+    }
+
+    /** Package/test helper to mark a token as just undone. */
+    public static void markUndoneToken(@Nullable String originalToken) {
+        suppressedTokenAfterUndo = originalToken;
+    }
+
     private static void replaceBeforeCursor(
             InputConnection ic,
             String originalToken,
             String replacement,
-            String trigger) {
+            String trigger,
+            boolean fromLearnedCorrection) {
         String expanded = replacement + trigger;
         ic.beginBatchEdit();
         try {
@@ -140,6 +170,7 @@ public final class TextShortcutsRuntime {
         lastExpandedText = expanded;
         lastOriginalShortcut = originalToken;
         lastExpansionTimeMs = SystemClock.uptimeMillis();
+        lastExpansionWasLearnedCorrection = fromLearnedCorrection;
     }
 
     @Nullable
@@ -183,10 +214,11 @@ public final class TextShortcutsRuntime {
         return base;
     }
 
-    private static boolean maybeUndoLastExpansion(InputConnection ic) {
+    private static boolean maybeUndoLastExpansion(InputMethodService service, InputConnection ic) {
         String expanded = lastExpandedText;
         String original = lastOriginalShortcut;
         long timeMs = lastExpansionTimeMs;
+        boolean wasLearned = lastExpansionWasLearnedCorrection;
         clearUndoState();
 
         if (expanded == null || original == null) {
@@ -206,6 +238,10 @@ public final class TextShortcutsRuntime {
             ic.commitText(original, 1);
         } finally {
             ic.endBatchEdit();
+        }
+        suppressedTokenAfterUndo = original;
+        if (wasLearned) {
+            HabitLearner.deleteCorrection(service, original);
         }
         return true;
     }
@@ -248,6 +284,7 @@ public final class TextShortcutsRuntime {
         lastExpandedText = null;
         lastOriginalShortcut = null;
         lastExpansionTimeMs = 0L;
+        lastExpansionWasLearnedCorrection = false;
     }
 
     private static boolean isPasswordEditor(@Nullable EditorInfo ei) {
