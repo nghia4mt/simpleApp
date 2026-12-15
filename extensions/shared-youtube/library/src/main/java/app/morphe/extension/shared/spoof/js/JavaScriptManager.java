@@ -18,11 +18,11 @@ public final class JavaScriptManager {
     public static void warmUpInBackground() {}
 
     @Nullable
-    public static StreamingData getDeobfuscatedStreamingData(
+    public static StreamingData.Builder getDeobfuscatedStreamingData(
             StreamingData streamingData,
             @Nullable String poToken,
             boolean requireSABR) {
-        return streamingData;
+        return streamingData.toBuilder();
     }
 
     @Nullable

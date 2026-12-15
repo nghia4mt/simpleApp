@@ -85,6 +85,16 @@ public class Logger {
         }
     }
 
+    public static void printVerbose(LogMessage message) {
+        printVerbose(message, null);
+    }
+
+    public static void printVerbose(LogMessage message, @Nullable Throwable ex) {
+        if (isDebugEnabled()) {
+            printDebug(message, ex);
+        }
+    }
+
     /**
      * Error toasts already shown in this process, so one broken hook cannot repeat itself.
      *

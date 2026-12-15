@@ -753,6 +753,26 @@ public class Utils {
         return isDarkModeEnabled != null;
     }
 
+    @Nullable
+    public static Activity findActivity(@Nullable Context context) {
+        while (context instanceof android.content.ContextWrapper wrapper) {
+            if (context instanceof Activity activity) return activity;
+            Context base = wrapper.getBaseContext();
+            if (base == context) break;
+            context = base;
+        }
+        return null;
+    }
+
+    public static <T, V> java.util.Map<T, V> createSizeRestrictedMap(int maxSize, boolean keepAccessOrder) {
+        return new java.util.LinkedHashMap<>(2 * maxSize, 0.5f, keepAccessOrder) {
+            @Override
+            protected boolean removeEldestEntry(java.util.Map.Entry<T, V> eldest) {
+                return size() > maxSize;
+            }
+        };
+    }
+
     public static boolean isTablet() {
         return context.getResources().getConfiguration().smallestScreenWidthDp >= 600;
     }

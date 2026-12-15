@@ -18,7 +18,6 @@ import android.view.View;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
-import org.lsposed.hiddenapibypass.HiddenApiBypass;
 
 import java.lang.reflect.Method;
 
@@ -61,11 +60,6 @@ public final class BlurRegion {
         if (initialized) return;
         initialized = true;
         try {
-            HiddenApiBypass.addHiddenApiExemptions(
-                    "Landroid/view/View;->getViewRootImpl",
-                    "Landroid/view/ViewRootImpl;->createBackgroundBlurDrawable",
-                    "Lcom/android/internal/graphics/drawable/BackgroundBlurDrawable;"
-            );
             getViewRootImpl = View.class.getDeclaredMethod("getViewRootImpl");
              Class<?> viewRootClass = Class.forName("android.view.ViewRootImpl");
             createBackgroundBlurDrawable = viewRootClass.getDeclaredMethod("createBackgroundBlurDrawable");
@@ -77,7 +71,6 @@ public final class BlurRegion {
 
         try {
             Class<?> coreRune = Class.forName(SAMSUNG_CORE_RUNE);
-            HiddenApiBypass.addHiddenApiExemptions("L" + SAMSUNG_CORE_RUNE.replace('.', '/') + ";");
             samsungWindowBlurSupported = coreRune.getField("FW_WINDOW_BLUR_SUPPORTED").getBoolean(null);
         } catch (ClassNotFoundException ex) {
             Logger.printDebug(() -> "Not a Samsung device");
@@ -90,7 +83,6 @@ public final class BlurRegion {
         }
 
         try {
-            HiddenApiBypass.addHiddenApiExemptions("L" + CROSS_WINDOW_BLUR_LISTENERS.replace('.', '/') + ";");
             crossWindowBlurSupported = Class.forName(CROSS_WINDOW_BLUR_LISTENERS)
                     .getField("CROSS_WINDOW_BLUR_SUPPORTED").getBoolean(null);
         } catch (Throwable ex) {

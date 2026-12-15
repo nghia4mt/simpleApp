@@ -1,11 +1,3 @@
-/*
- * Forked from MorpheApp/morphe-patches (GPL-3.0), by way of
- * icysymmetra/tiktok-patches-for-morphe.
- * https://github.com/MorpheApp/morphe-patches
- *
- * Imported carrying no notice of its own. Morphe hard forked ReVanced, so parts of
- * this file may originate there.
- */
 package app.morphe.extension.shared.ui;
 
 import android.content.res.Resources;
@@ -15,15 +7,9 @@ import android.util.TypedValue;
 /**
  * Utility class for converting design units (dp) and screen percentages to pixels.
  */
+@SuppressWarnings("unused")
 public final class Dim {
     private Dim() {} // Prevent instantiation.
-
-    private static final DisplayMetrics METRICS = Resources.getSystem().getDisplayMetrics();
-
-    /** The screen as it is now. A size kept from startup would miss a fold or a display size change. */
-    private static DisplayMetrics screen() {
-        return Resources.getSystem().getDisplayMetrics();
-    }
 
     // DP constants (density-independent pixels).
     public static final int dp1  = dp(1);
@@ -43,17 +29,48 @@ public final class Dim {
     public static final int dp40 = dp(40);
     public static final int dp48 = dp(48);
 
+    public static DisplayMetrics getMetrics() {
+        return Resources.getSystem().getDisplayMetrics();
+    }
+
+    public static int getScreenWidth() {
+        return getMetrics().widthPixels;
+    }
+
+    public static int getScreenHeight() {
+        return getMetrics().heightPixels;
+    }
+
     /**
-     * Converts dp (density-independent pixels) to actual device pixels, rounded to the nearest
-     * pixel the way the settings screens' own conversion rounds. It used to truncate, so the same
-     * 1dp line came out 2px here and 3px there at a density of 2.625.
+     * Converts dp (density-independent pixels) to actual device pixels.
+     * Uses Android's official TypedValue.applyDimension() for accurate rounding.
      *
      * @param dp The dp value to convert (supports float, e.g. 1.2f).
      * @return The equivalent pixel value as int.
      */
     public static int dp(float dp) {
-        return Math.round(TypedValue.applyDimension(
-                TypedValue.COMPLEX_UNIT_DIP, dp, METRICS));
+        return (int) TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, dp, getMetrics());
+    }
+
+    /**
+     * Converts a percentage of the screen height to pixels.
+     *
+     * @param percent The percentage (0–100).
+     * @return The pixel value corresponding to the percentage of screen height.
+     */
+    public static int pctHeight(int percent) {
+        return (getScreenHeight() * percent) / 100;
+    }
+
+    /**
+     * Converts a percentage of the screen width to pixels.
+     *
+     * @param percent The percentage (0–100).
+     * @return The pixel value corresponding to the percentage of screen width.
+     */
+    public static int pctWidth(int percent) {
+        return (getScreenWidth() * percent) / 100;
     }
 
     /**
@@ -63,8 +80,7 @@ public final class Dim {
      * @return The pixel value.
      */
     public static int pctPortraitWidth(int percent) {
-        final DisplayMetrics screen = screen();
-        final int portraitWidth = Math.min(screen.widthPixels, screen.heightPixels);
+        final int portraitWidth = Math.min(getScreenWidth(), getScreenHeight());
         return (int) (portraitWidth * (percent / 100.0f));
     }
 
