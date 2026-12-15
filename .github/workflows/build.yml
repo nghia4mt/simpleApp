@@ -73,6 +73,7 @@ jobs:
               "classes.dex",
               "extensions/tiktok.mpe",
               "extensions/gboard.mpe",
+              "extensions/facebook.mpe",
               "extensions/shared.mpe",
           ]
           with zipfile.ZipFile(bundle_path, "r") as zf:

@@ -10,6 +10,9 @@ Minimal personal [Morphe](https://morphe.software/) patch bundle for **TikTok** 
 - **Gboard**
   - **Package**: `com.google.android.inputmethod.latin`
   - **Version**: `18.8.3.1022711984-release-arm64-v8a` (version code `176125038`)
+- **Facebook**
+  - **Package**: `com.facebook.katana`
+  - **Version**: `590.1.0.55.111` (and `589.0.0.103.55`, `.apkm`, Android 11+)
 
 ## Included Features
 
@@ -37,6 +40,19 @@ Minimal personal [Morphe](https://morphe.software/) patch bundle for **TikTok** 
   - `Text shortcuts (Gõ tắt)` (customizable text shortcuts such as `ko` → `không` with Space/punctuation auto-expansion, Backspace undo, habit learning, and an in-app `simpleApp Setting` overlay in Gboard Settings)
 - **Compatibility**:
   - Internal `signatureBypassPatch` (automatically applied dependency that bypasses Gboard's internal APK signing certificate check for repackaged/non-root builds)
+
+### Facebook (Minimal)
+
+- **Ads**:
+  - `Remove ads` (removes sponsored & promoted feed posts, story ads, Reels & Watch ads, search ads, profile/Page ads, and Marketplace sponsored listings; enabled by default)
+- **Downloads**:
+  - `Download any video` (adds `Download to phone` to post, Watch, comment, and viewer menus; enabled by default)
+  - `Download any story` (enables Save on any story, including stories with music; enabled by default)
+  - `Download any photo` (enables Save photo in viewer, post menus, and GIF comments; enabled by default)
+- **Privacy**:
+  - `Block trackers` (blocks ad telemetry, advertising ID reporting, analytics uploads, Papaya on-device learning, camera roll cloud processing, and always-on motion sensors; enabled by default)
+- **Settings UI**:
+  - Minimal `simpleApp Facebook` dialog (long-press the Facebook logo or title bar to toggle features)
 
 ## Using in Morphe Manager (Android)
 

@@ -590,6 +590,12 @@ public class Utils {
         return cached;
     }
 
+    private static volatile boolean settingsReady;
+
+    public static boolean settingsReady() {
+        return settingsReady;
+    }
+
     public static void setContext(Context appContext) {
         // Intentionally use logger before context is set,
         // to expose any bugs in the 'no context available' logger code.
@@ -632,6 +638,7 @@ public class Utils {
 
         setThemeLightColor(getThemeColor(getThemeLightColorResourceName(), Color.WHITE));
         setThemeDarkColor(getThemeColor(getThemeDarkColorResourceName(), Color.BLACK));
+        settingsReady = true;
     }
 
     public static void setClipboard(CharSequence text) {

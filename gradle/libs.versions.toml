@@ -58,6 +58,7 @@ gson = "2.15.0"
 # 1.0.5 jar and pom were checked against the SHA-1 Maven Central serves before their SHA-256 went
 # into verification-metadata.xml. Class files are Java 6, well under the bundle's Java 17 ceiling.
 jump3r = "1.0.5"
+kotlin-stdlib = "2.4.21"
 # Every com.google.guava:guava request in this build is rewritten to this, on the settings
 # classpath (settings.gradle.kts spells it out) and in every project graph (build.gradle.kts).
 # CVE-2026-102554 (google/guava's repository advisory GHSA-xxph-c9ww-hj94, which GitHub's
@@ -94,6 +95,7 @@ annotation = { module = "androidx.annotation:annotation", version.ref = "annotat
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 jump3r = { module = "de.sciss:jump3r", version.ref = "jump3r" }
 guava = { module = "com.google.guava:guava", version.ref = "guava" }
+kotlin-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "kotlin-stdlib" }
 
 [plugins]
 android-library = { id = "com.android.library" }
