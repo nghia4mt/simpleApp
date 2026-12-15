@@ -203,6 +203,15 @@ public class ResourceUtils {
         return checkResourceNotNull(getString(name), ResourceType.STRING, name);
     }
 
+    public static String getSystemStringByLocale(String name, java.util.Locale locale) {
+        final int identifier = android.content.res.Resources.getSystem().getIdentifier(name, "string", "android");
+        if (identifier == 0) {
+            handleException(ResourceType.STRING, name);
+            return name;
+        }
+        return getActivityOrContext().getString(identifier);
+    }
+
     public static String[] getStringArray(String name) {
         final int identifier = getArrayIdentifier(name);
         if (identifier == 0) {

@@ -664,8 +664,51 @@ public class Utils {
         clipboard.setPrimaryClip(clip);
     }
 
-    public static boolean isNotEmpty(@Nullable String str) {
-        return str != null && !str.isEmpty();
+    public static boolean contains(CharSequence text, CharSequence pattern) {
+        return indexOf(text, pattern) >= 0;
+    }
+
+    public static int indexOf(CharSequence text, CharSequence pattern) {
+        return indexOf(text, pattern, 0);
+    }
+
+    public static int indexOf(CharSequence text, CharSequence pattern, int fromIndex) {
+        final int start = Math.max(0, fromIndex);
+        final int patternLength = pattern.length();
+        final int textLength = text.length();
+        if (start >= textLength) {
+            return patternLength == 0 ? textLength : -1;
+        }
+        if (patternLength == 0) {
+            return start;
+        }
+        final char first = pattern.charAt(0);
+        final int max = textLength - patternLength;
+        for (int i = start; i <= max; i++) {
+            if (text.charAt(i) != first) {
+                continue;
+            }
+            int j = 1;
+            while (j < patternLength && text.charAt(i + j) == pattern.charAt(j)) {
+                j++;
+            }
+            if (j == patternLength) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    public static boolean isEmpty(@Nullable CharSequence str) {
+        return str == null || str.length() == 0;
+    }
+
+    public static boolean isNotEmpty(@Nullable CharSequence str) {
+        return !isEmpty(str);
+    }
+
+    public static int withAlpha(int color, int alpha) {
+        return (color & 0x00FFFFFF) | (alpha << 24);
     }
 
     public static boolean isTablet() {
