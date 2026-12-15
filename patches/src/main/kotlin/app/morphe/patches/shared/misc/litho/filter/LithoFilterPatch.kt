@@ -312,16 +312,18 @@ internal fun sharedLithoFilterPatch(
             }
 
             // Give the extension the decorators of the conversion context.
-            val decoratorsMethod = commandEventDataDecoratorsFingerprint(
-                ConversionContextToStringFingerprint.method
-                    .findFieldFromToString(COMMAND_EVENT_DATA_DECORATORS_PROPERTY)
-            ).method
+            runCatching {
+                val decoratorsMethod = commandEventDataDecoratorsFingerprint(
+                    ConversionContextToStringFingerprint.method
+                        .findFieldFromToString(COMMAND_EVENT_DATA_DECORATORS_PROPERTY)
+                ).method
 
-            conversionContextClassDef.addPatchInterface(
-                EXTENSION_CONTEXT_INTERFACE,
-                "patch_getCommandEventDataDecorators",
-                decoratorsMethod,
-            )
+                conversionContextClassDef.addPatchInterface(
+                    EXTENSION_CONTEXT_INTERFACE,
+                    "patch_getCommandEventDataDecorators",
+                    decoratorsMethod,
+                )
+            }
 
             // Give the extension the item that the decorator holds.
             CommandEventDataDecoratorFingerprint.let {
