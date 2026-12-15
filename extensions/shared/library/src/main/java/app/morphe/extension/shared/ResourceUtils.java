@@ -110,6 +110,21 @@ public class ResourceUtils {
         return Utils.getResources().getColor(identifier);
     }
 
+    public static int getColor(String name, int defaultColor) {
+        if (name.startsWith("#")) {
+            return Color.parseColor(name);
+        }
+        final int identifier = getColorIdentifier(name);
+        if (identifier == 0) {
+            return defaultColor;
+        }
+        try {
+            return Utils.getResources().getColor(identifier);
+        } catch (Resources.NotFoundException ex) {
+            return defaultColor;
+        }
+    }
+
     public static int getDimenIdentifier(String name) {
         return getIdentifier(ResourceType.DIMEN, name);
     }
