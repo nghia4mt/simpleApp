@@ -21,10 +21,13 @@ Minimal personal [Morphe](https://morphe.software/) patch bundle for **TikTok** 
 - **Playback**:
   - `Play original audio` (plays videos and mini dramas with their original audio instead of TikTok's AI dub)
   - `Stop video looping` (stops a video at its end instead of playing it again; enabled by default)
+- **Interaction**:
+  - `Disable the long press repost` (stops a long press on Like from triggering TikTok's repost option; enabled by default)
+  - `Double-tap controls` (lets a double tap on a video do nothing or perform a custom action instead of liking; defaults to `Do nothing`)
 - **Downloads**:
   - `Downloads` (watermark-free video/photo saves; enabled by default)
 - **Settings UI**:
-  - Minimal `simpleApp` settings menu injected into TikTok Settings & privacy (`Privacy`, `Playback`, `Downloads`, `Pause and diagnostics`, `Backup and restore`, and `About simpleApp`)
+  - Minimal `simpleApp` settings menu injected into TikTok Settings & privacy (`Privacy`, `Playback`, `Downloads`, `Feed screen`, `Pause and diagnostics`, `Backup and restore`, and `About simpleApp`)
 
 ### Gboard
 

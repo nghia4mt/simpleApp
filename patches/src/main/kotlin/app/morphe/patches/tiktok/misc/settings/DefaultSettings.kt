@@ -56,9 +56,14 @@ internal val defaultSettingsCatalog: JsonObject by lazy {
 
 private val DEFAULT_ON_PRIVACY_KEYS = setOf(
     "disable_analytics",
+    "disable_long_press_repost",
     "down_watermark",
     "ghost_mode",
     "stop_video_looping",
+)
+
+private val DEFAULT_STRING_OVERRIDES = mapOf(
+    "double_tap_action" to "nothing",
 )
 
 private fun PatchDefinition.addDefaultSettings(patchName: String) {
@@ -76,7 +81,7 @@ private fun PatchDefinition.addDefaultSettings(patchName: String) {
             "long" -> longOption(key, stock.asLong, title = title)
             "float" -> floatOption(key, stock.asFloat, title = title,
                 validator = { it == null || PatcherMath.isFinite(it.toDouble()) && validDefault(setting, it) })
-            "enum", "string" -> stringOption(key, stock.asString, title = title,
+            "enum", "string" -> stringOption(key, DEFAULT_STRING_OVERRIDES[key] ?: stock.asString, title = title,
                 values = setting.getAsJsonArray("values")?.associate { it.asString to it.asString },
                 validator = { it == null || validDefault(setting, it) })
             else -> throw PatchException("Unsupported setting type: $key")
