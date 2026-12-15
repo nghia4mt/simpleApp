@@ -522,6 +522,34 @@ fun Method.indexOfFirstInstructionOrThrow(startIndex: Int = 0, targetOpcode: Opc
         opcode == targetOpcode
     }
 
+fun Method.indexOfFirstInstruction(filter: InstructionFilter): Int = indexOfFirstInstruction(0, filter)
+
+fun Method.indexOfFirstInstruction(startIndex: Int = 0, filter: InstructionFilter): Int {
+    val method = this
+    return indexOfFirstInstruction(startIndex) { filter.matches(method, this) }
+}
+
+fun Method.indexOfFirstInstructionOrThrow(filter: InstructionFilter): Int = indexOfFirstInstructionOrThrow(0, filter)
+
+fun Method.indexOfFirstInstructionOrThrow(startIndex: Int = 0, filter: InstructionFilter): Int {
+    val method = this
+    return indexOfFirstInstructionOrThrow(startIndex) { filter.matches(method, this) }
+}
+
+fun Method.indexOfFirstInstructionReversed(filter: InstructionFilter): Int = indexOfFirstInstructionReversed(null, filter)
+
+fun Method.indexOfFirstInstructionReversed(startIndex: Int? = null, filter: InstructionFilter): Int {
+    val method = this
+    return indexOfFirstInstructionReversed(startIndex) { filter.matches(method, this) }
+}
+
+fun Method.indexOfFirstInstructionReversedOrThrow(filter: InstructionFilter): Int = indexOfFirstInstructionReversedOrThrow(null, filter)
+
+fun Method.indexOfFirstInstructionReversedOrThrow(startIndex: Int? = null, filter: InstructionFilter): Int {
+    val method = this
+    return indexOfFirstInstructionReversedOrThrow(startIndex) { filter.matches(method, this) }
+}
+
 /**
  * Get the index of the first [Instruction] that matches the predicate, starting from [startIndex].
  *

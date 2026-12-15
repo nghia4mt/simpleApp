@@ -56,6 +56,10 @@ public class Logger {
 
     private static final String LOGGER_CLASS_NAME = Logger.class.getName();
 
+    public static String getFilteredLogs() {
+        return "";
+    }
+
     /**
      * Error toasts already shown in this process, so one broken hook cannot repeat itself.
      *
