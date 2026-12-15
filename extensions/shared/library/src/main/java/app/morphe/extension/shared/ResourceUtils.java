@@ -233,7 +233,16 @@ public class ResourceUtils {
             handleException(ResourceType.ARRAY, name);
             return new String[0];
         }
-        return Utils.getResources().getStringArray(identifier);
+        return getStringArray(identifier);
+    }
+
+    public static String[] getStringArray(int arrayIdentifier) {
+        return Utils.getResources().getStringArray(arrayIdentifier);
+    }
+
+    @Nullable
+    public static String getTranslation(int stringIdentifier) {
+        return null;
     }
 
     public static String[] getStringArray(Setting<?> setting, String suffix) {

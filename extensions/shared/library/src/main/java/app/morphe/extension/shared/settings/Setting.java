@@ -346,6 +346,19 @@ public abstract class Setting<T> {
         }
     }
 
+    public final void saveFromString(String newValue) {
+        final T oldValue = value;
+        setValueFromString(newValue);
+        if (oldValue.equals(value)) {
+            return;
+        }
+        if (isSetToDefault()) {
+            removeFromPreferences();
+        } else {
+            saveToPreferences();
+        }
+    }
+
     /**
      * Sets, but does _not_ persistently save the value.
      * This method is only to be used by the Settings preference code.

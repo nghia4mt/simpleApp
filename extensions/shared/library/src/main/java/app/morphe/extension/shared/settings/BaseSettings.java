@@ -36,6 +36,7 @@ public class BaseSettings {
             return savedValue() || DebugCapture.isRunning() ? TRUE : FALSE;
         }
     };
+    public static final EnumSetting<DebugLevel> DEBUG_LEVEL = new EnumSetting<>("morphe_debug_level", DebugLevel.DISABLED);
     /**
      * The running timed capture, written by {@link DebugCapture} only. Left out of backups, so
      * restoring one can't start logging again.

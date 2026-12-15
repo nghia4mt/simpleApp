@@ -60,6 +60,25 @@ public class Logger {
         return "";
     }
 
+    public static boolean isDebugEnabled() {
+        return app.morphe.extension.shared.settings.BaseSettings.DEBUG.get()
+                || app.morphe.extension.shared.settings.BaseSettings.DEBUG_LEVEL.get()
+                    != app.morphe.extension.shared.settings.DebugLevel.DISABLED;
+    }
+
+    public static synchronized void clearLogBufferData() {
+    }
+
+    public static void printExceptionIfDebug(LogMessage message) {
+        printExceptionIfDebug(message, null);
+    }
+
+    public static void printExceptionIfDebug(LogMessage message, @Nullable Throwable ex) {
+        if (isDebugEnabled()) {
+            printException(message, ex);
+        }
+    }
+
     /**
      * Error toasts already shown in this process, so one broken hook cannot repeat itself.
      *
