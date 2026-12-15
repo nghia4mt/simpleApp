@@ -92,7 +92,7 @@ val gmsCoreSupportPatch = gmsCoreSupportPatch(
 
 private fun gmsCoreSupportResourcePatch() = gmsCoreSupportResourcePatch(
     fromPackageName = YOUTUBE_PACKAGE_NAME,
-    toPackageNameDefault = MORPHE_YOUTUBE_PACKAGE_NAME,
+    toPackageNameDefault = YOUTUBE_PACKAGE_NAME,
     spoofedPackageSignature = YOUTUBE_PACKAGE_SIGNATURE,
     screen = PreferenceScreen.MISC,
     linkHandlingScreen = PreferenceScreen.PRIVACY,
