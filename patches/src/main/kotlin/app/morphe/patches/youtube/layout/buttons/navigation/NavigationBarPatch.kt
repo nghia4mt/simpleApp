@@ -216,7 +216,7 @@ internal val translucentNavigationBarFeatureFlagsPatch = patch {
     }
 }
 
-private val navigationBarPatch = patch {
+internal val navigationBarPatch = patch {
     dependsOn(
         sharedExtensionPatch,
         settingsPatch,

@@ -18,8 +18,6 @@ import android.os.Build;
 
 import androidx.annotation.Nullable;
 
-import org.lsposed.hiddenapibypass.HiddenApiBypass;
-
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -304,9 +302,6 @@ public final class CustomFontPatch {
     @SuppressLint({"DiscouragedPrivateApi", "SoonBlockedPrivateApi"})
     private static void replaceDefaultTypeface(Typeface typeface) {
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                HiddenApiBypass.addHiddenApiExemptions("Landroid/graphics/Typeface;->setDefault");
-            }
             Method method = Typeface.class.getDeclaredMethod("setDefault", Typeface.class);
             method.setAccessible(true);
             method.invoke(null, typeface);
