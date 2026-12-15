@@ -12,7 +12,9 @@ package app.morphe.extension.shared;
 import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
+import android.content.res.Configuration;
 import android.content.res.Resources;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.LocaleList;
 import android.text.TextUtils;
@@ -199,13 +201,15 @@ public final class L10n {
      * Armenian does, and gets the English singular for no items.
      */
     static String pluralCategory(Context context, long count) {
-        Locale locale = textLocale(context);
-        try {
-            return android.icu.text.PluralRules.forLocale(locale).select(count);
-        } catch (Throwable ignored) {
-            // ICU with no rules for the language: the two English forms.
-            return count == 1 ? "one" : "other";
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            Locale locale = textLocale(context);
+            try {
+                return android.icu.text.PluralRules.forLocale(locale).select(count);
+            } catch (Throwable ignored) {
+                // ICU with no rules for the language: the two English forms.
+            }
         }
+        return count == 1 ? "one" : "other";
     }
 
     /**
@@ -252,11 +256,14 @@ public final class L10n {
             // can tell English left outside the catalog from the words that went through it.
             return joinWith(items, ACCENTED.equals(first) ? accent("and") : mirror("and"));
         }
-        try {
-            return android.icu.text.ListFormatter.getInstance(textLocale(context)).format(items);
-        } catch (Throwable ignored) {
-            return joinWith(items, "and");
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                return android.icu.text.ListFormatter.getInstance(textLocale(context)).format(items);
+            } catch (Throwable ignored) {
+                // Fall through to plain English-style joining.
+            }
         }
+        return joinWith(items, "and");
     }
 
     /** "a, b and c" with [and] between the last two. */
@@ -417,19 +424,26 @@ public final class L10n {
         Context application = context == null ? null : context.getApplicationContext();
         Context source = application != null ? application : context;
         Resources resources = source == null ? null : source.getResources();
-        return resources == null ? Collections.emptyList() : list(resources.getConfiguration().getLocales());
+        return resources == null ? Collections.emptyList() : configurationLocales(resources.getConfiguration());
     }
 
-    private static List<Locale> list(LocaleList languages) {
-        List<Locale> found = new ArrayList<>(languages.size());
-        for (int index = 0; index < languages.size(); index++) {
-            found.add(languages.get(index));
+    @SuppressWarnings("deprecation")
+    private static List<Locale> configurationLocales(Configuration configuration) {
+        if (configuration == null) return Collections.emptyList();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            LocaleList languages = configuration.getLocales();
+            List<Locale> found = new ArrayList<>(languages.size());
+            for (int index = 0; index < languages.size(); index++) {
+                found.add(languages.get(index));
+            }
+            return found;
         }
-        return found;
+        Locale locale = configuration.locale;
+        return locale == null ? Collections.emptyList() : Collections.singletonList(locale);
     }
 
     private static List<Locale> phoneLocales() {
-        return list(Resources.getSystem().getConfiguration().getLocales());
+        return configurationLocales(Resources.getSystem().getConfiguration());
     }
 
     /**

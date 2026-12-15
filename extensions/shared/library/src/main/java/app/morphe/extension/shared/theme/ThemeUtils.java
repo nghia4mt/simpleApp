@@ -19,8 +19,6 @@ import androidx.annotation.AttrRes;
 import androidx.annotation.ColorInt;
 import androidx.annotation.Nullable;
 
-import java.util.Objects;
-
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ResourceUtils;
 import app.morphe.extension.shared.Utils;
@@ -200,8 +198,10 @@ public class ThemeUtils {
 
     @ColorInt
     public static int getCancelOrNeutralButtonTextColor() {
-        return Objects.requireNonNullElseGet(customCancelButtonTextColor,
-                () -> Utils.isDarkModeEnabled() ? Color.WHITE : Color.BLACK);
+        if (customCancelButtonTextColor != null) {
+            return customCancelButtonTextColor;
+        }
+        return Utils.isDarkModeEnabled() ? Color.WHITE : Color.BLACK;
     }
 
     @ColorInt
@@ -256,9 +256,12 @@ public class ThemeUtils {
 
     @ColorInt
     public static int getCancelOrNeutralButtonBackgroundColor() {
-        return Objects.requireNonNullElseGet(customCancelButtonBackgroundColor, () -> Utils.isDarkModeEnabled()
+        if (customCancelButtonBackgroundColor != null) {
+            return customCancelButtonBackgroundColor;
+        }
+        return Utils.isDarkModeEnabled()
                 ? Utils.adjustColorBrightness(getDialogBackgroundColor(), 1.10f)
-                : Utils.adjustColorBrightness(getThemeLightColor(), 0.95f));
+                : Utils.adjustColorBrightness(getThemeLightColor(), 0.95f);
     }
 
     @ColorInt

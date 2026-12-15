@@ -48,7 +48,6 @@ import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
 
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ResourceType;
@@ -772,6 +771,11 @@ public final class CustomDialog {
         }
     }
 
+    @FunctionalInterface
+    public interface QueryChangeListener {
+        void onQueryChanged(String query);
+    }
+
     /**
      * Creates a styled modern search bar with a functional clear button.
      *
@@ -781,7 +785,7 @@ public final class CustomDialog {
      * @return The configured EditText search bar.
      */
     @SuppressLint("ClickableViewAccessibility")
-    public static EditText createSearchBar(Context context, String hint, Consumer<String> onQueryChanged) {
+    public static EditText createSearchBar(Context context, String hint, QueryChangeListener onQueryChanged) {
         EditText searchBar = new EditText(context);
         searchBar.setTextSize(16);
         searchBar.setHint(hint);
@@ -817,7 +821,7 @@ public final class CustomDialog {
                 searchBar.setCompoundDrawables(searchIcon, null,
                         Utils.isEmpty(s) ? null : clearIcon, null);
                 if (onQueryChanged != null) {
-                    onQueryChanged.accept(s.toString());
+                    onQueryChanged.onQueryChanged(s.toString());
                 }
             }
             @Override public void afterTextChanged(Editable s) {}

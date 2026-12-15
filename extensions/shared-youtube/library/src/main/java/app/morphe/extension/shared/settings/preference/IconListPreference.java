@@ -34,7 +34,6 @@ import androidx.annotation.Nullable;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ResourceType;
@@ -160,11 +159,13 @@ public class IconListPreference extends CustomDialogListPreference {
             Drawable source;
             if (bg != null && fg != null) {
                 source = new LayerDrawable(new Drawable[]{bg, fg});
+            } else if (fg != null) {
+                source = fg;
+            } else if (bg != null) {
+                source = bg;
             } else {
                 // No morphe assets (e.g. ORIGINAL) - use the launcher icon of the app.
-                source = Objects.requireNonNullElseGet(fg,
-                        () -> Objects.requireNonNullElseGet(bg,
-                                () -> resolveAppLauncherIconDrawable(context, suffix)));
+                source = resolveAppLauncherIconDrawable(context, suffix);
             }
 
             return renderToRounded(context.getResources(), source, sizePx, cornerRadius, isAdaptive);
