@@ -75,9 +75,9 @@ public final class L10nLanguages {
     static String picked() {
         if (!Utils.settingsReady()) return null;
         try {
-            String saved = BaseSettings.SETTINGS_LANGUAGE.get();
-            if (saved == null || saved.isEmpty()) return null;
-            String tag = saved.toLowerCase(Locale.ROOT);
+            app.morphe.extension.shared.settings.AppLanguage lang = BaseSettings.MORPHE_LANGUAGE.get();
+            if (lang == null || lang == app.morphe.extension.shared.settings.AppLanguage.DEFAULT) return null;
+            String tag = lang.getLocale().toLanguageTag().toLowerCase(Locale.ROOT);
             return PICKABLE.contains(tag) ? tag : null;
         } catch (Throwable unreadable) {
             // A label is never worth a crash: an unreadable pick leaves the text in Facebook's languages.
