@@ -73,6 +73,32 @@ public final class CustomDialog {
      * Corner radius of dialogs, in dp.
      */
     private static final int CORNER_RADIUS_DP = 28;
+    private static final float DISABLED_ALPHA = 0.4f;
+
+    public static android.util.Pair<Dialog, LinearLayout> create(
+            Context context,
+            @Nullable CharSequence title,
+            @Nullable CharSequence message,
+            @Nullable EditText editText,
+            @Nullable CharSequence okButtonText,
+            @Nullable Runnable onOkClick,
+            @Nullable Runnable onCancelClick,
+            @Nullable CharSequence neutralButtonText,
+            @Nullable Runnable onNeutralClick,
+            boolean dismissDialogOnNeutralClick) {
+        Builder builder = new Builder(context);
+        if (title != null) builder.setTitle(title);
+        if (message != null) builder.setMessage(message);
+        if (editText != null) builder.setEditText(editText);
+        if (onOkClick != null || okButtonText != null) builder.setOkButton(okButtonText, onOkClick);
+        if (onCancelClick != null) builder.setCancelButton(null, onCancelClick);
+        if (onNeutralClick != null || neutralButtonText != null) {
+            builder.setNeutralButton(neutralButtonText, onNeutralClick);
+        }
+        if (!dismissDialogOnNeutralClick) builder.keepOpenOnNeutralClick();
+        CustomDialog customDialog = builder.build();
+        return new android.util.Pair<>(customDialog.dialog, customDialog.mainLayout);
+    }
 
     private final Context context;
     private final Dialog dialog;
