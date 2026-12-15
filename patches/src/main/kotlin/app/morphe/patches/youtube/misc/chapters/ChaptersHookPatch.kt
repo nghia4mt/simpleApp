@@ -74,7 +74,7 @@ val chaptersHookPatch = patch {
                             type,
                             "patch_getTitle",
                             emptyList(),
-                            "Ljava/lang/String;",
+                            "Ljava/lang/CharSequence;",
                             AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
                             null,
                             null,

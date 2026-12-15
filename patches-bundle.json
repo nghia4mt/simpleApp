@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-15T08:40:30",
-  "description": "simpleApp v0.2.6 - Add GmsCore support for non-root YouTube while keeping original package name (com.google.android.youtube), plus YouTube minimal (SponsorBlock, Hide Shorts components, Downloads, Hide end screen cards), Facebook minimal, TikTok 48.2.1 & Gboard 18.8.3.1022711984-release-arm64-v8a. Signed with MorpheSig1 Ed25519.",
-  "download_url": "https://github.com/nghia4mt/simpleApp/releases/download/v0.2.6/patches-0.88.0.mpp",
+  "created_at": "2026-12-15T09:00:30",
+  "description": "simpleApp v0.2.7 - Fix TimelineMarker.patch_getTitle() AbstractMethodError crash on YouTube 21.35.448, plus GmsCore support (keeps com.google.android.youtube), YouTube minimal (SponsorBlock, Hide Shorts components, Downloads, Hide end screen cards), Facebook minimal, TikTok 48.2.1 & Gboard 18.8.3.1022711984-release-arm64-v8a. Signed with MorpheSig1 Ed25519.",
+  "download_url": "https://github.com/nghia4mt/simpleApp/releases/download/v0.2.7/patches-0.88.0.mpp",
   "signature_download_url": "",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "public_key": "jaYdG5ooQJe2tDVqN8BzqrhGA/jp0izOB2du1vOSGME="
 }
