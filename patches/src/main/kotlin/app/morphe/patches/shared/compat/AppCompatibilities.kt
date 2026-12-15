@@ -126,5 +126,10 @@ internal object AppCompatibilities {
     )
 
     /** Every app the bundle declares, for the checks that cover all of them. */
-    fun declared(): List<Compatibility> = tiktok().toList() + gboard().toList() + facebook().toList()
+    fun youtube(): Array<Compatibility> = arrayOf(
+        app.morphe.patches.youtube.shared.Constants.COMPATIBILITY_YOUTUBE,
+    )
+
+    /** Every app the bundle declares, for the checks that cover all of them. */
+    fun declared(): List<Compatibility> = tiktok().toList() + gboard().toList() + facebook().toList() + youtube().toList()
 }

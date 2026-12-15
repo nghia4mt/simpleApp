@@ -2629,5 +2629,23 @@
             <sha256 value="29279af491aaa6f9c0a9933968f24bbecea0b4eb6cf3e1848fa7805939cda151" origin="Matched the Gradle Plugin Portal sha1 613cc608db72c70681c6f167d88ec08378b09ac7"/>
          </artifact>
       </component>
+      <component group="com.google.protobuf" name="protobuf-bom" version="4.37.0">
+         <artifact name="protobuf-bom-4.37.0.pom">
+            <sha256 value="af004348ce21d5083c056e197aff4fc09ca47bf259e87a6daad17cea4cb863d3" origin="Verified from Maven Central"/>
+         </artifact>
+      </component>
+      <component group="com.google.protobuf" name="protobuf-javalite" version="4.37.0">
+         <artifact name="protobuf-javalite-4.37.0.jar">
+            <sha256 value="6f3b270f8d5ce252328c62d103f180bb3f8ca02528652288e4536fc059f890f8" origin="Verified from Maven Central"/>
+         </artifact>
+         <artifact name="protobuf-javalite-4.37.0.pom">
+            <sha256 value="ed0a2452e5b4878870cb51c02c754f8505d6ffd546c321e5d8a4ae4eea1f5e7f" origin="Verified from Maven Central"/>
+         </artifact>
+      </component>
+      <component group="com.google.protobuf" name="protobuf-parent" version="4.37.0">
+         <artifact name="protobuf-parent-4.37.0.pom">
+            <sha256 value="589a4b77f7236d1f9edc90d9a1a333c19885c5f87a550673aee3c8829ff71f60" origin="Verified from Maven Central"/>
+         </artifact>
+      </component>
    </components>
 </verification-metadata>

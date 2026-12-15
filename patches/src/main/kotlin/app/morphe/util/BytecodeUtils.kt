@@ -92,7 +92,7 @@ import com.android.tools.smali.dexlib2.util.MethodUtil
  *
  * @param fieldName The name of the field to find.  Partial matches are allowed.
  */
-private fun Method.findInstructionIndexFromToString(fieldName: String) : Int {
+private fun Method.findInstructionIndexFromToString(fieldName: String, isField: Boolean = true) : Int {
     val stringIndex = indexOfFirstInstruction {
         val reference = getReference<StringReference>()
         reference?.string?.contains(fieldName) == true
@@ -134,9 +134,21 @@ private fun Method.findInstructionIndexFromToString(fieldName: String) : Int {
         fieldSetOpcode == MOVE_RESULT_WIDE ||
         fieldSetOpcode == MOVE_RESULT_OBJECT) {
         fieldSetIndex--
+    } else if (!isField) {
+        throw IllegalArgumentException("Expected method call for '$fieldName' in: $this")
     }
 
     return fieldSetIndex
+}
+
+/**
+ * Find the method used for a toString() StringBuilder write of a given String name.
+ *
+ * @param fieldName The name of the field to find. Partial matches are allowed.
+ */
+internal fun Method.findMethodFromToString(fieldName: String) : MutableMethod {
+    val methodUsageIndex = findInstructionIndexFromToString(fieldName, false)
+    return getInstruction(methodUsageIndex).getReference<MethodReference>()!!.getMutableMethod()
 }
 
 /**
@@ -145,7 +157,7 @@ private fun Method.findInstructionIndexFromToString(fieldName: String) : Int {
  * @param fieldName The name of the field to find.  Partial matches are allowed.
  */
 internal fun Method.findFieldFromToString(fieldName: String) : FieldReference {
-    val methodUsageIndex = findInstructionIndexFromToString(fieldName)
+    val methodUsageIndex = findInstructionIndexFromToString(fieldName, true)
     return getInstruction<ReferenceInstruction>(methodUsageIndex).getReference<FieldReference>()!!
 }
 
@@ -1435,3 +1447,10 @@ fun Method.moveResultRegisterAfter(callIndex: Int, what: String): Int {
     }
     return (next as OneRegisterInstruction).registerA
 }
+
+/**
+ * Returns the five registers used at [index] formatted as a comma-separated string.
+ */
+internal fun MutableMethod.fiveRegisters(index: Int) = getInstruction<FiveRegisterInstruction>(index)
+    .registersUsed.joinToString(",") { "v$it" }
+

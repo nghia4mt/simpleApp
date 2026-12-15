@@ -75,6 +75,8 @@ jobs:
               "extensions/gboard.mpe",
               "extensions/facebook.mpe",
               "extensions/shared.mpe",
+              "extensions/shared-youtube.mpe",
+              "extensions/youtube.mpe",
           ]
           with zipfile.ZipFile(bundle_path, "r") as zf:
               names = set(zf.namelist())

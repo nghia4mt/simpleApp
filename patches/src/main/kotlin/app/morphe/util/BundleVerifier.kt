@@ -68,13 +68,15 @@ object BundleVerifier {
         println("Verified ${bundle.name}: ${bundled.size} patches and all three non-empty DEX payloads")
     }
 
-    /** The DEX files every bundle carries: the patches, then the two extensions. */
+    /** The DEX files every bundle carries: the patches and all app extensions. */
     val DEX_PAYLOADS = listOf(
         "classes.dex",
         "extensions/tiktok.mpe",
         "extensions/gboard.mpe",
         "extensions/facebook.mpe",
         "extensions/shared.mpe",
+        "extensions/shared-youtube.mpe",
+        "extensions/youtube.mpe",
     )
 
     /** Java 17's class file major version, the newest Morphe patcher 2.1 loads. */

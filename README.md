@@ -13,6 +13,9 @@ Minimal personal [Morphe](https://morphe.software/) patch bundle for **TikTok** 
 - **Facebook**
   - **Package**: `com.facebook.katana`
   - **Version**: `590.1.0.55.111` (and `589.0.0.103.55`, `.apkm`, Android 11+)
+- **YouTube (Minimal)**
+  - **Package**: `com.google.android.youtube` (keeps original Google package name; no GmsCore/MicroG rename)
+  - **Versions**: `20.26.46`, `21.23.492`, `21.28.208`, `21.35.448`, `21.46.524`, `21.47.485`, `21.49.128`
 
 ## Included Features
 
@@ -53,6 +56,14 @@ Minimal personal [Morphe](https://morphe.software/) patch bundle for **TikTok** 
   - `Block trackers` (blocks ad telemetry, advertising ID reporting, analytics uploads, Papaya on-device learning, camera roll cloud processing, and always-on motion sensors; enabled by default)
 - **Settings UI**:
   - Minimal `simpleApp Facebook` dialog (long-press the Facebook logo or title bar to toggle features)
+
+### YouTube (Minimal)
+
+- **SponsorBlock**: Skip sponsor, intro, outro, interaction, self-promo, and other segments via SponsorBlock.
+- **Hide Shorts components**: Hide Shorts shelves, Shorts navigation tab/button, and Shorts player components.
+- **Downloads**: External downloader integration (e.g., YTDLnis, Seal, NewPipe) and download hooks.
+- **Hide end screen cards**: Hide suggested video cards at the end of videos.
+- **Original Package Name**: Retains `com.google.android.youtube` (does not include `GmsCore support` package renaming).
 
 ## Using in Morphe Manager (Android)
 

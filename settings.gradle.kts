@@ -98,3 +98,6 @@ if (!allowMavenLocal) {
 }
 
 include(":patches:stub")
+include(":extensions:shared-youtube:library")
+include(":extensions:shared-youtube:stub")
+include(":extensions:youtube:stub")
