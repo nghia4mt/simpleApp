@@ -8,14 +8,19 @@
 package app.morphe.patches.youtube.misc.chapters
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.addPatchInterface
+import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import app.morphe.patches.youtube.misc.extension.sharedExtensionPatch
 import app.morphe.patches.youtube.video.videoid.hookVideoId
 import app.morphe.patches.youtube.video.videoid.videoIdPatch
 import app.morphe.util.findFieldFromToString
+import com.android.tools.smali.dexlib2.AccessFlags
+import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 
 private const val EXTENSION_CLASS = "Lapp/morphe/extension/youtube/patches/ChaptersHookPatch;"
 
@@ -56,12 +61,35 @@ val chaptersHookPatch = patch {
                     endMillis
                 )
 
-                val title = it.method.findFieldFromToString("title=")
-                addPatchInterface(
-                    EXTENSION_TIMELINE_MARKER_INTERFACE,
-                    "patch_getTitle",
-                    title
-                )
+                val title = runCatching { it.method.findFieldFromToString("title=") }.getOrNull()
+                if (title != null) {
+                    addPatchInterface(
+                        EXTENSION_TIMELINE_MARKER_INTERFACE,
+                        "patch_getTitle",
+                        title
+                    )
+                } else {
+                    methods.add(
+                        ImmutableMethod(
+                            type,
+                            "patch_getTitle",
+                            emptyList(),
+                            "Ljava/lang/String;",
+                            AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                            null,
+                            null,
+                            MutableMethodImplementation(1)
+                        ).toMutable().apply {
+                            addInstructions(
+                                0,
+                                """
+                                    const/4 v0, 0x0
+                                    return-object v0
+                                """
+                            )
+                        }
+                    )
+                }
             }
         }
 
