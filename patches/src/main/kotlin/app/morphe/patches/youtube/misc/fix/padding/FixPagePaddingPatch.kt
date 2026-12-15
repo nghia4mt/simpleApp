@@ -47,7 +47,7 @@ internal val fixPagePaddingPatch = patch(
                 add(KeyboardHidesNavigationBarFeatureFlagFingerprint)
             }.forEach { fingerprint ->
                 fingerprint.matchAllMethodIndicesForEach { index ->
-                    insertLiteralOverride(index, false)
+                    runCatching { insertLiteralOverride(index, false) }
                 }
             }
         }
