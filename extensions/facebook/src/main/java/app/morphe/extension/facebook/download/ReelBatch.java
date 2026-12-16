@@ -25,8 +25,6 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 
-import app.morphe.extension.facebook.reels.PostTextSelect;
-import app.morphe.extension.facebook.settings.ShimmerTitle;
 import app.morphe.extension.shared.L10n;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
@@ -205,7 +203,6 @@ public final class ReelBatch {
                     .setNegativeButton(L10n.t(activity, "Cancel"), null)
                     .create();
             dialog.show();
-            ShimmerTitle.wearTitleOf(dialog);
             return true;
         } catch (Throwable failure) {
             Logger.printException(() -> "Reel batch: the list could not open", failure);
