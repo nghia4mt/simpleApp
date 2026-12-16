@@ -128,8 +128,8 @@ public final class HookStatus {
         bound(family, name);
     }
 
-    public static void ambiguous(String family, String kind, String owner, String name) {
-        missingMember(family, kind, owner, name);
+    public static void ambiguous(String family, String kind, String owner, String name, int count) {
+        missingMember(family, kind, owner, name + " (found " + count + ")");
     }
 
     /**

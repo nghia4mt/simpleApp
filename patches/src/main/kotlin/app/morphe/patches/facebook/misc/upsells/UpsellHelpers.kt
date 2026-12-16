@@ -20,7 +20,7 @@ internal fun isEnumNaming(classDef: ClassDef, names: List<String>): Boolean =
     classDef.superclass == "Ljava/lang/Enum;" &&
         classDef.methods.any { it.name == "<clinit>" && names.all { name -> holdsString(it, name) } }
 
-internal fun enumConstant(enum: ClassDef, name: String): String? {
+internal fun enumConstant(enum: ClassDef, name: String): FieldReference? {
     val clinit = enum.methods.firstOrNull { it.name == "<clinit>" } ?: return null
     var last: String? = null
     for (instruction in clinit.implementation?.instructions?.toList().orEmpty()) {
@@ -29,7 +29,7 @@ internal fun enumConstant(enum: ClassDef, name: String): String? {
             is FieldReference -> if (instruction.opcode == Opcode.SPUT_OBJECT && reference.type == enum.type &&
                 reference.definingClass == enum.type && last == name
             ) {
-                return reference.toString()
+                return reference
             }
             else -> {}
         }
