@@ -42,6 +42,7 @@ import app.morphe.patches.youtube.misc.extension.sharedExtensionPatch
 import app.morphe.patches.youtube.misc.litho.filter.lithoFilterPatch
 import app.morphe.patches.youtube.misc.litho.observer.layoutReloadObserverPatch
 import app.morphe.patches.youtube.misc.navigation.addBottomBarContainerHook
+import app.morphe.patches.youtube.misc.navigation.hookNavigationButtonCreated
 import app.morphe.patches.youtube.misc.navigation.navigationBarHookPatch
 import app.morphe.patches.youtube.misc.playservice.is_20_51_or_greater
 import app.morphe.patches.youtube.misc.playservice.is_21_02_or_greater
@@ -160,6 +161,7 @@ private val hideShortsComponentsResourcePatch = patch {
             PreferenceCategory(
                 titleKey = "morphe_hide_shorts_category_title",
                 preferences = setOf(
+                    SwitchPreference("morphe_hide_shorts_button"),
                     SwitchPreference("morphe_hide_shorts_channel", titleKey = "morphe_hide_in_channel_page_title"),
                     SwitchPreference("morphe_hide_shorts_home"),
                     SwitchPreference("morphe_hide_shorts_notifications"),
@@ -218,6 +220,7 @@ val hideShortsComponentsPatch = patch(
     execute {
         addLithoFilter(EXTENSION_FILTER)
         setExtensionIsPatchIncluded(EXTENSION_FILTER)
+        hookNavigationButtonCreated("Lapp/morphe/extension/youtube/patches/NavigationBarPatch;")
 
         // region Hide the empty bar below a Short.
 
