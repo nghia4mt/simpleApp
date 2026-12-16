@@ -706,4 +706,380 @@ public final class HabitLearner {
             } catch (NumberFormatException ignored) {}
         }
     }
+
+    public static final class ImportResult {
+        public final int wordsImported;
+        public final int ngramsImported;
+        public final int bosImported;
+        public final int correctionsImported;
+        public final int sentencesImported;
+
+        ImportResult(int wordsImported, int ngramsImported, int bosImported,
+                int correctionsImported, int sentencesImported) {
+            this.wordsImported = wordsImported;
+            this.ngramsImported = ngramsImported;
+            this.bosImported = bosImported;
+            this.correctionsImported = correctionsImported;
+            this.sentencesImported = sentencesImported;
+        }
+    }
+
+    /**
+     * Exports all learned habit data (words, N-grams, BOS starters, auto-corrections, sentence count)
+     * as a portable UTF-8 JSON document.
+     */
+    @NonNull
+    public static String exportToJson(@Nullable Context ctx) {
+        flushAllPending(ctx);
+        synchronized (LOCK) {
+            StringBuilder sb = new StringBuilder(2048);
+            sb.append("{\n");
+            sb.append("  \"format\": \"simpleapp_gboard_habits_v1\",\n");
+            sb.append("  \"sentences\": ").append(sSentencesAnalyzed).append(",\n");
+            sb.append("  \"words\": ");
+            appendIntMapJson(sb, WORD_COUNTS);
+            sb.append(",\n  \"ngrams\": ");
+            appendIntMapJson(sb, NGRAM_COUNTS);
+            sb.append(",\n  \"bos\": ");
+            appendIntMapJson(sb, BOS_COUNTS);
+            sb.append(",\n  \"corrections\": ");
+            appendStringMapJson(sb, AUTO_CORRECTIONS);
+            sb.append("\n}\n");
+            return sb.toString();
+        }
+    }
+
+    /**
+     * Imports learned habit data from a JSON string exported by {@link #exportToJson(Context)}.
+     *
+     * @param merge if true, merges counts/rules into existing data; if false, replaces existing data.
+     * @return summary of imported counts, or null if the input JSON is invalid.
+     */
+    @Nullable
+    public static ImportResult importFromJson(@Nullable Context ctx, @Nullable String json, boolean merge) {
+        if (json == null) return null;
+        String trimmed = json.trim();
+        if (trimmed.isEmpty() || trimmed.charAt(0) != '{') return null;
+
+        ensureLoaded(ctx);
+        int[] pos = new int[] { 1 };
+        int len = trimmed.length();
+
+        boolean recognized = false;
+        int parsedSentences = 0;
+        Map<String, Integer> parsedWords = new LinkedHashMap<>();
+        Map<String, Integer> parsedNgrams = new LinkedHashMap<>();
+        Map<String, Integer> parsedBos = new LinkedHashMap<>();
+        Map<String, String> parsedCorrections = new LinkedHashMap<>();
+
+        while (pos[0] < len) {
+            skipWsAndCommas(trimmed, pos);
+            if (pos[0] >= len || trimmed.charAt(pos[0]) == '}') break;
+            if (trimmed.charAt(pos[0]) != '"') return null;
+            String key = readJsonString(trimmed, pos);
+            if (key == null) return null;
+            skipWs(trimmed, pos);
+            if (pos[0] >= len || trimmed.charAt(pos[0]) != ':') return null;
+            pos[0]++;
+            skipWs(trimmed, pos);
+            if (pos[0] >= len) return null;
+
+            switch (key) {
+                case "format": {
+                    String fmt = readJsonString(trimmed, pos);
+                    if (fmt == null) return null;
+                    if (fmt.startsWith("simpleapp_gboard_habits")) {
+                        recognized = true;
+                    }
+                    break;
+                }
+                case "sentences": {
+                    Integer val = readJsonInt(trimmed, pos);
+                    if (val == null || val < 0) return null;
+                    parsedSentences = val;
+                    recognized = true;
+                    break;
+                }
+                case "words": {
+                    if (!readJsonIntMap(trimmed, pos, parsedWords)) return null;
+                    recognized = true;
+                    break;
+                }
+                case "ngrams": {
+                    if (!readJsonIntMap(trimmed, pos, parsedNgrams)) return null;
+                    recognized = true;
+                    break;
+                }
+                case "bos": {
+                    if (!readJsonIntMap(trimmed, pos, parsedBos)) return null;
+                    recognized = true;
+                    break;
+                }
+                case "corrections": {
+                    if (!readJsonStringMap(trimmed, pos, parsedCorrections)) return null;
+                    recognized = true;
+                    break;
+                }
+                default: {
+                    if (!skipJsonValue(trimmed, pos)) return null;
+                    break;
+                }
+            }
+        }
+
+        if (!recognized) {
+            return null;
+        }
+
+        Context ctxToSave;
+        synchronized (LOCK) {
+            if (!merge) {
+                WORD_COUNTS.clear();
+                NGRAM_COUNTS.clear();
+                BOS_COUNTS.clear();
+                AUTO_CORRECTIONS.clear();
+                PENDING_QUEUE.clear();
+                sSentencesAnalyzed = parsedSentences;
+            } else {
+                sSentencesAnalyzed += parsedSentences;
+            }
+
+            for (Map.Entry<String, Integer> e : parsedWords.entrySet()) {
+                String k = e.getKey().toLowerCase(Locale.ROOT);
+                int c = Math.max(1, e.getValue());
+                Integer prev = WORD_COUNTS.get(k);
+                WORD_COUNTS.put(k, prev == null ? c : prev + c);
+            }
+            trimMap(WORD_COUNTS, MAX_WORDS);
+
+            for (Map.Entry<String, Integer> e : parsedNgrams.entrySet()) {
+                String k = e.getKey().toLowerCase(Locale.ROOT);
+                int c = Math.max(1, e.getValue());
+                Integer prev = NGRAM_COUNTS.get(k);
+                NGRAM_COUNTS.put(k, prev == null ? c : prev + c);
+            }
+            trimMap(NGRAM_COUNTS, MAX_NGRAMS);
+
+            for (Map.Entry<String, Integer> e : parsedBos.entrySet()) {
+                String k = e.getKey().toLowerCase(Locale.ROOT);
+                int c = Math.max(1, e.getValue());
+                Integer prev = BOS_COUNTS.get(k);
+                BOS_COUNTS.put(k, prev == null ? c : prev + c);
+            }
+
+            for (Map.Entry<String, String> e : parsedCorrections.entrySet()) {
+                String k = e.getKey().trim().toLowerCase(Locale.ROOT);
+                String v = e.getValue().trim();
+                if (!k.isEmpty() && !v.isEmpty()) {
+                    AUTO_CORRECTIONS.put(k, v);
+                }
+            }
+            trimMap(AUTO_CORRECTIONS, MAX_CORRECTIONS);
+
+            sDirty = false;
+            ctxToSave = sAppContext;
+        }
+
+        if (ctxToSave != null) {
+            saveToDisk(ctxToSave);
+        }
+
+        return new ImportResult(
+                parsedWords.size(),
+                parsedNgrams.size(),
+                parsedBos.size(),
+                parsedCorrections.size(),
+                parsedSentences);
+    }
+
+    private static void appendIntMapJson(StringBuilder sb, Map<String, Integer> map) {
+        sb.append('{');
+        boolean first = true;
+        for (Map.Entry<String, Integer> e : map.entrySet()) {
+            if (!first) sb.append(',');
+            first = false;
+            appendJsonString(sb, e.getKey());
+            sb.append(':').append(e.getValue());
+        }
+        sb.append('}');
+    }
+
+    private static void appendStringMapJson(StringBuilder sb, Map<String, String> map) {
+        sb.append('{');
+        boolean first = true;
+        for (Map.Entry<String, String> e : map.entrySet()) {
+            if (!first) sb.append(',');
+            first = false;
+            appendJsonString(sb, e.getKey());
+            sb.append(':');
+            appendJsonString(sb, e.getValue());
+        }
+        sb.append('}');
+    }
+
+    private static void appendJsonString(StringBuilder sb, String s) {
+        sb.append('"');
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            switch (c) {
+                case '"': sb.append("\\\""); break;
+                case '\\': sb.append("\\\\"); break;
+                case '\n': sb.append("\\n"); break;
+                case '\r': sb.append("\\r"); break;
+                case '\t': sb.append("\\t"); break;
+                default:
+                    if (c < 0x20) {
+                        sb.append(String.format(Locale.US, "\\u%04x", (int) c));
+                    } else {
+                        sb.append(c);
+                    }
+                    break;
+            }
+        }
+        sb.append('"');
+    }
+
+    private static void skipWs(String s, int[] pos) {
+        int len = s.length();
+        while (pos[0] < len && s.charAt(pos[0]) <= ' ') pos[0]++;
+    }
+
+    private static void skipWsAndCommas(String s, int[] pos) {
+        int len = s.length();
+        while (pos[0] < len && (s.charAt(pos[0]) <= ' ' || s.charAt(pos[0]) == ',')) pos[0]++;
+    }
+
+    @Nullable
+    private static String readJsonString(String s, int[] pos) {
+        int len = s.length();
+        if (pos[0] >= len || s.charAt(pos[0]) != '"') return null;
+        pos[0]++;
+        StringBuilder sb = new StringBuilder();
+        while (pos[0] < len) {
+            char c = s.charAt(pos[0]++);
+            if (c == '"') return sb.toString();
+            if (c == '\\') {
+                if (pos[0] >= len) return null;
+                char esc = s.charAt(pos[0]++);
+                switch (esc) {
+                    case '"': sb.append('"'); break;
+                    case '\\': sb.append('\\'); break;
+                    case '/': sb.append('/'); break;
+                    case 'n': sb.append('\n'); break;
+                    case 'r': sb.append('\r'); break;
+                    case 't': sb.append('\t'); break;
+                    case 'u':
+                        if (pos[0] + 4 > len) return null;
+                        try {
+                            sb.append((char) Integer.parseInt(s.substring(pos[0], pos[0] + 4), 16));
+                            pos[0] += 4;
+                        } catch (NumberFormatException e) {
+                            return null;
+                        }
+                        break;
+                    default:
+                        sb.append(esc);
+                        break;
+                }
+            } else {
+                sb.append(c);
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private static Integer readJsonInt(String s, int[] pos) {
+        int len = s.length();
+        int start = pos[0];
+        if (pos[0] < len && s.charAt(pos[0]) == '-') pos[0]++;
+        while (pos[0] < len && Character.isDigit(s.charAt(pos[0]))) pos[0]++;
+        if (pos[0] == start) return null;
+        try {
+            return Integer.parseInt(s.substring(start, pos[0]));
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static boolean readJsonIntMap(String s, int[] pos, Map<String, Integer> out) {
+        int len = s.length();
+        if (pos[0] >= len || s.charAt(pos[0]) != '{') return false;
+        pos[0]++;
+        while (pos[0] < len) {
+            skipWsAndCommas(s, pos);
+            if (pos[0] >= len) return false;
+            if (s.charAt(pos[0]) == '}') {
+                pos[0]++;
+                return true;
+            }
+            String k = readJsonString(s, pos);
+            if (k == null) return false;
+            skipWs(s, pos);
+            if (pos[0] >= len || s.charAt(pos[0]) != ':') return false;
+            pos[0]++;
+            skipWs(s, pos);
+            Integer v = readJsonInt(s, pos);
+            if (v == null) return false;
+            if (!k.isEmpty() && v > 0) out.put(k, v);
+        }
+        return false;
+    }
+
+    private static boolean readJsonStringMap(String s, int[] pos, Map<String, String> out) {
+        int len = s.length();
+        if (pos[0] >= len || s.charAt(pos[0]) != '{') return false;
+        pos[0]++;
+        while (pos[0] < len) {
+            skipWsAndCommas(s, pos);
+            if (pos[0] >= len) return false;
+            if (s.charAt(pos[0]) == '}') {
+                pos[0]++;
+                return true;
+            }
+            String k = readJsonString(s, pos);
+            if (k == null) return false;
+            skipWs(s, pos);
+            if (pos[0] >= len || s.charAt(pos[0]) != ':') return false;
+            pos[0]++;
+            skipWs(s, pos);
+            String v = readJsonString(s, pos);
+            if (v == null) return false;
+            if (!k.isEmpty() && !v.isEmpty()) out.put(k, v);
+        }
+        return false;
+    }
+
+    private static boolean skipJsonValue(String s, int[] pos) {
+        int len = s.length();
+        skipWs(s, pos);
+        if (pos[0] >= len) return false;
+        char c = s.charAt(pos[0]);
+        if (c == '"') return readJsonString(s, pos) != null;
+        if (c == '{' || c == '[') {
+            char open = c;
+            char close = c == '{' ? '}' : ']';
+            int depth = 0;
+            while (pos[0] < len) {
+                char ch = s.charAt(pos[0]);
+                if (ch == '"') {
+                    if (readJsonString(s, pos) == null) return false;
+                    continue;
+                }
+                pos[0]++;
+                if (ch == open) depth++;
+                else if (ch == close) {
+                    depth--;
+                    if (depth == 0) return true;
+                }
+            }
+            return false;
+        }
+        while (pos[0] < len) {
+            char ch = s.charAt(pos[0]);
+            if (ch == ',' || ch == '}' || ch == ']' || ch <= ' ') return true;
+            pos[0]++;
+        }
+        return true;
+    }
 }

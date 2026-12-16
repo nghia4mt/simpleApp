@@ -143,4 +143,68 @@ public class GboardExtensionTest {
         assertFalse(app.morphe.extension.gboard.clipboard.ClipboardHistoryRuntime.shouldKeepUnpinnedRow(10, 10, 1L, 999L));
         assertTrue(app.morphe.extension.gboard.clipboard.ClipboardHistoryRuntime.shouldKeepUnpinnedRow(10, 10, 999L, 999L));
     }
+
+    @Test
+    public void testHabitExportImportOverwriteRoundTrip() {
+        long t = 300_000L;
+        HabitLearner.recordCommittedWordAt(null, "xin", " ", true, t);
+        HabitLearner.recordCommittedWordAt(null, "chào", " ", true, t + 100);
+        HabitLearner.recordCommittedWordAt(null, "bạn", ".", true, t + 200);
+        HabitLearner.recordCommittedWordAt(null, "khogn", " ", true, t + 500);
+        HabitLearner.onWordDeletedAt("khogn", t + 1_000L);
+        HabitLearner.recordCommittedWordAt(null, "không", " ", true, t + 1_500L);
+
+        String exported = HabitLearner.exportToJson(null);
+        assertTrue(exported.contains("\"format\": \"simpleapp_gboard_habits_v1\""));
+        assertTrue(exported.contains("\"chào\""));
+        assertTrue(exported.contains("\"khogn\":\"không\""));
+
+        HabitLearner.clearAll(null);
+        assertEquals(0, HabitLearner.getStats(null).totalWords);
+        assertNull(HabitLearner.lookupLearnedCorrection(null, "khogn"));
+
+        HabitLearner.ImportResult res = HabitLearner.importFromJson(null, exported, false);
+        assertTrue("Import result must not be null", res != null);
+        assertEquals(4, res.wordsImported);
+        assertEquals(1, res.correctionsImported);
+        assertEquals(1, res.sentencesImported);
+
+        HabitLearner.StatsSummary restored = HabitLearner.getStats(null);
+        assertEquals(4, restored.totalWords);
+        assertEquals(3, restored.ngramCount);
+        assertEquals(1, restored.correctionCount);
+        assertEquals(1, restored.sentencesAnalyzed);
+        assertEquals("không", HabitLearner.lookupLearnedCorrection(null, "khogn"));
+    }
+
+    @Test
+    public void testHabitImportMergeAndInvalidJson() {
+        long t = 400_000L;
+        HabitLearner.recordCommittedWordAt(null, "xin", " ", true, t);
+        HabitLearner.recordCommittedWordAt(null, "chào", ".", true, t + 100);
+        String backup = HabitLearner.exportToJson(null);
+
+        // Add another word locally before merging
+        HabitLearner.recordCommittedWordAt(null, "cảm", " ", true, t + 500);
+        HabitLearner.recordCommittedWordAt(null, "ơn", ".", true, t + 600);
+
+        HabitLearner.ImportResult merged = HabitLearner.importFromJson(null, backup, true);
+        assertTrue("Merge result must not be null", merged != null);
+        HabitLearner.StatsSummary afterMerge = HabitLearner.getStats(null);
+        assertEquals(4, afterMerge.totalWords);
+        assertEquals(3, afterMerge.sentencesAnalyzed); // 2 existing + 1 imported
+
+        // Verify counts were summed for "xin" (1 existing + 1 imported = 2)
+        int xinCount = 0;
+        for (HabitLearner.WordStat ws : HabitLearner.listWords(null, null)) {
+            if ("xin".equals(ws.word)) xinCount = ws.count;
+        }
+        assertEquals(2, xinCount);
+
+        // Invalid JSON must return null without wiping existing data
+        assertNull(HabitLearner.importFromJson(null, "", true));
+        assertNull(HabitLearner.importFromJson(null, "not json", false));
+        assertNull(HabitLearner.importFromJson(null, "{\"foo\": 123}", false));
+        assertEquals(4, HabitLearner.getStats(null).totalWords);
+    }
 }

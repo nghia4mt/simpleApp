@@ -2,11 +2,22 @@ package app.morphe.extension.gboard.settings;
 
 import android.app.Activity;
 import android.app.Dialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.ContentResolver;
+import android.content.ContentUris;
+import android.content.ContentValues;
+import android.content.Context;
 import android.content.res.Configuration;
+import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.util.DisplayMetrics;
@@ -19,9 +30,17 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 
@@ -29,10 +48,12 @@ import app.morphe.extension.gboard.habits.HabitLearner;
 
 /**
  * Local Habit Data overview & detail browser (Vietnamese/English vocabulary, learned typo
- * corrections, N-gram context pairs, sentence density, search & single-item delete, reset).
+ * corrections, N-gram context pairs, sentence density, search & single-item delete, export/import, reset).
  * Layout inspired by GBrams "Dữ liệu thói quen".
  */
 public final class GboardHabitsUi {
+    private static final String EXPORT_FILE_NAME = "simpleApp-gboard-habits.json";
+
     private GboardHabitsUi() {}
 
     public static void showHabitsOverviewDialog(final Activity activity) {
@@ -172,38 +193,64 @@ public final class GboardHabitsUi {
                 // Section 4: Data Management
                 addSectionTitle(activity, body, "QUẢN LÝ DỮ LIỆU", textSecondary);
                 LinearLayout c4 = createCard(activity, card, border);
-                LinearLayout resetRow = new LinearLayout(activity);
-                resetRow.setOrientation(LinearLayout.HORIZONTAL);
-                resetRow.setGravity(Gravity.CENTER_VERTICAL);
-                resetRow.setPadding(dp(activity, 14), dp(activity, 12), dp(activity, 14), dp(activity, 12));
 
-                LinearLayout resetTexts = new LinearLayout(activity);
-                resetTexts.setOrientation(LinearLayout.VERTICAL);
-                TextView rTitle = new TextView(activity);
-                rTitle.setText("Xoá dữ liệu học thói quen");
-                rTitle.setTextColor(danger);
-                rTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
-                rTitle.setTypeface(Typeface.DEFAULT_BOLD);
-                resetTexts.addView(rTitle);
+                // Export row
+                addActionRow(
+                        activity,
+                        c4,
+                        "Xuất dữ liệu đã học",
+                        "Lưu ra Downloads (.json) hoặc sao chép JSON",
+                        "Xuất",
+                        textPrimary,
+                        textSecondary,
+                        accent,
+                        subtleBg,
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                showExportDialog(activity);
+                            }
+                        });
+                c4.addView(divider(activity, border));
 
-                TextView rSub = new TextView(activity);
-                rSub.setText("Đặt lại toàn bộ từ vựng, N-gram và cặp tự sửa về 0");
-                rSub.setTextColor(textSecondary);
-                rSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-                resetTexts.addView(rSub);
-                resetRow.addView(resetTexts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                // Import row
+                addActionRow(
+                        activity,
+                        c4,
+                        "Nhập dữ liệu đã học",
+                        "Khôi phục từ Downloads (.json) hoặc dán JSON",
+                        "Nhập",
+                        textPrimary,
+                        textSecondary,
+                        accent,
+                        subtleBg,
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                showImportDialog(activity, renderRef[0]);
+                            }
+                        });
+                c4.addView(divider(activity, border));
 
-                TextView resetBtn = buildPill(activity, "Đặt lại", danger, subtleBg, 14, 8);
-                resetBtn.setOnClickListener(new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        HabitLearner.clearAll(activity);
-                        renderRef[0].run();
-                        Toast.makeText(activity, "Đã đặt lại toàn bộ dữ liệu thói quen về 0", Toast.LENGTH_SHORT).show();
-                    }
-                });
-                resetRow.addView(resetBtn);
-                c4.addView(resetRow);
+                // Reset row
+                addActionRow(
+                        activity,
+                        c4,
+                        "Xoá dữ liệu học thói quen",
+                        "Đặt lại toàn bộ từ vựng, N-gram và cặp tự sửa về 0",
+                        "Đặt lại",
+                        danger,
+                        textSecondary,
+                        danger,
+                        subtleBg,
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                HabitLearner.clearAll(activity);
+                                renderRef[0].run();
+                                Toast.makeText(activity, "Đã đặt lại toàn bộ dữ liệu thói quen về 0", Toast.LENGTH_SHORT).show();
+                            }
+                        });
                 body.addView(c4);
             }
         };
@@ -213,6 +260,476 @@ public final class GboardHabitsUi {
         dialog.show();
         Window w = dialog.getWindow();
         if (w != null) w.setLayout(dialogWidth, maxHeight);
+    }
+
+    private static void addActionRow(
+            Activity activity,
+            LinearLayout card,
+            String titleText,
+            String subText,
+            String buttonLabel,
+            int titleColor,
+            int subColor,
+            int btnTextColor,
+            int btnBgColor,
+            final Runnable onClick) {
+        LinearLayout row = new LinearLayout(activity);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(activity, 14), dp(activity, 12), dp(activity, 14), dp(activity, 12));
+
+        LinearLayout texts = new LinearLayout(activity);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        TextView tTitle = new TextView(activity);
+        tTitle.setText(titleText);
+        tTitle.setTextColor(titleColor);
+        tTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+        tTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        texts.addView(tTitle);
+
+        TextView tSub = new TextView(activity);
+        tSub.setText(subText);
+        tSub.setTextColor(subColor);
+        tSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        texts.addView(tSub);
+        row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView btn = buildPill(activity, buttonLabel, btnTextColor, btnBgColor, 14, 8);
+        View.OnClickListener clickListener = new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                onClick.run();
+            }
+        };
+        btn.setOnClickListener(clickListener);
+        row.setOnClickListener(clickListener);
+        row.addView(btn);
+        card.addView(row);
+    }
+
+    private static void showExportDialog(final Activity activity) {
+        final boolean dark = (activity.getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        final int surface = dark ? 0xFF1C1C20 : 0xFFF2F3F7;
+        final int card = dark ? 0xFF28282E : 0xFFFFFFFF;
+        final int border = dark ? 0xFF3A3A44 : 0xFFE2E6EE;
+        final int textPrimary = dark ? 0xFFF2F2F7 : 0xFF1A1C1E;
+        final int textSecondary = dark ? 0xFFAEAEB6 : 0xFF5F6368;
+        final int accent = dark ? 0xFF4C8DF6 : 0xFF1A73E8;
+        final int subtleBg = dark ? 0xFF32323A : 0xFFE8EDF5;
+
+        final HabitLearner.StatsSummary s = HabitLearner.getStats(activity);
+        final String json = HabitLearner.exportToJson(activity);
+        final int byteLen = json.getBytes(StandardCharsets.UTF_8).length;
+
+        final Dialog dialog = createCleanDialog(activity);
+        DisplayMetrics dm = activity.getResources().getDisplayMetrics();
+        int dialogWidth = Math.min(dm.widthPixels - dp(activity, 24), dp(activity, 460));
+        int maxHeight = Math.round(dm.heightPixels * 0.78f);
+
+        LinearLayout root = new LinearLayout(activity);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackground(roundedBox(surface, border, dp(activity, 22), dp(activity, 1)));
+
+        // Header
+        LinearLayout header = new LinearLayout(activity);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(activity, 20), dp(activity, 14), dp(activity, 14), dp(activity, 10));
+
+        TextView title = new TextView(activity);
+        title.setText("Xuất dữ liệu đã học");
+        title.setTextColor(textPrimary);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        header.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView closeBtn = buildPill(activity, "Đóng", textPrimary, subtleBg, 12, 6);
+        closeBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+            }
+        });
+        header.addView(closeBtn);
+        root.addView(header);
+        root.addView(divider(activity, border));
+
+        // Body
+        ScrollView scroll = new ScrollView(activity);
+        LinearLayout body = new LinearLayout(activity);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(activity, 16), dp(activity, 12), dp(activity, 16), dp(activity, 12));
+
+        TextView summary = new TextView(activity);
+        summary.setText(String.format(
+                Locale.US,
+                "Sẵn sàng xuất %d từ vựng, %d cụm N-gram, %d cặp tự sửa (%d câu) — %.1f KB.\nFile mặc định: Downloads/%s",
+                s.totalWords, s.ngramCount, s.correctionCount, s.sentencesAnalyzed,
+                byteLen / 1024f, EXPORT_FILE_NAME));
+        summary.setTextColor(textSecondary);
+        summary.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        summary.setPadding(dp(activity, 2), 0, dp(activity, 2), dp(activity, 10));
+        body.addView(summary);
+
+        TextView preview = new TextView(activity);
+        String previewText = json.length() > 3000 ? json.substring(0, 3000) + "\n... (đã rút gọn xem trước)" : json;
+        preview.setText(previewText);
+        preview.setTextColor(textPrimary);
+        preview.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        preview.setTypeface(Typeface.MONOSPACE);
+        preview.setTextIsSelectable(true);
+        preview.setBackground(roundedBox(card, border, dp(activity, 12), dp(activity, 1)));
+        preview.setPadding(dp(activity, 12), dp(activity, 10), dp(activity, 12), dp(activity, 10));
+        body.addView(preview);
+
+        scroll.addView(body, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        // Fixed footer
+        root.addView(divider(activity, border));
+        LinearLayout footer = new LinearLayout(activity);
+        footer.setOrientation(LinearLayout.HORIZONTAL);
+        footer.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        footer.setPadding(dp(activity, 16), dp(activity, 10), dp(activity, 16), dp(activity, 12));
+
+        TextView copyBtn = buildPill(activity, "Sao chép JSON", textPrimary, subtleBg, 14, 9);
+        copyBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                ClipboardManager cm = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm != null) {
+                    cm.setPrimaryClip(ClipData.newPlainText("simpleApp Gboard Habits", json));
+                    Toast.makeText(activity, "Đã sao chép JSON vào clipboard", Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(activity, "Không truy cập được clipboard", Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+        LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cLp.rightMargin = dp(activity, 10);
+        footer.addView(copyBtn, cLp);
+
+        TextView saveBtn = buildPill(activity, "Lưu Downloads", Color.WHITE, accent, 14, 9);
+        saveBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                String savedPath = saveExportToDownloads(activity, json);
+                if (savedPath != null) {
+                    Toast.makeText(activity, "Đã lưu: " + savedPath, Toast.LENGTH_LONG).show();
+                } else {
+                    Toast.makeText(activity, "Không thể lưu file, hãy dùng nút Sao chép JSON", Toast.LENGTH_LONG).show();
+                }
+            }
+        });
+        footer.addView(saveBtn);
+        root.addView(footer);
+
+        dialog.setContentView(root, new ViewGroup.LayoutParams(dialogWidth, maxHeight));
+        dialog.show();
+        Window w = dialog.getWindow();
+        if (w != null) w.setLayout(dialogWidth, maxHeight);
+    }
+
+    private static void showImportDialog(final Activity activity, final Runnable onChanged) {
+        final boolean dark = (activity.getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        final int surface = dark ? 0xFF1C1C20 : 0xFFF2F3F7;
+        final int card = dark ? 0xFF28282E : 0xFFFFFFFF;
+        final int border = dark ? 0xFF3A3A44 : 0xFFE2E6EE;
+        final int textPrimary = dark ? 0xFFF2F2F7 : 0xFF1A1C1E;
+        final int textSecondary = dark ? 0xFFAEAEB6 : 0xFF5F6368;
+        final int accent = dark ? 0xFF4C8DF6 : 0xFF1A73E8;
+        final int subtleBg = dark ? 0xFF32323A : 0xFFE8EDF5;
+
+        final Dialog dialog = createCleanDialog(activity);
+        DisplayMetrics dm = activity.getResources().getDisplayMetrics();
+        int dialogWidth = Math.min(dm.widthPixels - dp(activity, 24), dp(activity, 460));
+        int maxHeight = Math.round(dm.heightPixels * 0.82f);
+
+        LinearLayout root = new LinearLayout(activity);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackground(roundedBox(surface, border, dp(activity, 22), dp(activity, 1)));
+
+        // Header
+        LinearLayout header = new LinearLayout(activity);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(activity, 20), dp(activity, 14), dp(activity, 14), dp(activity, 10));
+
+        TextView title = new TextView(activity);
+        title.setText("Nhập dữ liệu đã học");
+        title.setTextColor(textPrimary);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        header.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView closeBtn = buildPill(activity, "Đóng", textPrimary, subtleBg, 12, 6);
+        closeBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+            }
+        });
+        header.addView(closeBtn);
+        root.addView(header);
+        root.addView(divider(activity, border));
+
+        // Body
+        ScrollView scroll = new ScrollView(activity);
+        LinearLayout body = new LinearLayout(activity);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(activity, 16), dp(activity, 12), dp(activity, 16), dp(activity, 12));
+
+        final EditText jsonInput = new EditText(activity);
+        jsonInput.setHint("Dán nội dung JSON đã xuất hoặc bấm \"Đọc từ Downloads\"...");
+        jsonInput.setTextColor(textPrimary);
+        jsonInput.setHintTextColor(textSecondary);
+        jsonInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        jsonInput.setTypeface(Typeface.MONOSPACE);
+        jsonInput.setGravity(Gravity.TOP | Gravity.START);
+        jsonInput.setMinLines(5);
+        jsonInput.setMaxLines(9);
+        jsonInput.setBackground(roundedBox(card, border, dp(activity, 12), dp(activity, 1)));
+        jsonInput.setPadding(dp(activity, 12), dp(activity, 10), dp(activity, 12), dp(activity, 10));
+
+        // Quick-load buttons row
+        LinearLayout quickRow = new LinearLayout(activity);
+        quickRow.setOrientation(LinearLayout.HORIZONTAL);
+        quickRow.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams qLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        qLp.bottomMargin = dp(activity, 10);
+
+        TextView loadFileBtn = buildPill(activity, "Đọc từ Downloads", accent, subtleBg, 12, 7);
+        loadFileBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                String loaded = readExportFromDownloads(activity);
+                if (loaded != null && !loaded.trim().isEmpty()) {
+                    jsonInput.setText(loaded);
+                    Toast.makeText(activity, "Đã nạp file " + EXPORT_FILE_NAME, Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(activity, "Không tìm thấy " + EXPORT_FILE_NAME + " trong Downloads", Toast.LENGTH_LONG).show();
+                }
+            }
+        });
+        LinearLayout.LayoutParams lfLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lfLp.rightMargin = dp(activity, 8);
+        quickRow.addView(loadFileBtn, lfLp);
+
+        TextView pasteBtn = buildPill(activity, "Dán Clipboard", textPrimary, subtleBg, 12, 7);
+        pasteBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                ClipboardManager cm = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip() != null
+                        && cm.getPrimaryClip().getItemCount() > 0) {
+                    CharSequence clipText = cm.getPrimaryClip().getItemAt(0).coerceToText(activity);
+                    if (clipText != null && clipText.length() > 0) {
+                        jsonInput.setText(clipText.toString());
+                        Toast.makeText(activity, "Đã dán từ clipboard", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                }
+                Toast.makeText(activity, "Clipboard trống", Toast.LENGTH_SHORT).show();
+            }
+        });
+        quickRow.addView(pasteBtn);
+        body.addView(quickRow, qLp);
+        body.addView(jsonInput);
+
+        // Merge toggle card
+        LinearLayout mergeCard = createCard(activity, card, border);
+        LinearLayout.LayoutParams mcLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mcLp.topMargin = dp(activity, 12);
+
+        LinearLayout mergeRow = new LinearLayout(activity);
+        mergeRow.setOrientation(LinearLayout.HORIZONTAL);
+        mergeRow.setGravity(Gravity.CENTER_VERTICAL);
+        mergeRow.setPadding(dp(activity, 14), dp(activity, 10), dp(activity, 14), dp(activity, 10));
+
+        LinearLayout mergeTexts = new LinearLayout(activity);
+        mergeTexts.setOrientation(LinearLayout.VERTICAL);
+        TextView mTitle = new TextView(activity);
+        mTitle.setText("Gộp với dữ liệu hiện tại");
+        mTitle.setTextColor(textPrimary);
+        mTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+        mTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        mergeTexts.addView(mTitle);
+
+        TextView mSub = new TextView(activity);
+        mSub.setText("Bật để cộng dồn; tắt để ghi đè toàn bộ dữ liệu cũ");
+        mSub.setTextColor(textSecondary);
+        mSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        mergeTexts.addView(mSub);
+        mergeRow.addView(mergeTexts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        final Switch mergeSwitch = new Switch(activity);
+        mergeSwitch.setChecked(true);
+        mergeRow.addView(mergeSwitch);
+        mergeCard.addView(mergeRow);
+        body.addView(mergeCard, mcLp);
+
+        scroll.addView(body, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        // Fixed footer
+        root.addView(divider(activity, border));
+        LinearLayout footer = new LinearLayout(activity);
+        footer.setOrientation(LinearLayout.HORIZONTAL);
+        footer.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        footer.setPadding(dp(activity, 16), dp(activity, 10), dp(activity, 16), dp(activity, 12));
+
+        TextView cancelBtn = buildPill(activity, "Huỷ", textPrimary, subtleBg, 14, 9);
+        cancelBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+            }
+        });
+        LinearLayout.LayoutParams cnLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cnLp.rightMargin = dp(activity, 10);
+        footer.addView(cancelBtn, cnLp);
+
+        TextView importBtn = buildPill(activity, "Nhập dữ liệu", Color.WHITE, accent, 14, 9);
+        importBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                String raw = jsonInput.getText().toString();
+                HabitLearner.ImportResult res = HabitLearner.importFromJson(
+                        activity, raw, mergeSwitch.isChecked());
+                if (res == null) {
+                    Toast.makeText(activity,
+                            "Dữ liệu JSON không hợp lệ hoặc không đúng định dạng simpleApp",
+                            Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (onChanged != null) onChanged.run();
+                dialog.dismiss();
+                Toast.makeText(
+                        activity,
+                        String.format(
+                                Locale.US,
+                                "Đã nhập %d từ, %d cụm N-gram, %d cặp tự sửa",
+                                res.wordsImported, res.ngramsImported, res.correctionsImported),
+                        Toast.LENGTH_LONG).show();
+            }
+        });
+        footer.addView(importBtn);
+        root.addView(footer);
+
+        dialog.setContentView(root, new ViewGroup.LayoutParams(dialogWidth, maxHeight));
+        dialog.show();
+        Window w = dialog.getWindow();
+        if (w != null) w.setLayout(dialogWidth, maxHeight);
+    }
+
+    private static String saveExportToDownloads(Activity activity, String json) {
+        byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                ContentResolver resolver = activity.getContentResolver();
+                Uri collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+                Uri targetUri = findExistingDownloadUri(resolver, collection, EXPORT_FILE_NAME);
+                if (targetUri != null) {
+                    try (OutputStream out = resolver.openOutputStream(targetUri, "wt")) {
+                        if (out != null) {
+                            out.write(bytes);
+                            return "Downloads/" + EXPORT_FILE_NAME;
+                        }
+                    } catch (Throwable ignored) {
+                        // Fall through to inserting a new entry if existing URI is not writable
+                    }
+                }
+                ContentValues cv = new ContentValues();
+                cv.put(MediaStore.MediaColumns.DISPLAY_NAME, EXPORT_FILE_NAME);
+                cv.put(MediaStore.MediaColumns.MIME_TYPE, "application/json");
+                cv.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                Uri inserted = resolver.insert(collection, cv);
+                if (inserted != null) {
+                    try (OutputStream out = resolver.openOutputStream(inserted, "w")) {
+                        if (out != null) {
+                            out.write(bytes);
+                            return "Downloads/" + EXPORT_FILE_NAME;
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {}
+        }
+        try {
+            File dir = activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+            if (dir == null) dir = activity.getFilesDir();
+            if (dir != null) {
+                File f = new File(dir, EXPORT_FILE_NAME);
+                try (FileOutputStream out = new FileOutputStream(f)) {
+                    out.write(bytes);
+                    return f.getAbsolutePath();
+                }
+            }
+        } catch (Throwable ignored) {}
+        return null;
+    }
+
+    private static String readExportFromDownloads(Activity activity) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                ContentResolver resolver = activity.getContentResolver();
+                Uri uri = findExistingDownloadUri(
+                        resolver, MediaStore.Downloads.EXTERNAL_CONTENT_URI, EXPORT_FILE_NAME);
+                if (uri != null) {
+                    try (InputStream in = resolver.openInputStream(uri)) {
+                        if (in != null) return readStreamUtf8(in);
+                    }
+                }
+            } catch (Throwable ignored) {}
+        }
+        try {
+            File dir = activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+            if (dir == null) dir = activity.getFilesDir();
+            if (dir != null) {
+                File f = new File(dir, EXPORT_FILE_NAME);
+                if (f.exists() && f.length() > 0) {
+                    try (FileInputStream in = new FileInputStream(f)) {
+                        return readStreamUtf8(in);
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+        return null;
+    }
+
+    private static Uri findExistingDownloadUri(ContentResolver resolver, Uri collection, String displayName) {
+        String[] projection = new String[] { MediaStore.MediaColumns._ID };
+        String selection = MediaStore.MediaColumns.DISPLAY_NAME + "=?";
+        String[] args = new String[] { displayName };
+        try (Cursor c = resolver.query(
+                collection, projection, selection, args,
+                MediaStore.MediaColumns.DATE_MODIFIED + " DESC")) {
+            if (c != null && c.moveToFirst()) {
+                long id = c.getLong(0);
+                return ContentUris.withAppendedId(collection, id);
+            }
+        } catch (Throwable ignored) {}
+        return null;
+    }
+
+    private static String readStreamUtf8(InputStream in) throws java.io.IOException {
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        byte[] buf = new byte[4096];
+        int n;
+        while ((n = in.read(buf)) > 0) {
+            bos.write(buf, 0, n);
+        }
+        return new String(bos.toByteArray(), StandardCharsets.UTF_8);
     }
 
     private static void showWordListDialog(
