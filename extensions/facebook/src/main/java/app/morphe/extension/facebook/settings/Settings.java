@@ -43,7 +43,7 @@ public final class Settings extends BaseSettings {
     public static final BooleanSetting DOWNLOAD_REELS =
             new BooleanSetting("facebook_download_reels", true);
     public static final BooleanSetting SHOW_REEL_DOWNLOAD_BUTTON =
-            new BooleanSetting("facebook_show_reel_download_button", false);
+            new BooleanSetting("facebook_show_reel_download_button", true);
     public static final BooleanSetting QUEUE_REEL_SAVES =
             new BooleanSetting("facebook_queue_reel_saves", false);
     public static final BooleanSetting COPY_REEL_CAPTION =

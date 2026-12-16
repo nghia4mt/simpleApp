@@ -52,9 +52,12 @@ public final class FacebookSettingsUi {
                     activity,
                     container,
                     "Download any video",
-                    "Add Download to phone to post & viewer menus",
+                    "Add Download to phone to post, Reels & viewer menus",
                     Settings.DOWNLOAD_VIDEOS,
-                    checked -> Settings.DOWNLOAD_REELS.save(checked)
+                    checked -> {
+                        Settings.DOWNLOAD_REELS.save(checked);
+                        Settings.SHOW_REEL_DOWNLOAD_BUTTON.save(checked);
+                    }
             );
         }
 

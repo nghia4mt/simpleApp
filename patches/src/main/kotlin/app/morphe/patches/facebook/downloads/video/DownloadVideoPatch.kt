@@ -87,14 +87,14 @@ private const val REMEMBER_HELPER = "simpleappRememberVideoSource"
 @Suppress("unused")
 val downloadVideoPatch = patch(
     name = "Download any video",
-    description = "Adds Download to phone to the menu of videos in the feed, in Watch, in comments, and in the photo and video viewer.",
+    description = "Adds Download to phone to the menu of videos in the feed, in Watch, in Reels, in comments, and in the photo and video viewer.",
     default = true,
 ) {
     category("Downloads")
     dependsOn(settingsPatch)
     compatibleWith(*AppCompatibilities.facebook())
     // The post menu sheet's hook puts Download first's rows on the menu's first page (#603).
-    dependsOn(facebookExtensionPatch, commentSheetDialogPatch, postMenuSheetHookPatch)
+    dependsOn(facebookExtensionPatch, commentSheetDialogPatch, postMenuSheetHookPatch, app.morphe.patches.facebook.downloads.reel.downloadReelPatch)
 
     executeBytecode {
         val menu = postMenu()

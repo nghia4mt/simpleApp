@@ -41,6 +41,10 @@ public final class SettingsStatus {
         return false;
     }
 
+    public static boolean reelDownload() {
+        return false;
+    }
+
     public static boolean storyDownload() {
         return false;
     }

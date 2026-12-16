@@ -49,7 +49,7 @@ Minimal personal [Morphe](https://morphe.software/) patch bundle for **TikTok** 
 - **Ads**:
   - `Remove ads` (removes sponsored & promoted feed posts, story ads, Reels & Watch ads, search ads, profile/Page ads, and Marketplace sponsored listings; enabled by default)
 - **Downloads**:
-  - `Download any video` (adds `Download to phone` to post, Watch, comment, and viewer menus; enabled by default)
+  - `Download any video` (adds `Download to phone` / Download button to Feed, Watch, Reels, comments, and viewer menus; enabled by default)
   - `Download any story` (enables Save on any story, including stories with music; enabled by default)
   - `Download any photo` (enables Save photo in viewer, post menus, and GIF comments; enabled by default)
 - **Privacy**:
