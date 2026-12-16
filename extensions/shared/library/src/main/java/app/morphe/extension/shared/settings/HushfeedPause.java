@@ -112,7 +112,12 @@ public final class HushfeedPause {
         File dir = filesDir != null ? filesDir : context.getFilesDir();
         write(new File(dir, CRASH_STREAK_NAME), "0");
         File marker = markerFile(context);
-        return (marker == null || !marker.exists() || marker.delete()) && saved;
+        boolean cleared = (marker == null || !marker.exists() || marker.delete()) && saved;
+        if (cleared) {
+            reason = Reason.NONE;
+            Setting.setPausedForProcess(false);
+        }
+        return cleared;
     }
 
     /** The marker that pauses Hushfeed from outside the app, or null when there is no storage. */

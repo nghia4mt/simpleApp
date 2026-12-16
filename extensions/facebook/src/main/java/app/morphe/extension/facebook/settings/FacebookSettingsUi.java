@@ -3,12 +3,17 @@ package app.morphe.extension.facebook.settings;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import app.morphe.extension.shared.settings.BooleanSetting;
+import app.morphe.extension.shared.settings.HushfeedPause;
 
 /**
  * Minimal in-app settings dialog for simpleApp Facebook patches.
@@ -27,12 +32,36 @@ public final class FacebookSettingsUi {
         container.setOrientation(LinearLayout.VERTICAL);
         container.setPadding(pad, pad / 2, pad, pad / 2);
 
+        List<Runnable> refreshers = new ArrayList<>();
+
+        if (HushfeedPause.isPaused()) {
+            LinearLayout banner = new LinearLayout(activity);
+            banner.setOrientation(LinearLayout.VERTICAL);
+            banner.setPadding(0, 0, 0, Math.round(8 * density));
+
+            TextView notice = new TextView(activity);
+            notice.setText("Safe mode paused all features after repeated crashes.");
+            notice.setTextSize(13);
+            banner.addView(notice);
+
+            Button resumeButton = new Button(activity);
+            resumeButton.setText("Resume all features");
+            resumeButton.setOnClickListener(v -> {
+                HushfeedPause.turnBackOn(activity);
+                for (Runnable refresh : refreshers) refresh.run();
+                banner.setVisibility(android.view.View.GONE);
+            });
+            banner.addView(resumeButton);
+            container.addView(banner);
+        }
+
         if (SettingsStatus.sponsoredPosts() || SettingsStatus.sponsoredStories()
                 || SettingsStatus.sponsoredReels() || SettingsStatus.sponsoredSearch()
                 || SettingsStatus.sponsoredProfile() || SettingsStatus.sponsoredMarketplace()) {
             addToggle(
                     activity,
                     container,
+                    refreshers,
                     "Remove ads",
                     "Hide sponsored & promoted posts, story ads, reels ads, search ads, and marketplace ads",
                     Settings.HIDE_SPONSORED_POSTS,
@@ -51,6 +80,7 @@ public final class FacebookSettingsUi {
             addToggle(
                     activity,
                     container,
+                    refreshers,
                     "Download any video",
                     "Add Download to phone to post, Reels & viewer menus",
                     Settings.DOWNLOAD_VIDEOS,
@@ -65,6 +95,7 @@ public final class FacebookSettingsUi {
             addToggle(
                     activity,
                     container,
+                    refreshers,
                     "Download any story",
                     "Enable Save on any story (including stories with music)",
                     Settings.DOWNLOAD_STORIES,
@@ -76,6 +107,7 @@ public final class FacebookSettingsUi {
             addToggle(
                     activity,
                     container,
+                    refreshers,
                     "Download any photo",
                     "Enable Save photo in viewer, post menus, and comments",
                     Settings.DOWNLOAD_PHOTOS,
@@ -90,6 +122,7 @@ public final class FacebookSettingsUi {
             addToggle(
                     activity,
                     container,
+                    refreshers,
                     "Block trackers",
                     "Hold analytics uploads, camera roll cloud processing, and motion sensors",
                     Settings.HOLD_ANALYTICS_UPLOADS,
@@ -117,6 +150,7 @@ public final class FacebookSettingsUi {
     private static void addToggle(
             Context context,
             LinearLayout parent,
+            List<Runnable> refreshers,
             String title,
             String summary,
             BooleanSetting setting,
@@ -132,9 +166,13 @@ public final class FacebookSettingsUi {
         toggle.setTextSize(15);
         toggle.setChecked(setting.get());
         toggle.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (isChecked && HushfeedPause.isPaused()) {
+                HushfeedPause.turnBackOn(context);
+            }
             setting.save(isChecked);
             if (extra != null) extra.onChanged(isChecked);
         });
+        refreshers.add(() -> toggle.setChecked(setting.get()));
         row.addView(toggle);
 
         TextView desc = new TextView(context);
