@@ -127,4 +127,20 @@ public class GboardExtensionTest {
         assertFalse(app.morphe.extension.gboard.shortcuts.TextShortcutsRuntime.shouldSuppressAfterUndo("ko"));
         app.morphe.extension.gboard.shortcuts.TextShortcutsRuntime.markUndoneToken(null);
     }
+
+    @Test
+    public void testClipboardRetentionKeepsLatest10AndPrimary() {
+        assertEquals(10, GboardSettings.DEFAULT_CLIPBOARD_MAX_COUNT);
+        assertEquals(10, GboardSettings.sanitizeClipboardMaxCount(0));
+        assertEquals(10, GboardSettings.sanitizeClipboardMaxCount(-5));
+        assertEquals(100, GboardSettings.sanitizeClipboardMaxCount(500));
+        assertEquals(20, GboardSettings.sanitizeClipboardMaxCount(20));
+
+        // First 10 rows are always kept regardless of age (no 1-hour expiry)
+        assertTrue(app.morphe.extension.gboard.clipboard.ClipboardHistoryRuntime.shouldKeepUnpinnedRow(0, 10, 1L, 999L));
+        assertTrue(app.morphe.extension.gboard.clipboard.ClipboardHistoryRuntime.shouldKeepUnpinnedRow(9, 10, 1L, 999L));
+        // 11th row is pruned unless it matches primaryTimestamp
+        assertFalse(app.morphe.extension.gboard.clipboard.ClipboardHistoryRuntime.shouldKeepUnpinnedRow(10, 10, 1L, 999L));
+        assertTrue(app.morphe.extension.gboard.clipboard.ClipboardHistoryRuntime.shouldKeepUnpinnedRow(10, 10, 999L, 999L));
+    }
 }

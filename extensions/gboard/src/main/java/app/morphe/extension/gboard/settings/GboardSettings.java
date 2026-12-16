@@ -27,6 +27,9 @@ public final class GboardSettings {
     private static final String KEY_SHORTCUTS_JSON = "text_shortcuts_json";
     private static final String KEY_DEFAULTS_SEEDED = "text_shortcuts_seeded_v1";
     private static final String KEY_HABIT_LEARNING_ENABLED = "habit_learning_enabled";
+    private static final String KEY_CLIPBOARD_KEEP_ENABLED = "clipboard_keep_enabled";
+    private static final String KEY_CLIPBOARD_MAX_COUNT = "clipboard_max_count";
+    public static final int DEFAULT_CLIPBOARD_MAX_COUNT = 10;
 
     public static final class ShortcutEntry {
         public final String shortcut;
@@ -148,6 +151,37 @@ public final class GboardSettings {
         if (sp != null) {
             sp.edit().putBoolean(KEY_HABIT_LEARNING_ENABLED, enabled).apply();
         }
+    }
+
+    public static boolean isClipboardKeepEnabled(@Nullable Context ctx) {
+        SharedPreferences sp = getPrefs(ctx);
+        return sp == null || sp.getBoolean(KEY_CLIPBOARD_KEEP_ENABLED, true);
+    }
+
+    public static void setClipboardKeepEnabled(@Nullable Context ctx, boolean enabled) {
+        SharedPreferences sp = getPrefs(ctx);
+        if (sp != null) {
+            sp.edit().putBoolean(KEY_CLIPBOARD_KEEP_ENABLED, enabled).apply();
+        }
+    }
+
+    public static int getClipboardMaxCount(@Nullable Context ctx) {
+        SharedPreferences sp = getPrefs(ctx);
+        int raw = sp == null ? DEFAULT_CLIPBOARD_MAX_COUNT : sp.getInt(KEY_CLIPBOARD_MAX_COUNT, DEFAULT_CLIPBOARD_MAX_COUNT);
+        return sanitizeClipboardMaxCount(raw);
+    }
+
+    public static void setClipboardMaxCount(@Nullable Context ctx, int count) {
+        SharedPreferences sp = getPrefs(ctx);
+        if (sp != null) {
+            sp.edit().putInt(KEY_CLIPBOARD_MAX_COUNT, sanitizeClipboardMaxCount(count)).apply();
+        }
+    }
+
+    public static int sanitizeClipboardMaxCount(int count) {
+        if (count <= 0) return DEFAULT_CLIPBOARD_MAX_COUNT;
+        if (count > 100) return 100;
+        return count;
     }
 
     @NonNull

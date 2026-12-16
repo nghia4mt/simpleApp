@@ -1,5 +1,6 @@
 package app.morphe.patches.gboard
 
+import app.morphe.patches.gboard.clipboard.clipboardHistoryPatch
 import app.morphe.patches.gboard.privacy.disableTrackersPatch
 import app.morphe.patches.gboard.shortcuts.textShortcutsPatch
 import app.morphe.patches.shared.compat.AppCompatibilities
@@ -22,6 +23,7 @@ class GboardPatchesContractTest {
     fun `gboard patches are instantiable with expected metadata`() {
         assertEquals("Disable Google & Gboard trackers", disableTrackersPatch.name)
         assertEquals("Text shortcuts (Gõ tắt)", textShortcutsPatch.name)
+        assertEquals("Keep recent clipboard (Không tự xoá)", clipboardHistoryPatch.name)
     }
 
     @Test

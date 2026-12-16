@@ -269,6 +269,70 @@ public final class GboardSettingsUi {
         habitsAction.setOnClickListener(openHabits);
         switchesCard.addView(habitsRow);
 
+        switchesCard.addView(divider(activity, p.border));
+
+        addSwitchRow(
+                activity,
+                p,
+                switchesCard,
+                "Lưu clipboard không tự xoá",
+                "Tắt tự xoá sau 1 giờ của Gboard, luôn giữ các mục gần đây nhất",
+                GboardSettings.isClipboardKeepEnabled(activity),
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                        GboardSettings.setClipboardKeepEnabled(activity, isChecked);
+                    }
+                });
+
+        LinearLayout clipCountRow = new LinearLayout(activity);
+        clipCountRow.setOrientation(LinearLayout.HORIZONTAL);
+        clipCountRow.setGravity(Gravity.CENTER_VERTICAL);
+        clipCountRow.setPadding(0, dp(activity, 4), 0, dp(activity, 10));
+
+        TextView clipCountLabel = new TextView(activity);
+        clipCountLabel.setText("Số mục gần đây");
+        clipCountLabel.setTextColor(p.textSecondary);
+        clipCountLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        clipCountRow.addView(clipCountLabel, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        final int[] countOptions = new int[] { 10, 20, 30, 50 };
+        final TextView[] countPills = new TextView[countOptions.length];
+        final int[] selectedCount = new int[] { GboardSettings.getClipboardMaxCount(activity) };
+        for (int i = 0; i < countOptions.length; i++) {
+            final int opt = countOptions[i];
+            final int idx = i;
+            boolean isSel = selectedCount[0] == opt;
+            TextView chip = buildPillButton(
+                    activity,
+                    String.valueOf(opt),
+                    isSel ? Color.WHITE : p.textPrimary,
+                    isSel ? p.accent : p.subtleBtnBg,
+                    10,
+                    5);
+            countPills[idx] = chip;
+            LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            cLp.leftMargin = dp(activity, 6);
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    selectedCount[0] = opt;
+                    GboardSettings.setClipboardMaxCount(activity, opt);
+                    for (int j = 0; j < countPills.length; j++) {
+                        boolean active = countOptions[j] == opt;
+                        countPills[j].setTextColor(active ? Color.WHITE : p.textPrimary);
+                        GradientDrawable bg = new GradientDrawable();
+                        bg.setColor(active ? p.accent : p.subtleBtnBg);
+                        bg.setCornerRadius(dp(activity, 18));
+                        countPills[j].setBackground(bg);
+                    }
+                }
+            });
+            clipCountRow.addView(chip, cLp);
+        }
+        switchesCard.addView(clipCountRow);
+
         body.addView(switchesCard, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
