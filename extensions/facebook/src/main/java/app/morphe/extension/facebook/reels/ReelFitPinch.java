@@ -8,7 +8,7 @@ public final class ReelFitPinch {
     }
 
     @Nullable
-    public static Object videoUnder(View root, float x, float y, int width, int height) {
+    public static View videoUnder(View root, float x, float y, int width, int height) {
         return null;
     }
 }

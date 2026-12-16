@@ -128,6 +128,10 @@ public final class HookStatus {
         bound(family, name);
     }
 
+    public static void ambiguous(String family, String kind, String owner, String name) {
+        missingMember(family, kind, owner, name);
+    }
+
     /**
      * A view this build does not have under the id the extension knows it by.
      *
