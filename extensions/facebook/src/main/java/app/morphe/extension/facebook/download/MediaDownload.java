@@ -406,7 +406,7 @@ public final class MediaDownload {
                     Feedback.show(safe,
                         L10n.t(safe, "Couldn't save it. Play it a moment and try again."), true);
                 }
-            }, "hushfacebook-post-saves");
+            }, "simpleapp-post-saves");
             chain.setDaemon(true);
             chain.setPriority(Thread.NORM_PRIORITY - 1);
             chain.start();
@@ -639,7 +639,7 @@ public final class MediaDownload {
                 } finally {
                     if (pending != null) pending.close();
                 }
-            }, "hushfacebook-photo-saves");
+            }, "simpleapp-photo-saves");
             chain.setDaemon(true);
             chain.setPriority(Thread.NORM_PRIORITY - 1);
             chain.start();
@@ -1466,7 +1466,7 @@ public final class MediaDownload {
                 Feedback.show(application, L10n.t(application, "Saving..."), false);
             } else {
                 Feedback.show(application,
-                    L10n.t(application, "Saving... Cancel it in Hushfacebook Downloads."), true);
+                    L10n.t(application, "Saving... Cancel it in SimpleApp Downloads."), true);
             }
 
             Thread worker = thread(() -> {
@@ -1511,7 +1511,7 @@ public final class MediaDownload {
                         reservation.close();
                     }
                 }
-            }, "hushfacebook-save");
+            }, "simpleapp-save");
 
             // A thread that ends when the copy ends leaves nothing behind in a process that is not
             // ours. A pool parks a thread there for as long as Facebook runs.

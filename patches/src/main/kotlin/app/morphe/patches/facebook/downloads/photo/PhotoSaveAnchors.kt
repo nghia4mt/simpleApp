@@ -38,7 +38,7 @@ import com.android.tools.smali.dexlib2.iface.reference.StringReference
  *
  * The item's action comes from `newSavePhotoAction`, a name Redex keeps on the menu's builder
  * (581 `LX/9QR;`). Its listener saves the image the viewer already loaded, through Facebook. The
- * patch wraps that listener so a tap saves through Hushfacebook first, and Facebook's runs when
+ * patch wraps that listener so a tap saves through SimpleApp first, and Facebook's runs when
  * that can't start.
  */
 internal const val PHOTO_PATCH = "Download any photo"

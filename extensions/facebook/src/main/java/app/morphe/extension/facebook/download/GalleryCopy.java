@@ -14,7 +14,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 
 /**
- * Copies a photo or a video another app shared into the gallery, where Hushfacebook's saves go, so
+ * Copies a photo or a video another app shared into the gallery, where SimpleApp's saves go, so
  * Facebook's own pickers list it first (Share to Facebook chats, #568). The gallery entry is
  * published only once the last byte is in, like every other save ({@link MediaStoreWriter}).
  */

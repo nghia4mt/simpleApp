@@ -31,13 +31,13 @@ internal const val ADD_PHOTO_ITEM = "Lapp/morphe/extension/facebook/download/Pho
     "Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V"
 
 /** The helper this patch adds to the class that builds every post menu, beside the video patch's. */
-internal const val PHOTO_MENU_HELPER = "hushfacebookPhotoMenuItem"
+internal const val PHOTO_MENU_HELPER = "simpleappPhotoMenuItem"
 
 /** The provider that serves a Search photo tap's photo to the app picked in the chooser. */
 internal const val PHOTO_SEARCH_PROVIDER = "app.morphe.extension.facebook.download.PhotoSearchFiles"
 
 /** Its authority after the package's name, as the extension's PhotoSearch.AUTHORITY_SUFFIX builds it. */
-internal const val PHOTO_SEARCH_AUTHORITY_SUFFIX = ".hushfacebook.photosearch"
+internal const val PHOTO_SEARCH_AUTHORITY_SUFFIX = ".simpleapp.photosearch"
 
 private fun Document.all(tag: String): List<Element> =
     getElementsByTagName(tag).let { list -> (0 until list.length).mapNotNull { list.item(it) as? Element } }
@@ -75,7 +75,7 @@ private val photoSearchProviderPatch = patch {
 internal val SUBATTACHMENTS_FIELD = "subattachments".hashCode()
 
 /**
- * Offers Save photo on every photo the viewer opens and saves it through Hushfacebook. See
+ * Offers Save photo on every photo the viewer opens and saves it through SimpleApp. See
  * PhotoSaveAnchors.kt for where the hooks go, and the extension's PhotoSave for what they do. The
  * save asks Facebook's own image address modifier for the most the CDN serves the photo at, the
  * call PhotoSizeAnchors.kt finds in Facebook's save.
@@ -109,7 +109,7 @@ val downloadPhotoPatch = patch(
     name = "Download any photo",
     description = "Shows Save photo on every photo you open, even where the poster turned saving off, and saves " +
         "the largest size so you get the best copy. A long press on a comment with a photo or GIF in it offers Save " +
-        "photo or Save GIF. On by default. Turn it off in Hushfacebook settings > Downloads.",
+        "photo or Save GIF. On by default. Turn it off in SimpleApp settings > Downloads.",
     default = true,
 ) {
     category("Downloads")

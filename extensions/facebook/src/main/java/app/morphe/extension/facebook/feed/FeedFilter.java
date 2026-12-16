@@ -375,7 +375,7 @@ public final class FeedFilter {
      * kept class name or a GraphQL field name; none of them is content.
      *
      * <p>The two rules built on a story flag, "Suggested for you" and GenAI, read a story only while
-     * their switch is on, so with the switch off or Hushfacebook paused they read nothing of the post
+     * their switch is on, so with the switch off or SimpleApp paused they read nothing of the post
      * and Facebook's own path is all that runs.
      */
     static boolean hideEdge(Object category, Object feedUnit, boolean sponsoredPatched, boolean suggestedPatched,
@@ -1322,7 +1322,7 @@ public final class FeedFilter {
      * then, with no restart. The adapters themselves are built once per feed view (the
      * built-once fixture test), which is why the switch isn't where they're built.
      *
-     * <p>Until the settings are ready, and while Hushfacebook is paused, the tray is shown.
+     * <p>Until the settings are ready, and while SimpleApp is paused, the tray is shown.
      *
      * @param kind {@link #LEGACY_TRAY}, {@link #UNIFIED_TRAY} or {@link #HOME_COMPOSER}, the adapter
      *             the patch hooked.
@@ -1437,7 +1437,7 @@ public final class FeedFilter {
      * turns it away.
      *
      * <p>Every call is counted on the reels route, and a skipped one as a removal. Until the settings
-     * are ready, and while Hushfacebook is paused, it answers false and Facebook builds the row.
+     * are ready, and while SimpleApp is paused, it answers false and Facebook builds the row.
      */
     public static boolean hidePreEofReels() {
         try {
@@ -1480,7 +1480,7 @@ public final class FeedFilter {
      * Injection point in the header over a row of reels in the feed, handed the title Facebook read
      * for the row, "Reels" (#706). Empty while Hide the Reels title in the feed is on, so the header
      * draws no words there and keeps its three-dot menu. Until the settings are ready, and while
-     * Hushfacebook is paused, the title comes back as it was.
+     * SimpleApp is paused, the title comes back as it was.
      */
     public static String reelsRowTitle(@Nullable String title) {
         try {

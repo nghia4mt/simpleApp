@@ -56,10 +56,10 @@ private const val REMEMBER_VIDEO_SOURCE = "Lapp/morphe/extension/facebook/downlo
     "rememberVideo(Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V"
 
 /** The helper this patch adds to the class that builds every post menu. */
-private const val MENU_HELPER = "hushfacebookVideoMenuItem"
+private const val MENU_HELPER = "simpleappVideoMenuItem"
 
 /** The helper this patch adds to the player params, beside the story patch's. */
-private const val REMEMBER_HELPER = "hushfacebookRememberVideoSource"
+private const val REMEMBER_HELPER = "simpleappRememberVideoSource"
 
 /**
  * Adds Download to phone to the menu of a post that holds a video, in the feed and in Watch.

@@ -47,7 +47,7 @@ final class DashSave {
     /** The source every event of a DASH save carries in the diagnostic report. */
     private static final String SOURCE = "DashSave";
 
-    private static final String CACHE_FOLDER = "hushfacebook-save";
+    private static final String CACHE_FOLDER = "simpleapp-save";
 
     /** A file older than this is from a save that the system stopped. */
     private static final long STALE_MS = 60L * 60L * 1000L;

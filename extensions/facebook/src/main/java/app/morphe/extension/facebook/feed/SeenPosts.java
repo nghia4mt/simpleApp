@@ -130,7 +130,7 @@ public final class SeenPosts {
     static final String REASON = "already seen";
 
     private static final String FAMILY = FamilyNames.SEEN_POSTS;
-    private static final String FILE_NAME = "hushfacebook_seen_posts.txt";
+    private static final String FILE_NAME = "simpleapp_seen_posts.txt";
     private static final long DAY_MS = 24L * 60 * 60 * 1000;
     /** How far ahead of the clock a time may be and still count as now. */
     static final long CLOCK_SLACK_MS = DAY_MS;

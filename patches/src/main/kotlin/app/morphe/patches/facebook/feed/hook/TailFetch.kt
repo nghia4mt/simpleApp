@@ -78,7 +78,7 @@ internal const val SCROLLED = "$EXTENSION_PACKAGE/feed/TailFetch;->scrolled(Ljav
 internal const val SCROLLER = "$EXTENSION_PACKAGE/feed/TailFetch\$Scroller;"
 
 /** The method the fetcher gets, which runs onScroll again with what it's handed. */
-internal const val SCROLL_AGAIN = "hushfacebookScroll"
+internal const val SCROLL_AGAIN = "simpleappScroll"
 
 /** How a refusal of the tail fetch hook names it. */
 private const val TAIL_FETCH = "Feed filter (tail fetch)"

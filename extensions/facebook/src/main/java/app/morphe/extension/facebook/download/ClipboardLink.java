@@ -50,7 +50,7 @@ import app.morphe.extension.shared.diagnostics.HookStatus;
  * <p>Android 10 and later let only the app in front read the clipboard, and only once its window
  * has focus, so each resume waits for that focus and a pause drops the wait. Nothing here reads
  * the clipboard while the switch is off, while Download feed and Watch videos is off, while
- * Hushfacebook is paused or before the settings are ready. The clip's description is looked at
+ * SimpleApp is paused or before the settings are ready. The clip's description is looked at
  * first, and a clip already looked at isn't read again, so Android's note that Facebook read the
  * clipboard shows at most once for each copy.
  *
@@ -79,7 +79,7 @@ public final class ClipboardLink {
     /** The redirects of a short link that are followed, at most. */
     private static final int MAX_HOPS = 5;
 
-    private static final String PREFS = "hushfacebook_copied_links";
+    private static final String PREFS = "simpleapp_copied_links";
     private static final String OFFERED = "offered";
 
     /** A Facebook address in copied text: facebook.com and its mobile hosts, or fb.watch. */

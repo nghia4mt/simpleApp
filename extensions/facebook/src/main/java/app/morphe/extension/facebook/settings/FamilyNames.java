@@ -9,7 +9,7 @@ package app.morphe.extension.facebook.settings;
  * under in Hook status.
  *
  * <p>Compile-time constants, so a hook that names its family inlines the text and loads no
- * class. That matters for the hooks that can run before Hushfacebook has a context, such as the
+ * class. That matters for the hooks that can run before SimpleApp has a context, such as the
  * signature check Facebook makes while its content providers start: touching {@link PatchFamily}
  * there would load the settings with no context to read them from.
  */
@@ -161,7 +161,7 @@ public final class FamilyNames {
     public static final String GMS_CORE = "GmsCore support";
     public static final String CLONE_INSTALL = "Clone install under another package name";
     public static final String OPEN_IN_FACEBOOK = "Open in Facebook from the share menu";
-    public static final String MENU_SETTINGS_ROW = "Hushfacebook in the Menu";
+    public static final String MENU_SETTINGS_ROW = "SimpleApp in the Menu";
 
     private FamilyNames() {
     }

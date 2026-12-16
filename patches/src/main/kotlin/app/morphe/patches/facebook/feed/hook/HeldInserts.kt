@@ -85,7 +85,7 @@ internal const val COMPONENT_TREE = "Lcom/facebook/litho/ComponentTree;"
 private const val ACCESSIBILITY_MANAGER = "Landroid/view/accessibility/AccessibilityManager;"
 
 /** The helper this adds to the holder class. */
-internal const val LAID_OUT_HELPER = "hushfacebookLaidOut"
+internal const val LAID_OUT_HELPER = "simpleappLaidOut"
 
 internal const val LET_IN = "$EXTENSION_PACKAGE/feed/HeldInserts;->letIn(Z)Z"
 
@@ -96,7 +96,7 @@ private const val HELD_ROWS = "Feed filter (held rows)"
 internal const val LAYOUT_DROPPED = "Litho.AsyncLayout.Dropped"
 
 /** The helper this adds to ComponentTree. */
-internal const val COMMITTABLE_HELPER = "hushfacebookCommittable"
+internal const val COMMITTABLE_HELPER = "simpleappCommittable"
 
 internal const val KEEP_LAYOUT = "$EXTENSION_PACKAGE/feed/HeldInserts;->keepLayout(Z)Z"
 

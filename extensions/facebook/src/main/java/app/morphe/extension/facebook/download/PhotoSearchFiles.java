@@ -30,7 +30,7 @@ import java.util.List;
  * chooser. The patch declares it unexported with grantUriPermissions, so only an app the chooser's
  * intent granted can read, and only the one address it was granted.
  *
- * <p>It answers {@code content://[package].hushfacebook.photosearch/photo/[number]} and nothing
+ * <p>It answers {@code content://[package].simpleapp.photosearch/photo/[number]} and nothing
  * else: no query or fragment, a number of digits only, a file that's there. It reads, never writes.
  */
 public final class PhotoSearchFiles extends ContentProvider {

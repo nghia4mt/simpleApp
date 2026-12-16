@@ -21,7 +21,7 @@ import app.morphe.extension.shared.diagnostics.DiagnosticCategory;
  * <p>A download takes seconds and happens away from the screen, so without a word from it a tap
  * looks like it did nothing and the user taps again.
  *
- * <p>The text is Hushfacebook's own, read from {@link app.morphe.extension.shared.L10n} in the
+ * <p>The text is SimpleApp's own, read from {@link app.morphe.extension.shared.L10n} in the
  * phone's language, rather than taken from the app: Facebook keeps the words for its own menus in
  * a pack that it downloads, not in the resources of the APK, so there is nothing to borrow.
  */

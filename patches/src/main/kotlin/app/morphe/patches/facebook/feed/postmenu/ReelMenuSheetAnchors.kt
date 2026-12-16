@@ -100,7 +100,7 @@ internal const val POST_MENU_REEL_SHEET_ENDS = "$POST_MENU_ITEMS->reelSheetEnds(
 internal const val POST_MENU_REEL_ROW_BUILT = "$POST_MENU_ITEMS->reelRowBuilt(Ljava/lang/Object;)V"
 
 /** The helper the patch adds to the section class. */
-internal const val REEL_ROWS_HELPER = "hushfacebookReelMenuRows"
+internal const val REEL_ROWS_HELPER = "simpleappReelMenuRows"
 
 private const val LIST = "Ljava/util/List;"
 private const val STRING = "Ljava/lang/String;"

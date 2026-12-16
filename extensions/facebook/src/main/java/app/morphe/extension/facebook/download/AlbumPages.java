@@ -185,7 +185,7 @@ final class AlbumPages {
             if (pager == null) return null;
             int wanted = Math.min(album.size() + album.notSent, PhotoMenuItem.MAX_PHOTOS);
             Feedback.show(application, L10n.f(application, "Saving %1$d photos...", wanted), false);
-            Thread worker = new Thread(() -> fetchAndSave(application, album, pager, wanted), "hushfacebook-album-pages");
+            Thread worker = new Thread(() -> fetchAndSave(application, album, pager, wanted), "simpleapp-album-pages");
             worker.setDaemon(true);
             worker.setPriority(Thread.NORM_PRIORITY - 1);
             worker.start();

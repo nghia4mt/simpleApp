@@ -21,7 +21,7 @@ import app.morphe.extension.shared.diagnostics.DiagnosticCategory;
 import app.morphe.extension.shared.diagnostics.HookStatus;
 
 /**
- * Save photo in the photo viewer's menu, for any photo, through Hushfacebook's own save.
+ * Save photo in the photo viewer's menu, for any photo, through SimpleApp's own save.
  *
  * <p>Facebook already has the item. It shows it only when the photo's {@code can_viewer_download}
  * is true, which the poster's settings decide, and the patch hands both of the viewer's reads of
@@ -138,7 +138,7 @@ public final class PhotoSave {
     }
 
     /**
-     * Facebook's Save photo action for [photo], wrapped so a tap saves through Hushfacebook first.
+     * Facebook's Save photo action for [photo], wrapped so a tap saves through SimpleApp first.
      * Never throws, and never null when [facebooks] isn't.
      */
     public static MenuItem.OnMenuItemClickListener saveAction(MenuItem.OnMenuItemClickListener facebooks, Object photo) {

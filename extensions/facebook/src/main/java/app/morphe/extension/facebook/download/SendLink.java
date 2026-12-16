@@ -47,7 +47,7 @@ public final class SendLink {
 
     /** What a tap on a Download button does. */
     public enum Action {
-        /** Save the video into the phone's gallery, as Hushfacebook always has. */
+        /** Save the video into the phone's gallery, as SimpleApp always has. */
         SAVE("save"),
         /** Send the video's link to another app. */
         SEND("send");

@@ -101,7 +101,7 @@ public final class PlayerSources {
      * fields. The patch reads them from the app.
      *
      * <p>This is the story patch's hook, and only a story save or a video save reads what is kept
-     * here. So with Save any story off or Hushfacebook paused, this call leaves the player as
+     * here. So with Save any story off or SimpleApp paused, this call leaves the player as
      * Facebook built it. A player built while the switch was off is never recorded, so a story
      * already open when someone turns Save any story on reads the manifest its card carries
      * instead, the one Facebook built that player from ({@link MediaDownload#saveStory}).

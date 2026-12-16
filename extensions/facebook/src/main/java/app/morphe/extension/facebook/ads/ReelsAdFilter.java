@@ -366,7 +366,7 @@ public final class ReelsAdFilter {
     /**
      * Injection point, run by each ad-break fetch the patch answers with a failed future: a banner
      * over a reel, a video's ad break, the Reels idle query or an extended break. Those stay held
-     * while Hushfacebook is paused, so this only counts them for the diagnostic report.
+     * while SimpleApp is paused, so this only counts them for the diagnostic report.
      */
     public static void heldAdBreakFetch() {
         HookStatus.invoked(FamilyNames.SPONSORED_REELS);
@@ -388,7 +388,7 @@ public final class ReelsAdFilter {
     }
 
     /**
-     * The Hushfacebook switch. Off, unreadable, or asked before the settings are ready, the page
+     * The SimpleApp switch. Off, unreadable, or asked before the settings are ready, the page
      * passes as Facebook sent it.
      */
     private static boolean switchedOn() {

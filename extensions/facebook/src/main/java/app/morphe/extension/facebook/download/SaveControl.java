@@ -52,7 +52,7 @@ import app.morphe.extension.shared.L10n;
  * carries a token this process made up, and a broadcast without it is ignored.
  *
  * <p>With Facebook's notifications off, or this channel switched off, a save shows a toast at each
- * end and no notification, and the first toast says where to cancel it. Hushfacebook's settings
+ * end and no notification, and the first toast says where to cancel it. SimpleApp's settings
  * list every running save under Downloads, with what it's doing and a Cancel of its own
  * ({@link #running}, {@link #watch}), so a save can be stopped either way. Only the last outcome remains in memory, with the kind of failure when it failed: no address, name or saved history.
  *
@@ -67,9 +67,9 @@ public final class SaveControl {
     static final String ACTION_CANCEL = "app.morphe.extension.facebook.CANCEL_SAVE";
     static final String EXTRA_ID = "app.morphe.extension.facebook.SAVE_ID";
     static final String EXTRA_TOKEN = "app.morphe.extension.facebook.SAVE_TOKEN";
-    static final String CHANNEL = "hushfacebook_saves";
+    static final String CHANNEL = "simpleapp_saves";
     /** Every notification here is posted under this tag, so its id can't replace one of Facebook's. */
-    static final String TAG = "hushfacebook-save";
+    static final String TAG = "simpleapp-save";
     /** The request code of a finished card's button to Save videos other apps can open. */
     static final int SAVED_ID = 1;
     /**
@@ -432,7 +432,7 @@ public final class SaveControl {
                 // The person switched this channel off in Facebook's notification settings.
                 return null;
             }
-            String name = L10n.t(application, "Hushfacebook saves");
+            String name = L10n.t(application, "SimpleApp saves");
             if (channel == null || !name.contentEquals(channel.getName())) {
                 // Creating it again renames it in the phone's current language and changes
                 // nothing the person set for it.
@@ -742,7 +742,7 @@ public final class SaveControl {
                 } catch (Throwable ignored) {
                     // The read ends on its own at the timeout, and the flag stops it then.
                 }
-            }, "hushfacebook-save-cancel");
+            }, "simpleapp-save-cancel");
             closer.setDaemon(true);
             closer.start();
         }

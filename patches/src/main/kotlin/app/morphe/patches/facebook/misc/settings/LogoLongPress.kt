@@ -150,7 +150,7 @@ private fun writes(instruction: Instruction, register: Int): Boolean {
 
 /**
  * Sends Facebook's call that gives the Facebook logo its touch listener to SettingsEntry, which
- * makes the call with a listener that opens the Hushfacebook screen on a long press, or with
+ * makes the call with a listener that opens the SimpleApp screen on a long press, or with
  * Facebook's own when Facebook passes one. On a build whose builder has a path giving the logo no
  * tap, it sends that path's accessibility call to SettingsEntry too, which puts the long press on
  * the logo there. Every name used is kept: the bar's class, the trace section its logo builder

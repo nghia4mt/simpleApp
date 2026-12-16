@@ -52,7 +52,7 @@ import app.morphe.extension.shared.diagnostics.HookStatus;
  * its folder and its toasts, then ends the press for the rest of the screen, so the lift doesn't
  * also open the photo. Moving past the touch slop, a second finger, a lift, a cancel or a window that
  * lost focus saves nothing, and so does a press on a smaller image, like an icon or a seller's
- * picture, or one the root never heard go down. With either switch off or Hushfacebook paused
+ * picture, or one the root never heard go down. With either switch off or SimpleApp paused
  * nothing is kept, the listener comes off with the next photo, and every touch goes through
  * untouched. Facebook draws big photos on a few other React Native screens the same way, where a
  * long press saves the same way.
@@ -100,7 +100,7 @@ public final class ListingPhoto {
     private ListingPhoto() {
     }
 
-    /** Both switches on, Hushfacebook running and its settings ready. */
+    /** Both switches on, SimpleApp running and its settings ready. */
     static boolean enabled() {
         return Utils.settingsReady() && Settings.DOWNLOAD_PHOTOS.get() && Settings.MARKETPLACE_PHOTO_SAVE.get();
     }

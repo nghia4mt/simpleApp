@@ -51,7 +51,7 @@ internal const val SAVE_ENCODED_IMAGE = "subscribeToEncodedImage"
 internal const val CDN_RESIZE_STUB = "cdnResized"
 
 /** The helper the patch adds to the save's class, which the stub calls. */
-internal const val CDN_RESIZE_HELPER = "hushfacebookCdnResized"
+internal const val CDN_RESIZE_HELPER = "simpleappCdnResized"
 
 private const val URI = "Landroid/net/Uri;"
 

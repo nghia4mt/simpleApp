@@ -53,7 +53,7 @@ public final class CommentGif implements Function1<Object, Object> {
 
     /**
      * The tap action of a Save GIF row for [comment], or null when it gets none: the switch is off,
-     * Hushfacebook is paused or not ready, or the comment holds no GIF. Never throws: this runs
+     * SimpleApp is paused or not ready, or the comment holds no GIF. Never throws: this runs
      * inside Facebook's sheet code.
      */
     public static Function1<Object, Object> clickFor(Object comment) {
@@ -79,7 +79,7 @@ public final class CommentGif implements Function1<Object, Object> {
         return L10n.t("Save GIF");
     }
 
-    /** The switch on, Hushfacebook running and its settings ready. */
+    /** The switch on, SimpleApp running and its settings ready. */
     static boolean enabled() {
         return Utils.settingsReady() && Settings.DOWNLOAD_PHOTOS.get();
     }

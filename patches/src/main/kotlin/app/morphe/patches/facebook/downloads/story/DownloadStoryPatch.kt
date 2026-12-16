@@ -53,7 +53,7 @@ private const val PHOTO_OFFERED = "Lapp/morphe/extension/facebook/download/Story
 
 private const val SAVE_TITLE = "Lapp/morphe/extension/facebook/download/StoryPhoto;->" +
     "saveTitle(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/String;"
-private const val SAVE_TITLE_HELPER = "hushfacebookStorySaveTitle"
+private const val SAVE_TITLE_HELPER = "simpleappStorySaveTitle"
 
 /** The extension call that answers the menu's "can this story be saved": the switch, or Facebook's own. */
 private const val OFFERS_SAVE = "Lapp/morphe/extension/facebook/download/MediaDownload;->offersSave(Z)Z"
@@ -69,14 +69,14 @@ internal const val STORY_PATCH = "Download any story"
 internal const val STORY_WITHOUT_CDN = "a story's Save photo saves the photo at the size the story holds"
 
 /** The helper that this patch adds to the player params. Each constructor then gets one call. */
-private const val REMEMBER_HELPER = "hushfacebookRememberSource"
+private const val REMEMBER_HELPER = "simpleappRememberSource"
 
 @Suppress("unused")
 val downloadStoryPatch = patch(
     name = "Download any story",
     description = "Adds Save to the menu of any story, including stories with music, so you can keep the ones " +
         "you like. Videos save at the quality you set, best by default. On by default. Turn it off in " +
-        "Hushfacebook settings > Stories.",
+        "SimpleApp settings > Stories.",
     default = true,
 ) {
     category("Downloads")

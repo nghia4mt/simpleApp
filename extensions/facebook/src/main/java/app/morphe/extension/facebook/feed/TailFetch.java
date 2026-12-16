@@ -79,7 +79,7 @@ public final class TailFetch {
      * first row on screen, the rows on screen and the rows in the list.
      */
     public interface Scroller {
-        void hushfacebookScroll(Object list, int first, int count, int rows);
+        void simpleappScroll(Object list, int first, int count, int rows);
     }
 
     private static volatile boolean hidAny;
@@ -155,7 +155,7 @@ public final class TailFetch {
                     + " of " + of + ", run " + reruns + ")");
             rerunning = true;
             try {
-                target.hushfacebookScroll(on, at, seen, of);
+                target.simpleappScroll(on, at, seen, of);
             } finally {
                 rerunning = false;
             }

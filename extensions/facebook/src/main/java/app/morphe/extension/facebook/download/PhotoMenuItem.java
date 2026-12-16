@@ -172,7 +172,7 @@ public final class PhotoMenuItem {
         });
     }
 
-    /** Both switches on, Hushfacebook running and its settings ready. */
+    /** Both switches on, SimpleApp running and its settings ready. */
     static boolean enabled() {
         return Utils.settingsReady() && Settings.DOWNLOAD_PHOTOS.get() && Settings.POST_MENU_PHOTO_SAVE.get();
     }

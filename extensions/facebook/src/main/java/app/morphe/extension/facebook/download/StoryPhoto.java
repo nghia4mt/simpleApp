@@ -183,7 +183,7 @@ public final class StoryPhoto {
     /**
      * A tap on Save photo: saves the photo [card]'s Story was made from, at the biggest size Meta's
      * CDN serves it when Facebook's photo address modifier is filled ({@link PhotoSave#fullSize}),
-     * else at the size the story shows it, or says it couldn't. Always answers true, since the item is Hushfacebook's and
+     * else at the size the story shows it, or says it couldn't. Always answers true, since the item is SimpleApp's and
      * Facebook's own save would only save the video. A tap after the switch went off does nothing.
      */
     static boolean save(Context context, Object card) {

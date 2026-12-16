@@ -38,13 +38,13 @@ import app.morphe.extension.shared.Utils;
  * Local file actions from a completed notification.
  */
 public final class SavedFileActions {
-    static final String TAG = "hushfacebook-completed:";
+    static final String TAG = "simpleapp-completed:";
     static final String OPEN = "app.morphe.extension.facebook.OPEN_SAVED_FILE";
     static final String SHARE = "app.morphe.extension.facebook.SHARE_SAVED_FILE";
     /** The extra a button's intent carries this install's key in. */
     static final String KEY = "app.morphe.extension.facebook.SAVED_FILE_KEY";
     /** Where the key is kept, in storage Android never backs up, so it survives a process restart. */
-    static final String KEY_FILE = "hushfacebook-saved-file-key";
+    static final String KEY_FILE = "simpleapp-saved-file-key";
     private static final int KEY_BYTES = 16;
     private static final long LIFETIME_MS = 30_000;
     private static final AtomicReference<Request> pending = new AtomicReference<>();

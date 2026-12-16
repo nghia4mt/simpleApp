@@ -53,7 +53,7 @@ public final class SaveLeftovers {
     }
 
     /** Facebook's own preferences folder holds this file; the key is the only one in it. */
-    private static final String LEDGER = "hushfacebook_saves";
+    private static final String LEDGER = "simpleapp_saves";
     private static final String PENDING = "pending_rows";
 
     private static final Object LOCK = new Object();

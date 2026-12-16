@@ -3,7 +3,7 @@ package app.morphe.extension.facebook.download;
 import androidx.annotation.Nullable;
 
 public final class ReelQueue {
-    public static final String TAG = "hushfacebook-reel-queue:";
+    public static final String TAG = "simpleapp-reel-queue:";
 
     private ReelQueue() {
     }

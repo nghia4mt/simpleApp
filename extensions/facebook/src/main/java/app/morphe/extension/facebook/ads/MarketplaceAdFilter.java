@@ -65,7 +65,7 @@ import app.morphe.extension.shared.settings.HushfeedPause;
  * answer goes through the same hooks to {@link MarketplaceListingAge}, which says when the listing
  * went up.
  *
- * <p>It fails open: with the patch not in the build, the switch off, Hushfacebook paused, the
+ * <p>It fails open: with the patch not in the build, the switch off, SimpleApp paused, the
  * settings not ready yet, a body it can't read, or any failure in here, the request is Facebook's
  * own.
  */
@@ -718,7 +718,7 @@ public final class MarketplaceAdFilter {
     /**
      * Whether Marketplace search reads its advanced syntax (see {@link MarketplaceSearchSyntax}).
      * It has no switch of its own, since a search without quotes or minus words is left alone, but
-     * it stays out while Hushfacebook is paused or its settings aren't ready.
+     * it stays out while SimpleApp is paused or its settings aren't ready.
      */
     private static boolean advancedSearch() {
         try {

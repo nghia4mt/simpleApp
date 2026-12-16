@@ -60,7 +60,7 @@ public final class LinkedPost {
     private LinkedPost() {
     }
 
-    /** Hushfacebook's activity watcher, as each Facebook screen is created. */
+    /** SimpleApp's activity watcher, as each Facebook screen is created. */
     public static void activityCreated(Activity activity) {
         try {
             screenCreated(activity.getClass().getSimpleName(), SystemClock.uptimeMillis());

@@ -62,7 +62,7 @@ internal const val ALBUM_PAGE_STUB = "runQuery"
 internal const val ALBUM_PAGES_FILLED = "filled"
 
 /** The helper the patch adds to `startFetchRequest`'s class, which the stub calls. */
-internal const val ALBUM_PAGE_HELPER = "hushfacebookAlbumPage"
+internal const val ALBUM_PAGE_HELPER = "simpleappAlbumPage"
 
 private const val SESSION_TYPE = "Lcom/facebook/auth/usersession/FbUserSession;"
 private const val FUTURE_TYPE = "Lcom/google/common/util/concurrent/SettableFuture;"

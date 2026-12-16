@@ -70,7 +70,7 @@ public final class HiddenTally {
      */
     public static String summary() {
         // Pause is decided once per process, so a paused Facebook has hidden nothing since it started.
-        if (Setting.isPaused()) return L10n.t("Hushfacebook is paused");
+        if (Setting.isPaused()) return L10n.t("SimpleApp is paused");
         long[] counts = counts();
         long total = 0;
         for (long count : counts) total += count;

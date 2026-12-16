@@ -34,7 +34,7 @@ private const val HIDE_EDGE =
     "$EXTENSION_PACKAGE/feed/FeedFilter;->hideEdge(Ljava/lang/Object;Ljava/lang/Object;)Z"
 
 /** The static helper the patch adds to GraphQLFeedUnitEdge, which reads the edge and asks the extension. */
-internal const val HIDES_EDGE_HELPER = "hushfacebookHidesEdge"
+internal const val HIDES_EDGE_HELPER = "simpleappHidesEdge"
 
 /** How the funnel guard calls [HIDES_EDGE_HELPER]. */
 internal const val HIDES_EDGE = "$FEED_UNIT_EDGE->$HIDES_EDGE_HELPER($FEED_UNIT_EDGE)Z"

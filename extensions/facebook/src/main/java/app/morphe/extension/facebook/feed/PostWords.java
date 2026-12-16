@@ -44,7 +44,7 @@ import app.morphe.extension.facebook.settings.Settings;
  * two lists also share {@link #MAX_LIST_BYTES} of room, so both always fit in a settings file
  * whole. The row refuses a list with too many phrases, or one past that room, rather than cutting it.
  *
- * <p>The lists never leave the phone through Hushfacebook: no log line, diagnostic report or
+ * <p>The lists never leave the phone through SimpleApp: no log line, diagnostic report or
  * request carries a phrase, only the counts.
  */
 public final class PostWords {

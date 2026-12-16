@@ -36,7 +36,7 @@ internal const val ADD_VIEWER_ITEM = "$EXTENSION_PACKAGE/download/ViewerVideoIte
     "Landroid/view/Menu;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;I)V"
 
 /** The helper this patch adds to the class that builds the viewer's menu. */
-internal const val VIEWER_VIDEO_HELPER = "hushfacebookViewerVideoItem"
+internal const val VIEWER_VIDEO_HELPER = "simpleappViewerVideoItem"
 
 /** The builder's leading parameters the helper takes: menu, session, screen, post and item. */
 private const val VIEWER_PARAMETERS = 5

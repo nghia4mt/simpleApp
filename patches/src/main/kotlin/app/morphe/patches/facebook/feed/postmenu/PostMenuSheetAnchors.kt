@@ -67,7 +67,7 @@ internal const val POST_MENU_ARRANGE =
     "$POST_MENU_ITEMS->arrange(Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V"
 
 /** The helper the patch adds to the sorting method's class. */
-internal const val ARRANGE_HELPER = "hushfacebookArrangePostMenu"
+internal const val ARRANGE_HELPER = "simpleappArrangePostMenu"
 
 private const val CALLER_CONTEXT = "Lcom/facebook/common/callercontext/CallerContext;"
 private const val LIST = "Ljava/util/List;"

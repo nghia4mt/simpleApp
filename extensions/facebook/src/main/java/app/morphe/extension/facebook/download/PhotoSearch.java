@@ -39,13 +39,13 @@ public final class PhotoSearch {
     static final String SOURCE = "PhotoSearch";
 
     /** The cache folder the photos wait in for the other app. */
-    static final String FOLDER = "hushfacebook-photo-search";
+    static final String FOLDER = "simpleapp-photo-search";
 
     /** Each photo's file is this and a number, the number its address ends in. */
     static final String PREFIX = "photo-";
 
-    /** The provider's authority after the package's name: [package].hushfacebook.photosearch. */
-    public static final String AUTHORITY_SUFFIX = ".hushfacebook.photosearch";
+    /** The provider's authority after the package's name: [package].simpleapp.photosearch. */
+    public static final String AUTHORITY_SUFFIX = ".simpleapp.photosearch";
 
     /** The most one photo may hold. Facebook's biggest photos are a few megabytes. */
     static final long MAX_BYTES = 40L * 1024L * 1024L;
@@ -55,7 +55,7 @@ public final class PhotoSearch {
 
     static final AtomicLong NEXT = new AtomicLong(System.currentTimeMillis());
 
-    /** Save any photo and this switch on, Hushfacebook running and its settings ready. */
+    /** Save any photo and this switch on, SimpleApp running and its settings ready. */
     static boolean enabled() {
         return Utils.settingsReady() && Settings.DOWNLOAD_PHOTOS.get() && Settings.POST_MENU_PHOTO_SEARCH.get();
     }
@@ -87,7 +87,7 @@ public final class PhotoSearch {
                     if (photo == null) couldNotGet(application);
                     else open(application, photo);
                 });
-            }, "Hushfacebook photo search");
+            }, "SimpleApp photo search");
             fetch.start();
             return fetch;
         } catch (Throwable t) {
