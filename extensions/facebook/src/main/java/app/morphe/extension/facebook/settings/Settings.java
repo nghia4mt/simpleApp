@@ -13,8 +13,8 @@ import app.morphe.extension.shared.settings.StringSetting;
 
 /**
  * Minimal Facebook settings for simpleApp.
- * Only the 5 core features (Remove ads, Download any video, Download any story,
- * Download any photo, Block trackers) are enabled by default.
+ * Only the 6 core features (Remove ads, Download any video, Download any story,
+ * Download any photo, Block trackers, View stories anonymously) are enabled by default.
  */
 @SuppressWarnings("unused")
 public final class Settings extends BaseSettings {
@@ -74,6 +74,10 @@ public final class Settings extends BaseSettings {
             new BooleanSetting("facebook_hold_camera_roll_processing", true);
     public static final BooleanSetting HOLD_MOTION_SENSORS =
             new BooleanSetting("facebook_hold_motion_sensors", true);
+
+    // --- 6. View stories anonymously (enabled by default) ---
+    public static final BooleanSetting VIEW_STORIES_ANONYMOUSLY =
+            new BooleanSetting("facebook_view_stories_anonymously", true);
 
     // --- Download configuration ---
     public static final EnumSetting<SaveTo> SAVE_TO =

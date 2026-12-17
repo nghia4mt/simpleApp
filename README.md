@@ -54,6 +54,7 @@ Minimal personal [Morphe](https://morphe.software/) patch bundle for **TikTok** 
   - `Download any photo` (enables Save photo in viewer, post menus, and GIF comments; enabled by default)
 - **Privacy**:
   - `Block trackers` (blocks ad telemetry, advertising ID reporting, analytics uploads, Papaya on-device learning, camera roll cloud processing, and always-on motion sensors; enabled by default)
+  - `View stories anonymously` (un-seen story viewing: stops Facebook telling the server which stories you saw, so you stay off viewer lists, while stories you watched still show as seen on this device; enabled by default)
 - **Settings UI**:
   - Minimal `simpleApp Facebook` dialog (long-press the Facebook logo or title bar to toggle features)
 

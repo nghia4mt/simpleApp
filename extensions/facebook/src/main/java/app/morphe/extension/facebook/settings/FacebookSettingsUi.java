@@ -133,6 +133,18 @@ public final class FacebookSettingsUi {
             );
         }
 
+        if (SettingsStatus.anonymousStoryViews()) {
+            addToggle(
+                    activity,
+                    container,
+                    refreshers,
+                    "View stories anonymously",
+                    "Stop Facebook telling the server which stories you saw, so you are not in the viewer list",
+                    Settings.VIEW_STORIES_ANONYMOUSLY,
+                    null
+            );
+        }
+
         ScrollView scroll = new ScrollView(activity);
         scroll.addView(container);
 
