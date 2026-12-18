@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-17T02:42:32",
-  "description": "simpleApp v1.0.2 - Add Facebook View stories anonymously (un-seen story) patch, plus Facebook minimal, Gboard clipboard history, shortcuts, habit learner & tracker blocker, YouTube minimal & TikTok 48.2.1. Signed with MorpheSig1 Ed25519.",
-  "download_url": "https://github.com/nghia4mt/simpleApp/releases/download/v1.0.2/patches-1.0.2.mpp",
+  "created_at": "2026-12-18T02:23:00",
+  "description": "simpleApp v1.0.3 - Add optional Mark as seen button on Facebook stories (toggle in simpleApp Facebook settings), plus Facebook minimal, Gboard, YouTube minimal & TikTok 48.2.1. Signed with MorpheSig1 Ed25519.",
+  "download_url": "https://github.com/nghia4mt/simpleApp/releases/download/v1.0.3/patches-1.0.3.mpp",
   "signature_download_url": "",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "public_key": "jaYdG5ooQJe2tDVqN8BzqrhGA/jp0izOB2du1vOSGME="
 }
