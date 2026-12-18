@@ -157,6 +157,18 @@ public final class FacebookSettingsUi {
             );
         }
 
+        if (SettingsStatus.feedReels()) {
+            addToggle(
+                    activity,
+                    container,
+                    refreshers,
+                    "Hide Reels in the feed",
+                    "Remove Reels carousels and rows from the Home feed",
+                    Settings.HIDE_FEED_REELS,
+                    null
+            );
+        }
+
         ScrollView scroll = new ScrollView(activity);
         scroll.addView(container);
 

@@ -4,6 +4,7 @@ import app.morphe.patches.facebook.ads.removeAdsPatch
 import app.morphe.patches.facebook.downloads.photo.downloadPhotoPatch
 import app.morphe.patches.facebook.downloads.story.downloadStoryPatch
 import app.morphe.patches.facebook.downloads.video.downloadVideoPatch
+import app.morphe.patches.facebook.feed.reels.hideFeedReelsPatch
 import app.morphe.patches.facebook.privacy.blockTrackersPatch
 import app.morphe.patches.facebook.stories.anonymous.viewStoriesAnonymouslyPatch
 import app.morphe.patches.shared.compat.AppCompatibilities
@@ -24,13 +25,14 @@ class FacebookPatchesContractTest {
     }
 
     @Test
-    fun `facebook minimal patches expose expected 6 features`() {
+    fun `facebook minimal patches expose expected 7 features`() {
         assertEquals("Remove ads", removeAdsPatch.name)
         assertEquals("Download any video", downloadVideoPatch.name)
         assertEquals("Download any story", downloadStoryPatch.name)
         assertEquals("Download any photo", downloadPhotoPatch.name)
         assertEquals("Block trackers", blockTrackersPatch.name)
         assertEquals("View stories anonymously", viewStoriesAnonymouslyPatch.name)
+        assertEquals("Hide Reels in the feed", hideFeedReelsPatch.name)
     }
 
     @Test

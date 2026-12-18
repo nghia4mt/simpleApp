@@ -133,7 +133,7 @@ public final class Settings extends BaseSettings {
     public static final BooleanSetting HIDE_PEOPLE_YOU_MAY_KNOW =
             new BooleanSetting("facebook_hide_people_you_may_know", false);
     public static final BooleanSetting HIDE_FEED_REELS =
-            new BooleanSetting("facebook_hide_feed_reels", false);
+            new BooleanSetting("facebook_hide_feed_reels", true);
     public static final BooleanSetting HIDE_REELS_ROW_TITLE =
             new BooleanSetting("facebook_hide_reels_row_title", false);
     public static final BooleanSetting HIDE_TOP_STORIES_TRAY =
