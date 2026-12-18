@@ -69,6 +69,10 @@ public final class SettingsStatus {
         return false;
     }
 
+    public static boolean storySeenButton() {
+        return false;
+    }
+
     // Compatibility stubs for shared FeedFilter / Download helpers (unused filters stay false).
     public static boolean suggestedPosts() {
         return false;

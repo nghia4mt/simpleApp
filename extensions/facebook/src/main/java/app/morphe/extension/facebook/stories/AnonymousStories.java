@@ -13,13 +13,21 @@ package app.morphe.extension.facebook.stories;
 import android.app.Application;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Parcel;
+import android.os.Parcelable;
+import android.os.SystemClock;
 import android.util.Log;
 
+import androidx.annotation.Nullable;
+
+import java.lang.ref.WeakReference;
 import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import app.morphe.extension.facebook.settings.Settings;
 import app.morphe.extension.shared.Utils;
@@ -89,9 +97,111 @@ public final class AnonymousStories {
 
     private static Method getTimeValue;
 
+    static final StoryMarks MARKS = new StoryMarks(SystemClock::elapsedRealtime);
+
+    /** A seen-report call whose held cards can be re-sent if the user taps Mark as seen. */
+    static final class Call {
+        final WeakReference<Object> sender;
+        @Nullable final Object listener;
+        final WeakReference<Object> session;
+        @Nullable final String first;
+        @Nullable final String second;
+        @Nullable final String third;
+        final boolean peek;
+
+        Call(@Nullable Object sender, @Nullable Object listener, @Nullable Object session,
+             @Nullable String first, @Nullable String second, @Nullable String third, boolean peek) {
+            this.sender = new WeakReference<>(sender);
+            this.listener = listener;
+            this.session = new WeakReference<>(session);
+            this.first = first;
+            this.second = second;
+            this.third = third;
+            this.peek = peek;
+        }
+    }
+
     /** True while the switch holds the seen report back. Never throws. */
     public static boolean blockSeenReport() {
         return enabled();
+    }
+
+    /**
+     * Filters a seen-report batch: returns {@code ids} unchanged when anonymous viewing is off,
+     * {@code null} to hold the batch back, or a new set of only the cards marked via the seen
+     * button. Never throws.
+     */
+    @Nullable
+    public static Set<?> toSend(
+            @Nullable Object sender,
+            @Nullable Object listener,
+            @Nullable Object session,
+            @Nullable String first,
+            @Nullable String second,
+            @Nullable String third,
+            @Nullable Map<?, ?> filters,
+            @Nullable Set<?> ids,
+            boolean peek
+    ) {
+        if (!enabled()) return ids;
+        try {
+            if (StorySeenButton.switchedOn()) {
+                return MARKS.choose(account(session), ids,
+                        new Call(sender, listener, session, first, second, third, peek));
+            }
+        } catch (Throwable t) {
+            Log.e(TAG, "toSend failed", t);
+        }
+        return null;
+    }
+
+    /** Sends a previously held card immediately through the sender that held it. Never throws. */
+    static boolean sendHeld(@Nullable String account, @Nullable String card) {
+        try {
+            Call call = MARKS.heldBy(account, card);
+            if (call == null) return false;
+            Object sender = call.sender.get();
+            Object listener = call.listener;
+            Object session = call.session.get();
+            if (sender == null || listener == null || session == null) return false;
+            send(sender, listener, session, call.first, call.second, call.third,
+                    null, new LinkedHashSet<String>(), call.peek);
+            return true;
+        } catch (Throwable t) {
+            Log.e(TAG, "sendHeld failed", t);
+            return false;
+        }
+    }
+
+    /** Filled in by the patch to invoke Facebook's seen-report sender. */
+    public static void send(
+            Object sender,
+            Object listener,
+            Object session,
+            @Nullable String first,
+            @Nullable String second,
+            @Nullable String third,
+            @Nullable Map<?, ?> filters,
+            Set<?> ids,
+            boolean peek
+    ) {
+    }
+
+    /** Extracts the user ID from an {@code FbUserSession} Parcelable, or null. */
+    @Nullable
+    public static String account(@Nullable Object session) {
+        if (!(session instanceof Parcelable)) return null;
+        Parcel parcel = Parcel.obtain();
+        try {
+            ((Parcelable) session).writeToParcel(parcel, 0);
+            parcel.setDataPosition(0);
+            String id = parcel.readString();
+            return id == null || id.isEmpty() ? null : id;
+        } catch (Throwable ignored) {
+            return null;
+        } finally {
+            parcel.recycle();
+        }
     }
 
     /** Called when the story viewer shows {@code card} of {@code bucket}. */

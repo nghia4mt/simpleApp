@@ -145,6 +145,18 @@ public final class FacebookSettingsUi {
             );
         }
 
+        if (SettingsStatus.storySeenButton()) {
+            addToggle(
+                    activity,
+                    container,
+                    refreshers,
+                    "Mark as seen button",
+                    "Show an eye button on stories to manually mark a story as seen while viewing anonymously",
+                    Settings.MARK_STORIES_SEEN,
+                    null
+            );
+        }
+
         ScrollView scroll = new ScrollView(activity);
         scroll.addView(container);
 

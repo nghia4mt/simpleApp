@@ -26,6 +26,7 @@ import app.morphe.patches.facebook.misc.extension.EXTENSION_PACKAGE
 import app.morphe.patches.facebook.misc.extension.enableStatus
 import app.morphe.patches.facebook.misc.extension.facebookExtensionPatch
 import app.morphe.patches.facebook.misc.extension.parameterRegister
+import app.morphe.patches.facebook.misc.extension.patchLog
 import app.morphe.patches.facebook.misc.extension.requireLocals
 import app.morphe.patches.facebook.misc.settings.settingsPatch
 import app.morphe.patches.shared.compat.AppCompatibilities
@@ -96,18 +97,23 @@ val viewStoriesAnonymouslyPatch = patch(
             throw PatchException("View stories anonymously: expected 1 story seen sender, found ${senders.size}")
         }
         val sender = senders.single()
-        // Index 0: no local holds anything yet, so v0 is free to take the switch's answer.
-        sender.requireLocals("View stories anonymously", 1)
-        sender.addInstructionsWithLabels(
-            0,
-            """
-                invoke-static { }, $BLOCK_REPORT
-                move-result v0
-                if-eqz v0, :original
-                return-void
-            """,
-            ExternalLabel("original", sender.getInstruction(0)),
-        )
+        val canFilterViews = hasSendShape(sender)
+        if (canFilterViews) {
+            sender.filterViews()
+        } else {
+            // Fallback: Index 0: no local holds anything yet, so v0 is free to take the switch's answer.
+            sender.requireLocals("View stories anonymously", 1)
+            sender.addInstructionsWithLabels(
+                0,
+                """
+                    invoke-static { }, $BLOCK_REPORT
+                    move-result v0
+                    if-eqz v0, :original
+                    return-void
+                """,
+                ExternalLabel("original", sender.getInstruction(0)),
+            )
+        }
 
         // 2. The seen helper runs once for each card that the viewer shows. It takes the bucket and
         //    the card next to each other, so one range call passes both to the extension. The
@@ -199,6 +205,15 @@ val viewStoriesAnonymouslyPatch = patch(
         )
 
         enableStatus("anonymousStoryViews")
+
+        if (canFilterViews) {
+            try {
+                wireStorySeenButton(sender, classDefBy(helper.definingClass))
+                enableStatus("storySeenButton")
+            } catch (moved: PatchException) {
+                patchLog.warning("${moved.message}. Mark as seen button skipped.")
+            }
+        }
     }
 }
 

@@ -78,6 +78,8 @@ public final class Settings extends BaseSettings {
     // --- 6. View stories anonymously (enabled by default) ---
     public static final BooleanSetting VIEW_STORIES_ANONYMOUSLY =
             new BooleanSetting("facebook_view_stories_anonymously", true);
+    public static final BooleanSetting MARK_STORIES_SEEN =
+            new BooleanSetting("facebook_mark_stories_seen", false);
 
     // --- Download configuration ---
     public static final EnumSetting<SaveTo> SAVE_TO =
