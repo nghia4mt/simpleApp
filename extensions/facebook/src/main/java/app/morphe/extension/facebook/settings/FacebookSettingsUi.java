@@ -7,7 +7,7 @@ import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
-import android.os.Build;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
@@ -15,10 +15,12 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.List;
 
+import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.settings.BooleanSetting;
 import app.morphe.extension.shared.settings.HushfeedPause;
 
@@ -50,7 +52,22 @@ public final class FacebookSettingsUi {
 
     public static void show(Activity activity) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        try {
+            showInternal(activity);
+        } catch (Throwable failure) {
+            Logger.printException(() -> "FacebookSettingsUi: failed to show dialog", failure);
+            try {
+                Toast.makeText(
+                        activity,
+                        "simpleApp settings error: " + failure.getClass().getSimpleName() + ": " + failure.getMessage(),
+                        Toast.LENGTH_LONG
+                ).show();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
 
+    private static void showInternal(Activity activity) {
         float density = activity.getResources().getDisplayMetrics().density;
         boolean dark = (activity.getResources().getConfiguration().uiMode
                 & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
@@ -69,7 +86,12 @@ public final class FacebookSettingsUi {
 
         List<Runnable> refreshers = new ArrayList<>();
 
-        if (HushfeedPause.isPaused()) {
+        boolean paused = false;
+        try {
+            paused = HushfeedPause.isPaused();
+        } catch (Throwable ignored) {
+        }
+        if (paused) {
             container.addView(safeModeBanner(activity, p, density, refreshers));
         }
 
@@ -251,9 +273,7 @@ public final class FacebookSettingsUi {
         header.setTextSize(12.5f);
         header.setTypeface(header.getTypeface(), android.graphics.Typeface.BOLD);
         header.setTextColor(p.textSecondary);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            header.setLetterSpacing(0.08f);
-        }
+        header.setLetterSpacing(0.08f);
         header.setPadding(0, Math.round(14 * density), 0, Math.round(6 * density));
         parent.addView(header);
 
@@ -295,7 +315,11 @@ public final class FacebookSettingsUi {
         row.setPadding(rowPadH, rowPadV, rowPadH, rowPadV);
         row.setClickable(true);
         row.setFocusable(true);
-        row.setBackgroundResource(android.R.attr.selectableItemBackground);
+        TypedValue selectableBg = new TypedValue();
+        if (context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, selectableBg, true)
+                && selectableBg.resourceId != 0) {
+            row.setBackgroundResource(selectableBg.resourceId);
+        }
 
         // Icon in a soft-blue circle.
         TextView iconView = new TextView(context);
@@ -335,14 +359,12 @@ public final class FacebookSettingsUi {
         Switch toggle = new Switch(context);
         toggle.setContentDescription(title);
         toggle.setChecked(setting.get());
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            toggle.setThumbTintList(new ColorStateList(
-                    new int[][]{{android.R.attr.state_checked}, {}},
-                    new int[]{Color.WHITE, Color.rgb(0x8A, 0x8D, 0x91)}));
-            toggle.setTrackTintList(new ColorStateList(
-                    new int[][]{{android.R.attr.state_checked}, {}},
-                    new int[]{ACCENT, Color.rgb(0xBD, 0xBE, 0xC2)}));
-        }
+        toggle.setThumbTintList(new ColorStateList(
+                new int[][]{{android.R.attr.state_checked}, {}},
+                new int[]{Color.WHITE, Color.rgb(0x8A, 0x8D, 0x91)}));
+        toggle.setTrackTintList(new ColorStateList(
+                new int[][]{{android.R.attr.state_checked}, {}},
+                new int[]{ACCENT, Color.rgb(0xBD, 0xBE, 0xC2)}));
         toggle.setOnCheckedChangeListener((buttonView, isChecked) -> {
             if (isChecked && HushfeedPause.isPaused()) {
                 HushfeedPause.turnBackOn(context);
