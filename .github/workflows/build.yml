@@ -6,7 +6,17 @@ on:
       - main
     tags:
       - "v*"
+    paths-ignore:
+      - 'README.md'
+      - 'NOTICE'
+      - '.gitignore'
+      - '.agents/**'
   pull_request:
+    paths-ignore:
+      - 'README.md'
+      - 'NOTICE'
+      - '.gitignore'
+      - '.agents/**'
   workflow_dispatch:
 
 permissions:
