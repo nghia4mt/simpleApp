@@ -169,6 +169,18 @@ public final class FacebookSettingsUi {
             );
         }
 
+        if (SettingsStatus.suggestedPosts()) {
+            addToggle(
+                    activity,
+                    container,
+                    refreshers,
+                    "Hide Suggested for you",
+                    "Remove Suggested for you posts and recommendations from the Home feed",
+                    Settings.HIDE_SUGGESTED_FOR_YOU,
+                    checked -> Settings.HIDE_SUGGESTED_POSTS.save(checked)
+            );
+        }
+
         ScrollView scroll = new ScrollView(activity);
         scroll.addView(container);
 

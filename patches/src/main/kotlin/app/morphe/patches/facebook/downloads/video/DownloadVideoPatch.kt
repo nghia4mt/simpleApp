@@ -93,8 +93,8 @@ val downloadVideoPatch = patch(
     category("Downloads")
     dependsOn(settingsPatch)
     compatibleWith(*AppCompatibilities.facebook())
-    // The post menu sheet's hook puts Download first's rows on the menu's first page (#603).
-    dependsOn(facebookExtensionPatch, commentSheetDialogPatch, postMenuSheetHookPatch, app.morphe.patches.facebook.downloads.reel.downloadReelPatch)
+    // Leave Facebook's menu sheet sorter unhooked so group/profile action sheets stay untouched.
+    dependsOn(facebookExtensionPatch, commentSheetDialogPatch, app.morphe.patches.facebook.downloads.reel.downloadReelPatch)
 
     executeBytecode {
         val menu = postMenu()
