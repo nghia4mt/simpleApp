@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-18T05:10:00",
-  "description": "simpleApp v1.0.7 - Fix crash when long-pressing the Facebook logo to open settings (resolve selectableItemBackground attribute via TypedValue and harden SettingsEntry/FacebookSettingsUi), plus Facebook minimal, Gboard, YouTube minimal & TikTok 48.2.1. Signed with MorpheSig1 Ed25519.",
-  "download_url": "https://github.com/nghia4mt/simpleApp/releases/download/v1.0.7/patches-1.0.7.mpp",
+  "created_at": "2026-12-19T08:35:39",
+  "description": "simpleApp v1.0.8 - Add Remove feed ads patch for TikTok (removes sponsored videos from the home feed, toggle in simpleApp settings > Feed filter), plus Facebook minimal, Gboard, YouTube minimal & TikTok 48.2.1. Signed with MorpheSig1 Ed25519.",
+  "download_url": "https://github.com/nghia4mt/simpleApp/releases/download/v1.0.8/patches-1.0.8.mpp",
   "signature_download_url": "",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "public_key": "jaYdG5ooQJe2tDVqN8BzqrhGA/jp0izOB2du1vOSGME="
 }

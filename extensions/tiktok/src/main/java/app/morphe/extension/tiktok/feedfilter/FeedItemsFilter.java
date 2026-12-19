@@ -321,6 +321,35 @@ public final class FeedItemsFilter {
     }
 
     /**
+     * Home tab only, ads only: the {@code Remove feed ads} patch hooks just this route into
+     * {@code FeedItemList.getItems()}, so no other feed rule runs and the reader's own posts
+     * are spared by {@link #filterAwemeList}. Profile, opened and null lists are left alone;
+     * those keep their own routes. Fails open like {@link #filterOnRead} because this runs
+     * inside TikTok's model getter.
+     */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public static void filterAdsOnRead(FeedItemList feedItemList) {
+        try {
+            HookStatus.bound("main feed", "FeedItemList.getItems (ads only)");
+            if (feedItemList == null || feedItemList.items == null || isProfileList(feedItemList)) {
+                return;
+            }
+            List items = feedItemList.items;
+            List kept = filterAdOnlyAwemeList("FeedItemList:homeAds", items);
+            if (kept == items) return;
+            try {
+                items.clear();
+                items.addAll(kept);
+            } catch (RuntimeException immutable) {
+                feedItemList.items = new ArrayList(kept);
+            }
+        } catch (Throwable ex) {
+            HookStatus.threw("main feed", "FeedItemList.getItems (ads only)", ex);
+            Logger.printException(() -> "Could not remove home feed ads while reading it", ex);
+        }
+    }
+
+    /**
      * TikTok Lite's main feed (#48). Lite's FeedItemList is its own class
      * ({@code main.homepage.fragment.data.model.FeedItemList}), holding the same Aweme items in a
      * field also named {@code items}, and every reader of the For You response crosses its
