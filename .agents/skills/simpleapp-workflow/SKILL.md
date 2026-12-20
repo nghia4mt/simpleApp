@@ -1,6 +1,6 @@
 ---
 name: simpleapp-workflow
-description: simpleApp project workflow. Use when working in any simpleApp worktree (Facebook, Gboard, dieu-phoi): delegate search/git/repetitive lookups to lightweight agents to preserve Gemini capacity, and after tests pass, release + merge to main so Morphe Manager can update immediately.
+description: simpleApp project workflow. Use when working in any simpleApp worktree (Youtube, Facebook, Gboard, dieu-phoi): Antigravity acts as leader and delegates tasks to other agents, reviews the final code, and delegates commit/push + release/merge to main after tests pass so Morphe Manager can update immediately.
 ---
 
 # simpleApp Workflow
@@ -8,6 +8,7 @@ description: simpleApp project workflow. Use when working in any simpleApp workt
 Applies to all simpleApp worktrees of `nghia4mt/simpleApp`:
 
 - Repo root (main worktree): `D:/workSpace/simpleApp` — branch `main`
+- `C:/Users/nghiamt/orca/workspaces/simpleApp/Youtube` — branch `nghia4mt/Youtube`
 - `C:/Users/nghiamt/orca/workspaces/simpleApp/Facebook` — branch `nghia4mt/Facebook`
 - `C:/Users/nghiamt/orca/workspaces/simpleApp/Gboard` — branch `nghia4mt/Gboard`
 - `C:/Users/nghiamt/orca/workspaces/simpleApp/dieu-phoi` — branch `nghia4mt/dieu-phoi`
@@ -48,3 +49,9 @@ Whenever a feature branch (e.g. `nghia4mt/Facebook`, `nghia4mt/Gboard`, `nghia4m
    - This puts the release on `main` immediately so the user can update right away in Morphe Manager (which reads the `main` branch / latest release), without waiting for a manual merge.
 
 Do not release/merge until tests and `:patches:buildAndroid` have actually passed. If verification fails, fix first — never bump the version, tag, or merge a failing build.
+
+## 3. Leader workflow (user-mandated, always follow)
+
+1. Antigravity is the **leader**: plan the work and delegate implementation/research tasks to other agents (subagents or Orca workers).
+2. When agents report back, Antigravity does the **final code review**. If it finds bugs, it delegates the fixes to agents again and re-reviews.
+3. Once all tests pass, Antigravity delegates the **commit and push** (and the release/merge in section 2) to other agents. Antigravity then verifies the result on the remote.
