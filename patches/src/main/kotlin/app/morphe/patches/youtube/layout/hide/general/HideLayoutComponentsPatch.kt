@@ -107,6 +107,8 @@ private const val EXTENSION_FLYOUT_MENU_ITEM_INTERFACE =
     $$"Lapp/morphe/extension/youtube/patches/components/LayoutComponentsFilter$FlyoutMenuItem;"
 private const val DESCRIPTION_COMPONENTS_FILTER =
     "Lapp/morphe/extension/youtube/patches/components/DescriptionComponentsFilter;"
+private const val CHANNEL_PRODUCTS_FILTER =
+    "Lapp/morphe/extension/youtube/patches/components/ChannelProductsFilter;"
 private const val EXPLORE_MENU_FILTER =
     "Lapp/morphe/extension/youtube/patches/components/ExploreMenuFilter;"
 private const val COMMENTS_FILTER =
@@ -265,6 +267,7 @@ private val hideLayoutComponentsPatch = patch {
             SwitchPreference("morphe_hide_ask_gemini_button", summary = true),
             SwitchPreference("morphe_hide_auto_generated_chapters"),
             SwitchPreference("morphe_hide_channel_bar"),
+            SwitchPreference("morphe_hide_channel_products", summary = true),
             SwitchPreference("morphe_hide_channel_watermark"),
             SwitchPreference("morphe_hide_chapters_button"),
             SwitchPreference("morphe_hide_crowdfunding_box"),
@@ -582,6 +585,7 @@ private val hideLayoutComponentsPatch = patch {
 
         addLithoFilter(LAYOUT_COMPONENTS_FILTER)
         addLithoFilter(DESCRIPTION_COMPONENTS_FILTER)
+        addLithoFilter(CHANNEL_PRODUCTS_FILTER)
 
         // The community posts are not hidden on the community page of a channel.
         addBrowseIdHook("$LAYOUT_COMPONENTS_FILTER->setBrowseId(Ljava/lang/String;)V")

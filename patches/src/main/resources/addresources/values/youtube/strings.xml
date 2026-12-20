@@ -1326,6 +1326,8 @@ Settings → Playback (or Autoplay) → Autoplay next video"</string>
     <string name="morphe_hide_channel_bar_ai_hint">Remove the creator avatar, name, and subscribe row below the video player</string>
     <string name="morphe_hide_channel_buttons_title">Hide channel buttons</string>
     <string name="morphe_hide_channel_buttons_summary">Hides buttons such as Subscribe, View Channel, Community, and YouTube Music from channel profiles in search results</string>
+    <string name="morphe_hide_channel_products_title">Hide channel products</string>
+    <string name="morphe_hide_channel_products_summary">Hides the products, merchandise and shopping links that the channel owner attaches to a video</string>
     <string name="morphe_hide_channel_watermark_title">Hide channel watermark</string>
     <string name="morphe_hide_chapters_button_title">Hide Chapters button</string>
     <string name="morphe_hide_community_posts_title">Hide community posts</string>

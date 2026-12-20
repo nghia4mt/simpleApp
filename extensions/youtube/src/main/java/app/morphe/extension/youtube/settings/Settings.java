@@ -491,6 +491,7 @@ public class Settings extends SharedYouTubeSettings {
     public static final BooleanSetting HIDE_AUTO_GENERATED_CHAPTERS = new BooleanSetting("morphe_hide_auto_generated_chapters", FALSE);
     public static final BooleanSetting HIDE_AUTOPLAY_PREVIEW = new BooleanSetting("morphe_hide_autoplay_preview", FALSE, true);
     public static final BooleanSetting HIDE_CHANNEL_BAR = new BooleanSetting("morphe_hide_channel_bar", FALSE);
+    public static final BooleanSetting HIDE_CHANNEL_PRODUCTS = new BooleanSetting("morphe_hide_channel_products", TRUE);
     public static final BooleanSetting HIDE_CHANNEL_WATERMARK = new BooleanSetting("morphe_hide_channel_watermark", TRUE);
     public static final BooleanSetting HIDE_CHAPTERS_BUTTON = new BooleanSetting("morphe_hide_chapters_button", FALSE, true);
     public static final BooleanSetting HIDE_CROWDFUNDING_BOX = new BooleanSetting("morphe_hide_crowdfunding_box", FALSE, true);
