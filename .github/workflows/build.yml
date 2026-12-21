@@ -36,7 +36,7 @@ jobs:
     steps:
       - name: Checkout tags
         if: github.ref == 'refs/heads/main'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Check for v* tag on main HEAD
@@ -57,10 +57,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
@@ -166,7 +166,7 @@ jobs:
           EOF
 
       - name: Upload verified .mpp artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: simpleApp-patches
           path: patches/build/libs/*.mpp
@@ -180,13 +180,13 @@ jobs:
 
     steps:
       - name: Download verified .mpp artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: simpleApp-patches
           path: release-assets
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: release-assets/*.mpp
           generate_release_notes: true
