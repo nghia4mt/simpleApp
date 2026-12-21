@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-21T10:03:00",
-  "description": "simpleApp v1.0.19 - Restore Facebook self-trust signers on re-signed builds so profiles from groups/search, Marketplace listings, and FBNS work reliably. Includes Facebook minimal, Gboard, YouTube minimal & TikTok 48.2.1. Signed with MorpheSig1 Ed25519.",
-  "download_url": "https://github.com/nghia4mt/simpleApp/releases/download/v1.0.19/patches-1.0.19.mpp",
+  "created_at": "2026-12-21T15:31:07",
+  "description": "simpleApp v1.0.20 - Add GBrams-style swipe down to hide keyboard gesture for Gboard (with in-app toggle). Includes Facebook minimal, Gboard, YouTube minimal & TikTok 48.2.1. Signed with MorpheSig1 Ed25519.",
+  "download_url": "https://github.com/nghia4mt/simpleApp/releases/download/v1.0.20/patches-1.0.20.mpp",
   "signature_download_url": "",
-  "version": "1.0.19",
+  "version": "1.0.20",
   "public_key": "jaYdG5ooQJe2tDVqN8BzqrhGA/jp0izOB2du1vOSGME="
 }
