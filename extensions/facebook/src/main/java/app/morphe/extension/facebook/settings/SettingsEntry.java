@@ -9,6 +9,7 @@ import android.widget.Toast;
 
 import androidx.annotation.Nullable;
 
+import app.morphe.extension.facebook.feed.BackgroundPostTextFix;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 
@@ -37,6 +38,7 @@ public final class SettingsEntry {
     public static void onActivityResumed(Activity activity) {
         if (activity == null) return;
         Utils.setActivity(activity);
+        BackgroundPostTextFix.install(activity);
         Intent intent = activity.getIntent();
         if (intent != null && intent.getBooleanExtra(EXTRA_OPEN_SETTINGS, false)) {
             intent.removeExtra(EXTRA_OPEN_SETTINGS);

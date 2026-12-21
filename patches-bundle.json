@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-21T08:52:29",
-  "description": "simpleApp v1.0.12 - Restore the missing unwatched-videos drawable that made the YouTube 'Hide layout components' patch fail, so its settings (including Hide channel products) can be applied; plus Facebook, Gboard, TikTok. Signed with MorpheSig1 Ed25519.",
-  "download_url": "https://github.com/nghia4mt/simpleApp/releases/download/v1.0.12/patches-1.0.12.mpp",
+  "created_at": "2026-12-21T09:43:29",
+  "description": "simpleApp v1.0.13 - Fix long colored-background Facebook post text overflowing outside its container, plus AGY leader/multi-agent workflow. Includes Facebook minimal, Gboard, YouTube minimal & TikTok 48.2.1. Signed with MorpheSig1 Ed25519.",
+  "download_url": "https://github.com/nghia4mt/simpleApp/releases/download/v1.0.13/patches-1.0.13.mpp",
   "signature_download_url": "",
-  "version": "1.0.12",
+  "version": "1.0.13",
   "public_key": "jaYdG5ooQJe2tDVqN8BzqrhGA/jp0izOB2du1vOSGME="
 }
