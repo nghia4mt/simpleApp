@@ -15,14 +15,14 @@ Applies to all simpleApp worktrees of `nghia4mt/simpleApp`:
 
 ## 1. AGY Leader & Multi-Agent Delegation Workflow
 
-Use **Antigravity (`agy`) as the leader** and delegate execution to Orca worker agents (`opencode`, `opencode2`, `dsh`) via `orca orchestration worker-start` (never wait to be asked):
+Use **Antigravity (`agy`) as the leader** and delegate execution to Orca worker agents — **prioritize `dsh` (DeepSeek Harness) to offload `opencode`**, alongside `opencode` / `opencode2`, via `orca orchestration worker-start` (never wait to be asked):
 
 1. **Plan & Split Tasks (`agy` leader)**
    - Break the request into self-contained tasks (target, constraints, deliverable, verification command, output limit).
-2. **Delegate Exploration & Implementation (`opencode` / `dsh` workers)**
-   - **Codebase search / exploration** — finding files, symbols, call sites, mapping a module or feature area.
-   - **Scoped implementation** — writing/editing code according to the leader's spec.
-   - **Repetitive or parallel file lookups** — scanning many files for the same pattern or collecting facts across modules/worktrees.
+2. **Delegate Exploration, Implementation & Monitoring (`dsh` / `opencode` workers)**
+   - **Codebase search / exploration** — finding files, symbols, call sites, mapping a module or feature area (prefer `dsh` to reduce `opencode` load).
+   - **Scoped implementation** — writing/editing code according to the leader's spec (split across `dsh` and `opencode` as needed).
+   - **Repetitive lookups & CI monitoring** — scanning files or watching GitHub Actions runs (`gh run list` / `gh run watch` / `gh run view --log-failed`) (prefer `dsh`).
 3. **Code Review & Test Verification (`agy` leader)**
    - Review all worker diffs (correctness, edge cases, memory/lifecycle safety, code quality) and apply any review fixes.
    - Run final verification itself:
@@ -30,8 +30,12 @@ Use **Antigravity (`agy`) as the leader** and delegate execution to Orca worker 
      $env:GITHUB_ACTOR = "nghia4mt"; $env:GITHUB_TOKEN = (gh auth token); .\gradlew.bat :patches:test :patches:buildAndroid
      ```
    - A child reporting "done" is never proof — `agy` must observe the passing test and `:patches:buildAndroid` result.
-4. **Delegate Commit, Push & Release (other agents)**
-   - Only after `agy` confirms tests and `:patches:buildAndroid` pass, delegate **git operations** (version bump if releasing, commit, tag, push, and merge to `main`) to an Orca worker agent.
+4. **Delegate Commit, Push & Release (`dsh` / `opencode` workers)**
+   - Only after `agy` confirms tests and `:patches:buildAndroid` pass, delegate **git operations** (version bump if releasing, commit, tag, push, and merge to `main`) to a worker agent (prefer `dsh` to offload `opencode`).
+5. **Monitor GitHub Actions Until Green & Auto-Fix Loop**
+   - After pushing/tagging/merging to `main`, delegate a worker (prefer `dsh`) to check GitHub Actions (`gh run list` / `gh run watch`) until all triggered workflows complete **green** (`success`).
+   - Once all runs are green, notify the user with the run status/links.
+   - If any GitHub Actions run fails, immediately fetch the failed logs (`gh run view <id> --log-failed`), diagnose the root cause with `agy`, delegate the fix & re-verification, push again, and keep monitoring GitHub Actions until green.
 
 ## 2. Release & merge to `main` for Morphe Manager
 
