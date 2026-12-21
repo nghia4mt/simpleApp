@@ -32,7 +32,11 @@ public final class ChannelProductsFilter extends Filter {
                 "shopping_description_shelf.e", // Products section of the description.
                 "shopping_description_item.e",
                 "products_in_video", // Products panel of the video.
-                "product_item"
+                "product_item",
+                "shopping_overlay.e", // Affiliate/commission overlay of the player.
+                "shopping_timely_shelf.", // Timely shopping shelf.
+                "product_details",
+                "shopping_item_card"
         );
 
         // Cards that link to a store are shared with other expandable components,
