@@ -22,6 +22,8 @@ import app.morphe.extension.gboard.settings.GboardSettings;
  */
 public final class TextShortcutsRuntime {
     private static final long UNDO_WINDOW_MS = 6_000L;
+    /** Matches android.inputmethodservice.Keyboard.KEYCODE_DELETE (-5). */
+    private static final int KEYCODE_DELETE = -5;
 
     private static volatile WeakReference<InputMethodService> activeServiceRef = new WeakReference<>(null);
     private static volatile boolean passwordFieldActive;
@@ -62,7 +64,7 @@ public final class TextShortcutsRuntime {
             GboardSettings.Snapshot snapshot = GboardSettings.getSnapshot(service);
             boolean habitEnabled = GboardSettings.isHabitLearningEnabled(service);
 
-            if (keyCode == KeyEvent.KEYCODE_DEL) {
+            if (keyCode == KeyEvent.KEYCODE_DEL || keyCode == KEYCODE_DELETE) {
                 InputConnection ic = service.getCurrentInputConnection();
                 if (ic != null) {
                     if (maybeUndoLastExpansion(service, ic)) {
@@ -143,12 +145,50 @@ public final class TextShortcutsRuntime {
                 }
             }
 
-            suppressedTokenAfterUndo = null;
-            clearUndoState();
+            if (shouldClearUndoStateOnEvent(keyCode, keyData)) {
+                suppressedTokenAfterUndo = null;
+                clearUndoState();
+            }
             return false;
         } catch (Throwable ignored) {
             return false;
         }
+    }
+
+    /**
+     * Returns whether an unhandled key event should clear the pending undo / post-undo suppression
+     * state. Gboard dispatches internal negative-keyCode events (e.g. -10188 / -0x27cc) and
+     * modifier events immediately after commitText(); those must not wipe undo state.
+     */
+    public static boolean shouldClearUndoStateOnEvent(int keyCode, @Nullable Object keyData) {
+        if (keyCode < 0) {
+            return false;
+        }
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_SHIFT_LEFT:
+            case KeyEvent.KEYCODE_SHIFT_RIGHT:
+            case KeyEvent.KEYCODE_ALT_LEFT:
+            case KeyEvent.KEYCODE_ALT_RIGHT:
+            case KeyEvent.KEYCODE_CTRL_LEFT:
+            case KeyEvent.KEYCODE_CTRL_RIGHT:
+            case KeyEvent.KEYCODE_META_LEFT:
+            case KeyEvent.KEYCODE_META_RIGHT:
+            case KeyEvent.KEYCODE_CAPS_LOCK:
+            case KeyEvent.KEYCODE_SYM:
+            case KeyEvent.KEYCODE_FUNCTION:
+                return false;
+            default:
+                break;
+        }
+        if (keyData instanceof CharSequence) {
+            CharSequence cs = (CharSequence) keyData;
+            for (int i = 0; i < cs.length(); i++) {
+                if (!Character.isISOControl(cs.charAt(i))) {
+                    return true;
+                }
+            }
+        }
+        return keyCode > KeyEvent.KEYCODE_UNKNOWN;
     }
 
     /** Pure helper exposed for unit testing the undo -> space suppression flow. */

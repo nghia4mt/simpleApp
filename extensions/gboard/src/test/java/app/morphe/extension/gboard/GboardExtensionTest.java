@@ -1,5 +1,7 @@
 package app.morphe.extension.gboard;
 
+import android.view.KeyEvent;
+
 import org.junit.Before;
 import org.junit.Test;
 
@@ -8,6 +10,7 @@ import java.util.List;
 
 import app.morphe.extension.gboard.habits.HabitLearner;
 import app.morphe.extension.gboard.settings.GboardSettings;
+import app.morphe.extension.gboard.shortcuts.TextShortcutsRuntime;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -121,11 +124,94 @@ public class GboardExtensionTest {
 
     @Test
     public void testUndoSuppressesReExpansionOnNextSpace() {
-        app.morphe.extension.gboard.shortcuts.TextShortcutsRuntime.markUndoneToken("em");
-        assertTrue(app.morphe.extension.gboard.shortcuts.TextShortcutsRuntime.shouldSuppressAfterUndo("em"));
-        assertTrue(app.morphe.extension.gboard.shortcuts.TextShortcutsRuntime.shouldSuppressAfterUndo("Em"));
-        assertFalse(app.morphe.extension.gboard.shortcuts.TextShortcutsRuntime.shouldSuppressAfterUndo("ko"));
-        app.morphe.extension.gboard.shortcuts.TextShortcutsRuntime.markUndoneToken(null);
+        TextShortcutsRuntime.markUndoneToken("em");
+        assertTrue(TextShortcutsRuntime.shouldSuppressAfterUndo("em"));
+        assertTrue(TextShortcutsRuntime.shouldSuppressAfterUndo("Em"));
+        assertFalse(TextShortcutsRuntime.shouldSuppressAfterUndo("ko"));
+        TextShortcutsRuntime.markUndoneToken(null);
+    }
+
+    @Test
+    public void testShouldClearUndoStateOnEvent() {
+        // Internal negative keyCodes (even with string payload like "prime") and KEYCODE_UNKNOWN without printable text must NOT clear undo state
+        assertFalse(TextShortcutsRuntime.shouldClearUndoStateOnEvent(-0x27cc, null));
+        assertFalse(TextShortcutsRuntime.shouldClearUndoStateOnEvent(-10004, "prime"));
+        assertFalse(TextShortcutsRuntime.shouldClearUndoStateOnEvent(-10000, "a"));
+        assertFalse(TextShortcutsRuntime.shouldClearUndoStateOnEvent(-10000, null));
+        assertFalse(TextShortcutsRuntime.shouldClearUndoStateOnEvent(-10000, ""));
+        assertFalse(TextShortcutsRuntime.shouldClearUndoStateOnEvent(-10000, "\u0000"));
+        assertFalse(TextShortcutsRuntime.shouldClearUndoStateOnEvent(KeyEvent.KEYCODE_UNKNOWN, null));
+        assertFalse(TextShortcutsRuntime.shouldClearUndoStateOnEvent(KeyEvent.KEYCODE_UNKNOWN, ""));
+
+        // Modifier keys must NOT clear undo state
+        assertFalse(TextShortcutsRuntime.shouldClearUndoStateOnEvent(KeyEvent.KEYCODE_SHIFT_LEFT, null));
+        assertFalse(TextShortcutsRuntime.shouldClearUndoStateOnEvent(KeyEvent.KEYCODE_SHIFT_RIGHT, null));
+        assertFalse(TextShortcutsRuntime.shouldClearUndoStateOnEvent(KeyEvent.KEYCODE_ALT_LEFT, null));
+        assertFalse(TextShortcutsRuntime.shouldClearUndoStateOnEvent(KeyEvent.KEYCODE_ALT_RIGHT, null));
+        assertFalse(TextShortcutsRuntime.shouldClearUndoStateOnEvent(KeyEvent.KEYCODE_CTRL_LEFT, null));
+        assertFalse(TextShortcutsRuntime.shouldClearUndoStateOnEvent(KeyEvent.KEYCODE_CTRL_RIGHT, null));
+        assertFalse(TextShortcutsRuntime.shouldClearUndoStateOnEvent(KeyEvent.KEYCODE_META_LEFT, null));
+        assertFalse(TextShortcutsRuntime.shouldClearUndoStateOnEvent(KeyEvent.KEYCODE_META_RIGHT, null));
+        assertFalse(TextShortcutsRuntime.shouldClearUndoStateOnEvent(KeyEvent.KEYCODE_CAPS_LOCK, null));
+        assertFalse(TextShortcutsRuntime.shouldClearUndoStateOnEvent(KeyEvent.KEYCODE_SYM, null));
+        assertFalse(TextShortcutsRuntime.shouldClearUndoStateOnEvent(KeyEvent.KEYCODE_FUNCTION, null));
+
+        // Printable text (with non-negative keyCode) and positive non-modifier keyCodes MUST clear undo state
+        assertTrue(TextShortcutsRuntime.shouldClearUndoStateOnEvent(KeyEvent.KEYCODE_UNKNOWN, "a"));
+        assertTrue(TextShortcutsRuntime.shouldClearUndoStateOnEvent(KeyEvent.KEYCODE_UNKNOWN, "đ"));
+        assertTrue(TextShortcutsRuntime.shouldClearUndoStateOnEvent(KeyEvent.KEYCODE_A, null));
+        assertTrue(TextShortcutsRuntime.shouldClearUndoStateOnEvent(KeyEvent.KEYCODE_ENTER, null));
+    }
+
+    @Test
+    public void testInternalEventsDoNotClearSuppressedTokenAfterUndo() {
+        TextShortcutsRuntime.markUndoneToken("ko");
+        try {
+            assertFalse(TextShortcutsRuntime.maybeHandleKeyEvent(-0x27cc, null));
+            assertFalse(TextShortcutsRuntime.maybeHandleKeyEvent(-10000, ""));
+            assertFalse(TextShortcutsRuntime.maybeHandleKeyEvent(KeyEvent.KEYCODE_SHIFT_LEFT, null));
+            assertTrue("Internal/modifier events must not wipe post-undo suppression",
+                    TextShortcutsRuntime.shouldSuppressAfterUndo("ko"));
+        } finally {
+            TextShortcutsRuntime.markUndoneToken(null);
+        }
+    }
+
+    @Test
+    public void testHabitLookupWordUnaccentedNgramAndTypo() {
+        long t = 500_000L;
+        // 1. Unaccented -> accented Vietnamese (requires count >= 2)
+        HabitLearner.recordCommittedWordAt(null, "được", ".", true, t);
+        HabitLearner.recordCommittedWordAt(null, "được", ".", true, t + 100);
+
+        // 2. N-gram tie-breaking between equal-count candidates sharing unaccented base "nam"
+        HabitLearner.recordCommittedWordAt(null, "một", " ", true, t + 200);
+        HabitLearner.recordCommittedWordAt(null, "năm", ".", true, t + 300);
+        HabitLearner.recordCommittedWordAt(null, "một", " ", true, t + 400);
+        HabitLearner.recordCommittedWordAt(null, "năm", ".", true, t + 500);
+
+        HabitLearner.recordCommittedWordAt(null, "chăn", " ", true, t + 600);
+        HabitLearner.recordCommittedWordAt(null, "nằm", ".", true, t + 700);
+        HabitLearner.recordCommittedWordAt(null, "chăn", " ", true, t + 800);
+        HabitLearner.recordCommittedWordAt(null, "nằm", ".", true, t + 900);
+
+        // 3. 1-char typo on learned word (requires length >= 4 and count >= 3)
+        HabitLearner.recordCommittedWordAt(null, "nghiêm", ".", true, t + 1_000);
+        HabitLearner.recordCommittedWordAt(null, "nghiêm", ".", true, t + 1_100);
+        HabitLearner.recordCommittedWordAt(null, "nghiêm", ".", true, t + 1_200);
+
+        HabitLearner.flushAllPending(null);
+
+        assertEquals("được", HabitLearner.lookupHabitWord(null, "duoc", null));
+        assertEquals("Được", HabitLearner.lookupHabitWord(null, "Duoc", null));
+        assertEquals("ĐƯỢC", HabitLearner.lookupHabitWord(null, "DUOC", null));
+
+        assertEquals("năm", HabitLearner.lookupHabitWord(null, "nam", "một"));
+        assertEquals("nằm", HabitLearner.lookupHabitWord(null, "nam", "chăn"));
+
+        assertEquals("nghiêm", HabitLearner.lookupHabitWord(null, "nghiêp", null));
+        assertEquals("nghiêm", HabitLearner.lookupHabitWord(null, "nghiê", null));
+        assertNull(HabitLearner.lookupHabitWord(null, "nghiêm", null));
     }
 
     @Test
