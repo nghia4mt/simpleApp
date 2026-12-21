@@ -8,6 +8,8 @@ import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patches.facebook.misc.extension.EXTENSION_PACKAGE
 import app.morphe.patches.facebook.misc.extension.facebookExtensionPatch
 import app.morphe.patches.facebook.misc.extension.patchLog
+import app.morphe.patches.facebook.misc.resignedtrust.fbnsSignersPatch
+import app.morphe.patches.facebook.misc.resignedtrust.ownSignersPatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.util.executeBytecode
 import app.morphe.util.superclassChain
@@ -35,7 +37,7 @@ internal fun BytecodePatchContext.declaredInHierarchy(
  * Long-pressing the Facebook logo opens the minimal settings dialog.
  */
 internal val settingsPatch = patch {
-    dependsOn(facebookExtensionPatch)
+    dependsOn(facebookExtensionPatch, ownSignersPatch, fbnsSignersPatch)
     compatibleWith(*AppCompatibilities.facebook())
 
     executeBytecode {

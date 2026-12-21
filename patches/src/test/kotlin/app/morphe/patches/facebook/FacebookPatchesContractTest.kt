@@ -44,4 +44,17 @@ class FacebookPatchesContractTest {
             "extensions/facebook.mpe" in BundleVerifier.DEX_PAYLOADS,
         )
     }
+
+    @Test
+    fun `settings patch includes resigned self-trust dependencies`() {
+        val deps = app.morphe.patches.facebook.misc.settings.settingsPatch.dependencies
+        assertTrue(
+            "settingsPatch must include ownSignersPatch",
+            app.morphe.patches.facebook.misc.resignedtrust.ownSignersPatch in deps,
+        )
+        assertTrue(
+            "settingsPatch must include fbnsSignersPatch",
+            app.morphe.patches.facebook.misc.resignedtrust.fbnsSignersPatch in deps,
+        )
+    }
 }
