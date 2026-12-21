@@ -16,6 +16,28 @@ All modules under the repo are in scope: `facebook`, `gboard`, `tiktok`, `youtub
 - **Cloud devbox (Linux)** — repo and tooling under `/home/antigravity` (e.g. `/home/antigravity/nghia4mt/simpleApp`); DeepSeek harness invoked via `python3 /home/antigravity/.local/bin/dsh.py -m deepseek-flash`; Gradle via `./gradlew`.
 - **Local Orca worktrees (Windows)** — repo root `D:/workSpace/simpleApp` (branch `main`), plus feature worktrees such as `C:/Users/nghiamt/orca/workspaces/simpleApp/Youtube` (`nghia4mt/Youtube`), `.../Facebook` (`nghia4mt/Facebook`), `.../Gboard` (`nghia4mt/Gboard`), `.../dieu-phoi` (`nghia4mt/dieu-phoi`); DeepSeek harness invoked via `dsh` (and Orca orchestration); Gradle via `.\gradlew.bat`.
 
+## 0.5 Execution Mode — Priority 1: Minimal `agy` Quota Mode (Default)
+
+**Priority 1 (default for every task):** run the whole autonomous explore → implement → test → fix loop inside a single offloaded DeepSeek process so `agy` spends **0 quota** during execution and only performs the **Final Code Review** on `git diff` + the real passing test/build output.
+
+```bash
+python3 .agents/skills/simpleapp-workflow/scripts/dsh_agent.py -w . '<task>'
+```
+
+- Runs on `deepseek-flash` (**DeepSeek-V4.1-Flash**) using the vendored copy `.agents/skills/simpleapp-workflow/scripts/dsh_agent.py`.
+- The agent executes the full loop autonomously: explore → plan → implement → run the Verification Gate (Section 4) → fix failures until green → final report.
+- It also drives **internal `parallel_deepseek_tasks`** workers for independent read-only analysis/drafting in parallel, replacing the need for `agy` to dispatch the swarm itself.
+- Useful flags: `-w <dir>` (workspace root), `--max-steps <n>` (default 25, raise for larger tasks), `-q` (quiet step logs), or pipe the task via `stdin`.
+- `agy` only: (1) launches the script, (2) reviews `git diff` and the raw passing gate output, (3) issues a scoped follow-up command if the review is not clean. No extra swarm dispatch, no manual `agy` build/git runs during the loop.
+- Secrets are **never** hardcoded in the script; it reads `DEEPSEEK_API_KEY` from the environment only.
+
+### Fallback (when `DEEPSEEK_API_KEY` is unavailable)
+
+If `DEEPSEEK_API_KEY` is **not** present in the environment (and not injected by local Orca `dsh`):
+
+1. **Prompt the user for `DEEPSEEK_API_KEY`** (and export it, e.g. `export DEEPSEEK_API_KEY=...` on Linux or `$env:DEEPSEEK_API_KEY = "..."` on Windows/orca) and then re-run Priority 1.
+2. If the user cannot provide it, **fall back to the swarm sub-agent path** (Sections 2–3): `agy` dispatches `deepseek-worker`, `patch-implementer`, `gradle-verifier`, and `ci-git-releaser` as before.
+
 ## 1. Worker Agent Harness (Always DeepSeek-Flash)
 
 All worker agents **always** use `deepseek-flash` (**DeepSeek-V4.1-Flash**) via `dsh.py` / `dsh`:
