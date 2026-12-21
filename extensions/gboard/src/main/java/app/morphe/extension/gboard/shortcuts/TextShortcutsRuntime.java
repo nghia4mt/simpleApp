@@ -127,6 +127,16 @@ public final class TextShortcutsRuntime {
                             lastCommittedToken = learned;
                             return true;
                         }
+
+                        // 3. Habit vocabulary auto-match (unaccented -> accented or 1-char typo).
+                        String habitWord = HabitLearner.lookupHabitWord(service, token, lastCommittedToken);
+                        if (habitWord != null) {
+                            replaceBeforeCursor(ic, token, habitWord, trigger, true);
+                            HabitLearner.recordCommittedWord(service, habitWord, trigger, true);
+                            lastCommittedToken = habitWord;
+                            return true;
+                        }
+
                         HabitLearner.recordCommittedWord(service, token, trigger, true);
                         lastCommittedToken = token;
                     }

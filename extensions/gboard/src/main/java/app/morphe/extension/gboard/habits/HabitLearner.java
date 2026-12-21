@@ -289,6 +289,101 @@ public final class HabitLearner {
         }
     }
 
+    /**
+     * Looks up a matching word from the learned habit vocabulary (WORD_COUNTS + NGRAM_COUNTS)
+     * when the user types an unaccented form (e.g. "duoc" -> "được") or a 1-char typo
+     * (e.g. "ngheim" -> "nghiêm") of a frequently used habit word.
+     */
+    @Nullable
+    public static String lookupHabitWord(
+            @Nullable Context ctx,
+            @Nullable String token,
+            @Nullable String prevWord) {
+        if (token == null || token.length() < 2) return null;
+        ensureLoaded(ctx);
+        String lower = token.toLowerCase(Locale.ROOT);
+        String tokenBase = stripDiacritics(lower);
+        String prevLower = prevWord != null && !prevWord.isEmpty()
+                ? prevWord.toLowerCase(Locale.ROOT)
+                : null;
+
+        String bestCandidate = null;
+        int bestScore = 0;
+
+        synchronized (LOCK) {
+            if (WORD_COUNTS.containsKey(lower)) {
+                return null;
+            }
+            for (Map.Entry<String, Integer> entry : WORD_COUNTS.entrySet()) {
+                int count = entry.getValue();
+                if (count < 2) continue;
+                String candidate = entry.getKey();
+                if (candidate.equals(lower)) continue;
+
+                int ngramBoost = 0;
+                if (prevLower != null) {
+                    Integer ng = NGRAM_COUNTS.get(prevLower + " " + candidate);
+                    if (ng != null) {
+                        ngramBoost = ng * 5;
+                    }
+                }
+
+                int score = 0;
+                if (stripDiacritics(candidate).equals(tokenBase)) {
+                    score = 1000 + count + ngramBoost;
+                } else if (lower.length() >= 4 && count >= 3
+                        && Math.abs(candidate.length() - lower.length()) <= 1
+                        && isEditDistanceOne(lower, candidate)) {
+                    score = count + ngramBoost;
+                }
+
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestCandidate = candidate;
+                }
+            }
+        }
+
+        if (bestCandidate == null) return null;
+        if (token.equals(token.toUpperCase(Locale.ROOT)) && !token.equals(lower)) {
+            return bestCandidate.toUpperCase(Locale.ROOT);
+        }
+        if (Character.isUpperCase(token.charAt(0)) && bestCandidate.length() > 0) {
+            return Character.toUpperCase(bestCandidate.charAt(0)) + bestCandidate.substring(1);
+        }
+        return bestCandidate;
+    }
+
+    private static boolean isEditDistanceOne(String a, String b) {
+        int la = a.length();
+        int lb = b.length();
+        if (Math.abs(la - lb) > 1) return false;
+        int i = 0;
+        int j = 0;
+        int edits = 0;
+        while (i < la && j < lb) {
+            if (a.charAt(i) == b.charAt(j)) {
+                i++;
+                j++;
+            } else {
+                edits++;
+                if (edits > 1) return false;
+                if (la > lb) {
+                    i++;
+                } else if (lb > la) {
+                    j++;
+                } else {
+                    i++;
+                    j++;
+                }
+            }
+        }
+        if (i < la || j < lb) {
+            edits++;
+        }
+        return edits == 1;
+    }
+
     public static void flushDuePending(long nowMs) {
         Context ctxToSave = null;
         synchronized (LOCK) {
