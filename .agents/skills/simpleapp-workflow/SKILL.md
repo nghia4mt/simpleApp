@@ -1,65 +1,115 @@
 ---
 name: simpleapp-workflow
-description: simpleApp project workflow. Use when working in any simpleApp worktree (Youtube, Facebook, Gboard, dieu-phoi): Antigravity (agy) acts strictly as leader and code reviewer—issuing commands and delegating all exploration, coding, testing, git operations, and CI monitoring to worker agents.
+description: simpleApp project workflow across all modules (facebook, gboard, tiktok, youtube, shared, shared-youtube, all) and all environments (cloud devbox and local Orca worktrees). Antigravity (agy) acts strictly as Leader & Final Code Reviewer, dispatching parallel swarm-style sub-agents powered by deepseek-flash via dsh.py/dsh.
 ---
 
 # simpleApp Workflow
 
-Applies to all simpleApp worktrees of `nghia4mt/simpleApp`:
+Applies to the **entire** `nghia4mt/simpleApp` project across **all modules** and **all environments**.
 
-- Repo root (main worktree): `D:/workSpace/simpleApp` — branch `main`
-- `C:/Users/nghiamt/orca/workspaces/simpleApp/Youtube` — branch `nghia4mt/Youtube`
-- `C:/Users/nghiamt/orca/workspaces/simpleApp/Facebook` — branch `nghia4mt/Facebook`
-- `C:/Users/nghiamt/orca/workspaces/simpleApp/Gboard` — branch `nghia4mt/Gboard`
-- `C:/Users/nghiamt/orca/workspaces/simpleApp/dieu-phoi` — branch `nghia4mt/dieu-phoi`
+## 0. Scope: Modules & Environments
 
-## 1. AGY Leader & Multi-Agent Delegation Workflow
+### Modules
+All modules under the repo are in scope: `facebook`, `gboard`, `tiktok`, `youtube`, `shared`, `shared-youtube`, and `all` (aggregate). Every task must name its target module(s) explicitly; never assume a single module.
 
-Use **Antigravity (`agy`) strictly as the leader and code reviewer** — `agy` only plans, issues commands, and reviews code/outputs; it does **not** edit implementation files or run build/git commands directly. Delegate all execution to Orca worker agents (**prioritize `dsh` (DeepSeek Harness) to offload `opencode`**, alongside `opencode` / `opencode2`, via `orca orchestration worker-start`, never wait to be asked):
+### Environments
+- **Cloud devbox (Linux)** — repo and tooling under `/home/antigravity` (e.g. `/home/antigravity/nghia4mt/simpleApp`); DeepSeek harness invoked via `python3 /home/antigravity/.local/bin/dsh.py -m deepseek-flash`; Gradle via `./gradlew`.
+- **Local Orca worktrees (Windows)** — repo root `D:/workSpace/simpleApp` (branch `main`), plus feature worktrees such as `C:/Users/nghiamt/orca/workspaces/simpleApp/Youtube` (`nghia4mt/Youtube`), `.../Facebook` (`nghia4mt/Facebook`), `.../Gboard` (`nghia4mt/Gboard`), `.../dieu-phoi` (`nghia4mt/dieu-phoi`); DeepSeek harness invoked via `dsh` (and Orca orchestration); Gradle via `.\gradlew.bat`.
 
-1. **Plan & Split Tasks (`agy` leader)**
-   - Break the request into self-contained tasks (target, constraints, deliverable, verification command, output limit) and dispatch them to workers.
-2. **Delegate Exploration, Implementation, Verification & Monitoring (`dsh` / `opencode` workers)**
-   - **Codebase search / exploration** — finding files, symbols, call sites, mapping a module or feature area (prefer `dsh` to reduce `opencode` load).
-   - **Scoped implementation & review fixes** — writing/editing code according to `agy`'s spec or review feedback (split across `dsh` and `opencode` as needed).
-   - **Test & build execution** — running verification commands on workers:
-     ```powershell
-     $env:GITHUB_ACTOR = "nghia4mt"; $env:GITHUB_TOKEN = (gh auth token); .\gradlew.bat :patches:test :patches:buildAndroid
-     ```
-   - **Repetitive lookups & CI monitoring** — scanning files or watching GitHub Actions runs (`gh run list` / `gh run watch` / `gh run view --log-failed`) (prefer `dsh`).
-3. **Code Review & Approval (`agy` leader)**
-   - Review all worker diffs (correctness, edge cases, memory/lifecycle safety, code quality) and verify the actual test/build output returned by the worker.
-   - Never apply fixes directly as `agy`: if issues are found, issue a fix command back to a worker and re-review until clean.
-   - A child simply reporting "done" is never proof — `agy` must inspect the worker's actual passing `:patches:test` and `:patches:buildAndroid` output before approving release.
-4. **Delegate Commit, Push & Release (`dsh` / `opencode` workers)**
-   - Only after `agy` reviews the diff and approves the passing test + `:patches:buildAndroid` output, command a worker agent (prefer `dsh` to offload `opencode`) to bump version, commit, tag, push, and merge to `main`.
-5. **Monitor GitHub Actions Until Green & Auto-Fix Loop**
-   - After pushing/tagging/merging to `main`, delegate a worker (prefer `dsh`) to check GitHub Actions (`gh run list` / `gh run watch`) until all triggered workflows complete **green** (`success`).
-   - Once all runs are green, `agy` notifies the user with the run status/links.
-   - If any GitHub Actions run fails, delegate fetching the failed logs (`gh run view <id> --log-failed`) to a worker, `agy` diagnoses the root cause and commands a worker to apply the fix & re-verify, then pushes again and monitors until green.
+## 1. Worker Agent Harness (Always DeepSeek-Flash)
 
-## 2. Release & merge to `main` for Morphe Manager
+All worker agents **always** use `deepseek-flash` (**DeepSeek-V4.1-Flash**) via `dsh.py` / `dsh`:
 
-Whenever a feature branch (e.g. `nghia4mt/Facebook`, `nghia4mt/Gboard`, `nghia4mt/dieu-phoi`) has passed its Gradle tests **and** `:patches:buildAndroid` verification:
+- **Cloud devbox:** `python3 /home/antigravity/.local/bin/dsh.py -m deepseek-flash [-f <file>] "<prompt>"`
+- **Local Orca:** `dsh -m deepseek-flash [-f <file>] "<prompt>"` (or equivalent wrapper on `PATH`)
+
+Every worker prompt must include: **role**, **target module(s)**, **environment**, **constraints**, **deliverable**, **verification command**, and **output limit**.
+
+## 2. AGY Leader & Final Code Reviewer
+
+Antigravity (`agy`) is strictly the **Leader & Final Code Reviewer**:
+
+- `agy` **plans**, **splits tasks**, **dispatches parallel swarm-style sub-agents**, **reviews every diff**, **verifies actual test/build output**, and **issues fix commands** back to workers.
+- `agy` **never** directly edits implementation code and **never** runs build/git commands itself.
+- A worker reporting "done" is **never** proof. `agy` must inspect the real passing output of the verification gate (Section 4) and the actual diff before approving release.
+- If issues are found, `agy` re-issues a scoped fix command to `patch-implementer` / `ci-git-releaser` and re-reviews until clean.
+
+## 3. Parallel Swarm-Style Sub-Agent Roles
+
+Prioritize spawning workers **in parallel** whenever tasks are independent, for maintainability and throughput. Each role has a single clear responsibility:
+
+| Role | Responsibility | Typical Actions |
+| --- | --- | --- |
+| **deepseek-worker** | Exploration, codebase mapping, symbol search, call-site discovery, repetitive file lookups, log scanning, CI status polling. | `rg`/`grep`, file reads, tree scans, `gh run list/view` |
+| **patch-implementer** | Scoped module implementation and review-driven fixes — edits only the files in its assigned module/scope. | `dsh.py` drafting + scoped file edits in target module(s) |
+| **gradle-verifier** | Runs the verification gate (Section 4) and reports the **actual raw command output** (pass/fail, failing tests, stack traces). | Gradle command from Section 4 |
+| **ci-git-releaser** | Version bump, `patches-bundle.json` update, commit, tag, push, merge to `main`, and the GitHub Actions CI watch & auto-fix loop. | `git`, `gh`, `gh run watch`, `gh run view --log-failed` |
+
+### Swarm Dispatch Rules
+1. `agy` decomposes the request into self-contained tasks and dispatches them **in parallel** to the appropriate roles (e.g. `deepseek-worker` maps the module while `patch-implementer` prepares changes; `gradle-verifier` runs independently of `deepseek-worker` lookups).
+2. Only `patch-implementer` may edit implementation files, and only within its assigned module scope. Fixes from `agy` review always go back to `patch-implementer`, never applied directly by `agy`.
+3. Only `gradle-verifier` runs the verification gate; `ci-git-releaser` does not release until `agy` has confirmed the passing gate output from `gradle-verifier`.
+4. `deepseek-worker` handles all read-only lookups (module mapping, symbol search, CI log fetches) to keep the workflow fast and modular.
+5. `ci-git-releaser` owns all git/CI mechanics **after** `agy` approves the diff and the passing verification output.
+
+## 4. Verification Gate (Mandatory Before Any Release)
+
+The gate is identical across modules and environments:
+
+```bash
+./gradlew :extensions:gboard:test :patches:test :patches:buildAndroid --no-daemon
+```
+
+- **Windows (local Orca):** use `.\gradlew.bat :extensions:gboard:test :patches:test :patches:buildAndroid --no-daemon`.
+- **GitHub credentials** are required for dependency resolution. Provide credentials via environment or Gradle properties:
+  - Environment: `GITHUB_ACTOR` and `GITHUB_TOKEN` (e.g. `$env:GITHUB_ACTOR = "nghia4mt"; $env:GITHUB_TOKEN = (gh auth token)` on Windows, or `export GITHUB_ACTOR=... GITHUB_TOKEN=...` on Linux), **or**
+  - Gradle properties: `-Pgpr.user=<actor> -Pgpr.key=<token>`.
+- `gradle-verifier` must return the **actual command and raw output**. `agy` reviews that output; no release proceeds without a real green run.
+
+## 5. Morphe Manager Release & Merge Rules
+
+Only after `agy` reviews the diff **and** confirms the passing verification gate (Section 4), `ci-git-releaser` performs the release:
 
 1. **Bump the version**
    - Update `version` in `gradle.properties` (e.g. `version = 1.0.5`).
-   - Update `patches-bundle.json`: `version`, `download_url` (`https://github.com/nghia4mt/simpleApp/releases/download/v<version>/patches-<version>.mpp`), `created_at` (current local timestamp), and `description`.
+   - Update `patches-bundle.json`:
+     - `version` — new version.
+     - `download_url` — `https://github.com/nghia4mt/simpleApp/releases/download/v<version>/patches-<version>.mpp`.
+     - `created_at` — current local timestamp.
+     - `description` — short description of the release.
 2. **Commit, tag, push**
-   - Commit the version bump (delegate the git mechanics per §1).
+   - Commit the version bump.
    - Create tag `v<version>`.
    - Push the feature branch **and** the tag to `origin`.
 3. **Merge into `main`**
-   - Merge fast-forward if clean. When `main` is checked out in another worktree (it is, at `D:/workSpace/simpleApp`), merge without switching branches:
+   - Merge fast-forward when clean.
+   - When `main` is checked out in another worktree (e.g. `D:/workSpace/simpleApp`), merge without switching branches:
      ```sh
      git push origin <branch>:main
      ```
-   - This puts the release on `main` immediately so the user can update right away in Morphe Manager (which reads the `main` branch / latest release), without waiting for a manual merge.
+   - This publishes the release to `main` immediately so the user can update right away in Morphe Manager (which reads `main` / the latest release).
 
-Do not release/merge until tests and `:patches:buildAndroid` have actually passed. If verification fails, fix first — never bump the version, tag, or merge a failing build.
+**Never** bump the version, tag, push a release, or merge to `main` while verification is failing or unconfirmed.
 
-## 3. Leader workflow (user-mandated, always follow)
+## 6. GitHub Actions CI Watch & Auto-Fix Loop
 
-1. Antigravity (`agy`) is strictly the **leader and code reviewer**: plan the work, issue commands, and delegate all exploration, implementation, testing, and git/CI tasks to worker agents (`dsh`, `opencode`, `opencode2`).
-2. `agy` does **not** directly edit implementation code or run build/git commands itself. When workers report back, `agy` performs the **code review**; if fixes are needed, `agy` issues fix instructions back to workers and re-reviews.
-3. Once `agy` reviews the final diff and verifies the passing test/build output from workers, `agy` commands a worker to handle the **commit, push, and release/merge** in section 2, and monitors CI until green.
+After any push/tag/merge, `ci-git-releaser` monitors GitHub Actions until **all** triggered workflows complete **green** (`success`):
+
+```sh
+gh run list
+gh run watch <run-id>
+gh run view <run-id> --log-failed
+```
+
+- If any run fails: `ci-git-releaser` (or `deepseek-worker`) fetches the failed logs via `gh run view <id> --log-failed`, `agy` diagnoses the root cause and issues a fix command to `patch-implementer`, then `gradle-verifier` re-runs the gate, `ci-git-releaser` pushes again, and the loop repeats until green.
+- When all runs are green, `agy` reports the final run status/links to the user.
+
+## 7. End-to-End Checklist (Leader View)
+
+1. **Plan** — `agy` splits the request into per-module/per-role tasks and dispatches parallel swarm workers (`deepseek-worker`, `patch-implementer`, `gradle-verifier`, `ci-git-releaser`), all using `deepseek-flash`.
+2. **Explore** — `deepseek-worker` maps the relevant module(s) and symbols.
+3. **Implement** — `patch-implementer` applies scoped changes per module.
+4. **Verify** — `gradle-verifier` runs the Section 4 gate and returns raw output.
+5. **Review** — `agy` inspects the diff and the real gate output; issues fix commands if needed and re-reviews.
+6. **Release** — `ci-git-releaser` performs Section 5 (version bump, `patches-bundle.json`, commit, tag, push, merge to `main`).
+7. **CI Watch** — `ci-git-releaser` runs Section 6 until all GitHub Actions are green; `agy` reports status/links to the user.
