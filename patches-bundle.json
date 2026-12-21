@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-21T08:00:45",
-  "description": "simpleApp v1.0.18 - Hide YouTube player-overlay affiliate/commission product banners (shopping_overlay.e, shopping_timely_shelf, product_details, shopping_item_card) under Hide channel products. Includes Facebook minimal, Gboard, YouTube minimal & TikTok 48.2.1. Signed with MorpheSig1 Ed25519.",
-  "download_url": "https://github.com/nghia4mt/simpleApp/releases/download/v1.0.18/patches-1.0.18.mpp",
+  "created_at": "2026-12-21T10:03:00",
+  "description": "simpleApp v1.0.19 - Restore Facebook self-trust signers on re-signed builds so profiles from groups/search, Marketplace listings, and FBNS work reliably. Includes Facebook minimal, Gboard, YouTube minimal & TikTok 48.2.1. Signed with MorpheSig1 Ed25519.",
+  "download_url": "https://github.com/nghia4mt/simpleApp/releases/download/v1.0.19/patches-1.0.19.mpp",
   "signature_download_url": "",
-  "version": "1.0.18",
+  "version": "1.0.19",
   "public_key": "jaYdG5ooQJe2tDVqN8BzqrhGA/jp0izOB2du1vOSGME="
 }
