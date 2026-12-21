@@ -1237,6 +1237,8 @@ Cài đặt → Phát (hoặc Tự động phát) → tự động phát video t
   <string name="morphe_hide_channel_bar_ai_hint">Xóa ảnh đại diện của người sáng tạo, tên và hàng đăng ký bên dưới trình phát video</string>
   <string name="morphe_hide_channel_buttons_title">Ẩn các nút kênh</string>
   <string name="morphe_hide_channel_buttons_summary">Ẩn các nút như Đăng ký, Xem kênh, Cộng đồng và YouTube Music khỏi hồ sơ kênh trong kết quả tìm kiếm</string>
+  <string name="morphe_hide_channel_products_title">Ẩn sản phẩm của kênh</string>
+  <string name="morphe_hide_channel_products_summary">Ẩn sản phẩm, hàng hoá và liên kết mua sắm mà chủ kênh gắn vào video</string>
   <string name="morphe_hide_channel_watermark_title">Ẩn hình mờ của kênh</string>
   <string name="morphe_hide_chapters_button_title">Ẩn nút Chương</string>
   <string name="morphe_hide_community_posts_title">Ẩn bài đăng cộng đồng</string>

@@ -113,9 +113,8 @@ val downloadPhotoPatch = patch(
     default = true,
 ) {
     category("Downloads")
-    // The post menu sheet's hook puts Download first's Save photo on the menu's first page (#603).
-    dependsOn(settingsPatch, facebookExtensionPatch, photoSearchProviderPatch, commentSheetDialogPatch,
-        postMenuSheetHookPatch)
+    // Leave Facebook's menu sheet sorter unhooked so group/profile action sheets stay untouched.
+    dependsOn(settingsPatch, facebookExtensionPatch, photoSearchProviderPatch, commentSheetDialogPatch)
     compatibleWith(*AppCompatibilities.facebook())
 
     executeBytecode {

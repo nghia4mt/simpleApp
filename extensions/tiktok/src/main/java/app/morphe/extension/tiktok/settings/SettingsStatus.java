@@ -60,6 +60,8 @@ public class SettingsStatus {
     public static boolean confirmInteractionsEnabled;
     public static void enableConfirmInteractions() { confirmInteractionsEnabled = true; }
     public static boolean feedFilterEnabled = false;
+    /** Only the home feed's ad removal is hooked, so only its Ads rows may show. */
+    public static boolean removeFeedAdsEnabled = false;
     /** The LIVE feed's page handler was found, so its rows have something to act on. */
     public static boolean liveFeedFilterEnabled = false;
     public static boolean feedNavigationEnabled = false;
@@ -288,6 +290,10 @@ public class SettingsStatus {
 
     public static void enableFeedFilter() {
         feedFilterEnabled = true;
+    }
+
+    public static void enableRemoveFeedAds() {
+        removeFeedAdsEnabled = true;
     }
 
     /**

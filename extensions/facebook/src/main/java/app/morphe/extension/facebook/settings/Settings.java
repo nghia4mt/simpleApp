@@ -125,15 +125,15 @@ public final class Settings extends BaseSettings {
 
     // --- Unused FeedFilter / Marketplace / UI flags kept false for minimal behavior ---
     public static final BooleanSetting HIDE_SUGGESTED_POSTS =
-            new BooleanSetting("facebook_hide_suggested_posts", false);
+            new BooleanSetting("facebook_hide_suggested_posts", true);
     public static final BooleanSetting HIDE_SUGGESTED_FOR_YOU =
-            new BooleanSetting("facebook_hide_suggested_for_you", false);
+            new BooleanSetting("facebook_hide_suggested_for_you", true);
     public static final BooleanSetting HIDE_SUGGESTED_GROUPS =
             new BooleanSetting("facebook_hide_suggested_groups", false);
     public static final BooleanSetting HIDE_PEOPLE_YOU_MAY_KNOW =
             new BooleanSetting("facebook_hide_people_you_may_know", false);
     public static final BooleanSetting HIDE_FEED_REELS =
-            new BooleanSetting("facebook_hide_feed_reels", false);
+            new BooleanSetting("facebook_hide_feed_reels", true);
     public static final BooleanSetting HIDE_REELS_ROW_TITLE =
             new BooleanSetting("facebook_hide_reels_row_title", false);
     public static final BooleanSetting HIDE_TOP_STORIES_TRAY =

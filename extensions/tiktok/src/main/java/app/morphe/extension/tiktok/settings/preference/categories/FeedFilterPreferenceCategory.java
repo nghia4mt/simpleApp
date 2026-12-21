@@ -46,6 +46,7 @@ public class FeedFilterPreferenceCategory extends ConditionalPreferenceCategory 
     /** Whether this page has anything on it. The row into it asks the same question. */
     public static boolean isAvailable() {
         return SettingsStatus.feedFilterEnabled
+                || SettingsStatus.removeFeedAdsEnabled
                 || SettingsStatus.seenVideoFilterEnabled;
     }
 
@@ -59,7 +60,7 @@ public class FeedFilterPreferenceCategory extends ConditionalPreferenceCategory 
         // Each patch's rows go behind its own flag. The page is reachable when any of them
         // is in the bundle, and a page reachable because of one of them must not offer the
         // others' settings, which would sit there doing nothing.
-        if (SettingsStatus.feedFilterEnabled) addAds(context);
+        if (SettingsStatus.feedFilterEnabled || SettingsStatus.removeFeedAdsEnabled) addAds(context);
         if (SettingsStatus.feedFilterEnabled) addKindsOfPost(context);
         if (SettingsStatus.feedFilterEnabled) addLimits(context);
         if (SettingsStatus.feedFilterEnabled) addCreatorsAndSounds(context);

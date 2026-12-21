@@ -260,11 +260,10 @@ internal fun answersTaggedTypeName(method: Method, typeName: String, resolve: (M
 }
 
 /**
- * Stops the patch when no model answers [typeName] for its type tag. For a type that shares a
- * model class with others, whose `getTypeName()` answers it through a string table rather than a
- * literal of its own, which [requireFeedTypeName] can't see.
+ * Finds the `getTypeName()` method that answers [typeName] for its type tag, or null if none
+ * matches.
  */
-internal fun BytecodePatchContext.requireTaggedFeedTypeName(typeName: String) {
+internal fun BytecodePatchContext.taggedFeedTypeNameMethodOrNull(typeName: String): Method? {
     val tag = treeTypeTag(typeName)
     val resolve = { call: MethodReference -> classDefByOrNull(call.definingClass)?.let { resolveStatic(it, call) } }
     val fingerprint = Fingerprint(
@@ -279,7 +278,16 @@ internal fun BytecodePatchContext.requireTaggedFeedTypeName(typeName: String) {
             } == true && answersTaggedTypeName(method, typeName, resolve)
         },
     )
-    if (fingerprint.methodOrNull == null) {
+    return fingerprint.methodOrNull
+}
+
+/**
+ * Stops the patch when no model answers [typeName] for its type tag. For a type that shares a
+ * model class with others, whose `getTypeName()` answers it through a string table rather than a
+ * literal of its own, which [requireFeedTypeName] can't see.
+ */
+internal fun BytecodePatchContext.requireTaggedFeedTypeName(typeName: String) {
+    if (taggedFeedTypeNameMethodOrNull(typeName) == null) {
         throw PatchException("No feed unit answers getTypeName() with \"$typeName\" for its type tag in this APK")
     }
 }
