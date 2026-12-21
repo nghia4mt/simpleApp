@@ -140,15 +140,6 @@ internal object ShowWatermarkFingerprint : Fingerprint(
     )
 )
 
-internal object YouTubeDoodlesImageViewFingerprint : Fingerprint(
-    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
-    returnType = "Landroid/view/View;",
-    parameters = listOf("L", "L"),
-    filters = listOf(
-        resourceLiteral(ResourceType.ID, "youtube_logo")
-    )
-)
-
 internal object AlbumCardsFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.CONSTRUCTOR),
     filters = listOf(

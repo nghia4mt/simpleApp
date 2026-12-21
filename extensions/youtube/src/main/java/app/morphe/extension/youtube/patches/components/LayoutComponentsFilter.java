@@ -10,7 +10,6 @@
 
 package app.morphe.extension.youtube.patches.components;
 
-import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.text.SpannableString;
 import android.text.SpannableStringBuilder;
@@ -22,7 +21,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.Nullable;
@@ -51,7 +49,6 @@ import app.morphe.extension.shared.patches.components.StringFilterGroup;
 import app.morphe.extension.youtube.innertube.FeedCardLayoutOuterClass.Element;
 import app.morphe.extension.youtube.innertube.FeedCardLayoutOuterClass.ElementModel;
 import app.morphe.extension.youtube.innertube.FeedCardLayoutOuterClass.LockupViewModel;
-import app.morphe.extension.youtube.patches.ChangeHeaderPatch;
 import app.morphe.extension.youtube.patches.FeedViewCountPatch;
 import app.morphe.extension.youtube.patches.UnwatchedVideosButton;
 import app.morphe.extension.youtube.patches.utils.FeedVideoCardsPatch;
@@ -163,7 +160,6 @@ public final class LayoutComponentsFilter extends Filter {
     private static final FrameLayout.LayoutParams EMPTY_LAYOUT_PARAMS = new FrameLayout.LayoutParams(0, 0);
     private static final boolean HIDE_SHOW_MORE_BUTTON_ENABLED = Settings.HIDE_SHOW_MORE_BUTTON.get();
 
-    private static final boolean HIDE_YOUTUBE_DOODLES_ENABLED = Settings.HIDE_YOUTUBE_DOODLES.get();
 
     /**
      * Spaces between the view count and the upload time of a feed subtitle with an icon.
@@ -2714,16 +2710,6 @@ public final class LayoutComponentsFilter extends Filter {
     public static void setChannelTabs(List<?> tabs, List<?> originalTabs) {
         channelTabs = tabs;
         originalChannelTabs = new ArrayList<>(originalTabs);
-    }
-
-    /**
-     * Injection point.
-     */
-    public static void setDoodleDrawable(ImageView imageView, Drawable original) {
-        Drawable replacement = HIDE_YOUTUBE_DOODLES_ENABLED
-                ? ChangeHeaderPatch.getDrawable(original)
-                : original;
-        imageView.setImageDrawable(replacement);
     }
 
     /**

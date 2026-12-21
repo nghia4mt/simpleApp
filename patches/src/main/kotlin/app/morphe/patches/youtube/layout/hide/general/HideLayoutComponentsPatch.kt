@@ -952,25 +952,6 @@ val hideLayoutComponentsPatch = patch(
 
         // endregion
 
-        // region hide YouTube Doodles
-
-        YouTubeDoodlesImageViewFingerprint.method.apply {
-            findInstructionIndicesReversedOrThrow(
-                methodCall(name = "setImageDrawable")
-            ).forEach { insertIndex ->
-                val drawableRegister = getInstruction<FiveRegisterInstruction>(insertIndex).registerD
-                val imageViewRegister = getInstruction<FiveRegisterInstruction>(insertIndex).registerC
-
-                replaceInstruction(
-                    insertIndex,
-                    "invoke-static { v$imageViewRegister, v$drawableRegister }, $LAYOUT_COMPONENTS_FILTER->" +
-                            "setDoodleDrawable(Landroid/widget/ImageView;Landroid/graphics/drawable/Drawable;)V"
-                )
-            }
-        }
-
-        // endregion
-
         // region hide view count
 
         HideViewCountFingerprint.let {
