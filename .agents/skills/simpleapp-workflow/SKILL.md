@@ -1,6 +1,6 @@
 ---
 name: simpleapp-workflow
-description: simpleApp project workflow. Use when working in any simpleApp worktree (Youtube, Facebook, Gboard, dieu-phoi): Antigravity acts as leader and delegates tasks to other agents, reviews the final code, and delegates commit/push + release/merge to main after tests pass so Morphe Manager can update immediately.
+description: simpleApp project workflow. Use when working in any simpleApp worktree (Youtube, Facebook, Gboard, dieu-phoi): Antigravity (agy) acts strictly as leader and code reviewer—issuing commands and delegating all exploration, coding, testing, git operations, and CI monitoring to worker agents.
 ---
 
 # simpleApp Workflow
@@ -15,27 +15,28 @@ Applies to all simpleApp worktrees of `nghia4mt/simpleApp`:
 
 ## 1. AGY Leader & Multi-Agent Delegation Workflow
 
-Use **Antigravity (`agy`) as the leader** and delegate execution to Orca worker agents — **prioritize `dsh` (DeepSeek Harness) to offload `opencode`**, alongside `opencode` / `opencode2`, via `orca orchestration worker-start` (never wait to be asked):
+Use **Antigravity (`agy`) strictly as the leader and code reviewer** — `agy` only plans, issues commands, and reviews code/outputs; it does **not** edit implementation files or run build/git commands directly. Delegate all execution to Orca worker agents (**prioritize `dsh` (DeepSeek Harness) to offload `opencode`**, alongside `opencode` / `opencode2`, via `orca orchestration worker-start`, never wait to be asked):
 
 1. **Plan & Split Tasks (`agy` leader)**
-   - Break the request into self-contained tasks (target, constraints, deliverable, verification command, output limit).
-2. **Delegate Exploration, Implementation & Monitoring (`dsh` / `opencode` workers)**
+   - Break the request into self-contained tasks (target, constraints, deliverable, verification command, output limit) and dispatch them to workers.
+2. **Delegate Exploration, Implementation, Verification & Monitoring (`dsh` / `opencode` workers)**
    - **Codebase search / exploration** — finding files, symbols, call sites, mapping a module or feature area (prefer `dsh` to reduce `opencode` load).
-   - **Scoped implementation** — writing/editing code according to the leader's spec (split across `dsh` and `opencode` as needed).
-   - **Repetitive lookups & CI monitoring** — scanning files or watching GitHub Actions runs (`gh run list` / `gh run watch` / `gh run view --log-failed`) (prefer `dsh`).
-3. **Code Review & Test Verification (`agy` leader)**
-   - Review all worker diffs (correctness, edge cases, memory/lifecycle safety, code quality) and apply any review fixes.
-   - Run final verification itself:
+   - **Scoped implementation & review fixes** — writing/editing code according to `agy`'s spec or review feedback (split across `dsh` and `opencode` as needed).
+   - **Test & build execution** — running verification commands on workers:
      ```powershell
      $env:GITHUB_ACTOR = "nghia4mt"; $env:GITHUB_TOKEN = (gh auth token); .\gradlew.bat :patches:test :patches:buildAndroid
      ```
-   - A child reporting "done" is never proof — `agy` must observe the passing test and `:patches:buildAndroid` result.
+   - **Repetitive lookups & CI monitoring** — scanning files or watching GitHub Actions runs (`gh run list` / `gh run watch` / `gh run view --log-failed`) (prefer `dsh`).
+3. **Code Review & Approval (`agy` leader)**
+   - Review all worker diffs (correctness, edge cases, memory/lifecycle safety, code quality) and verify the actual test/build output returned by the worker.
+   - Never apply fixes directly as `agy`: if issues are found, issue a fix command back to a worker and re-review until clean.
+   - A child simply reporting "done" is never proof — `agy` must inspect the worker's actual passing `:patches:test` and `:patches:buildAndroid` output before approving release.
 4. **Delegate Commit, Push & Release (`dsh` / `opencode` workers)**
-   - Only after `agy` confirms tests and `:patches:buildAndroid` pass, delegate **git operations** (version bump if releasing, commit, tag, push, and merge to `main`) to a worker agent (prefer `dsh` to offload `opencode`).
+   - Only after `agy` reviews the diff and approves the passing test + `:patches:buildAndroid` output, command a worker agent (prefer `dsh` to offload `opencode`) to bump version, commit, tag, push, and merge to `main`.
 5. **Monitor GitHub Actions Until Green & Auto-Fix Loop**
    - After pushing/tagging/merging to `main`, delegate a worker (prefer `dsh`) to check GitHub Actions (`gh run list` / `gh run watch`) until all triggered workflows complete **green** (`success`).
-   - Once all runs are green, notify the user with the run status/links.
-   - If any GitHub Actions run fails, immediately fetch the failed logs (`gh run view <id> --log-failed`), diagnose the root cause with `agy`, delegate the fix & re-verification, push again, and keep monitoring GitHub Actions until green.
+   - Once all runs are green, `agy` notifies the user with the run status/links.
+   - If any GitHub Actions run fails, delegate fetching the failed logs (`gh run view <id> --log-failed`) to a worker, `agy` diagnoses the root cause and commands a worker to apply the fix & re-verify, then pushes again and monitors until green.
 
 ## 2. Release & merge to `main` for Morphe Manager
 
@@ -59,6 +60,6 @@ Do not release/merge until tests and `:patches:buildAndroid` have actually passe
 
 ## 3. Leader workflow (user-mandated, always follow)
 
-1. Antigravity is the **leader**: plan the work and delegate implementation/research tasks to other agents (subagents or Orca workers).
-2. When agents report back, Antigravity does the **final code review**. If it finds bugs, it delegates the fixes to agents again and re-reviews.
-3. Once all tests pass, Antigravity delegates the **commit and push** (and the release/merge in section 2) to other agents. Antigravity then verifies the result on the remote.
+1. Antigravity (`agy`) is strictly the **leader and code reviewer**: plan the work, issue commands, and delegate all exploration, implementation, testing, and git/CI tasks to worker agents (`dsh`, `opencode`, `opencode2`).
+2. `agy` does **not** directly edit implementation code or run build/git commands itself. When workers report back, `agy` performs the **code review**; if fixes are needed, `agy` issues fix instructions back to workers and re-reviews.
+3. Once `agy` reviews the final diff and verifies the passing test/build output from workers, `agy` commands a worker to handle the **commit, push, and release/merge** in section 2, and monitors CI until green.
