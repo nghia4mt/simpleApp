@@ -333,6 +333,22 @@ public final class GboardSettingsUi {
         }
         switchesCard.addView(clipCountRow);
 
+        switchesCard.addView(divider(activity, p.border));
+
+        addSwitchRow(
+                activity,
+                p,
+                switchesCard,
+                "Vuốt xuống để ẩn bàn phím",
+                "Vuốt nhanh xuống trên bàn phím để đóng bàn phím (giống GBrams)",
+                GboardSettings.isSwipeDownHideEnabled(activity),
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                        GboardSettings.setSwipeDownHideEnabled(activity, isChecked);
+                    }
+                });
+
         body.addView(switchesCard, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 

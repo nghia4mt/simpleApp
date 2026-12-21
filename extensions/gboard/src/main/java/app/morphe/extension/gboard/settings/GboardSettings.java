@@ -29,6 +29,7 @@ public final class GboardSettings {
     private static final String KEY_HABIT_LEARNING_ENABLED = "habit_learning_enabled";
     private static final String KEY_CLIPBOARD_KEEP_ENABLED = "clipboard_keep_enabled";
     private static final String KEY_CLIPBOARD_MAX_COUNT = "clipboard_max_count";
+    private static final String KEY_SWIPE_DOWN_HIDE_ENABLED = "swipe_down_hide_enabled";
     public static final int DEFAULT_CLIPBOARD_MAX_COUNT = 10;
 
     public static final class ShortcutEntry {
@@ -175,6 +176,18 @@ public final class GboardSettings {
         SharedPreferences sp = getPrefs(ctx);
         if (sp != null) {
             sp.edit().putInt(KEY_CLIPBOARD_MAX_COUNT, sanitizeClipboardMaxCount(count)).apply();
+        }
+    }
+
+    public static boolean isSwipeDownHideEnabled(@Nullable Context ctx) {
+        SharedPreferences sp = getPrefs(ctx);
+        return sp == null || sp.getBoolean(KEY_SWIPE_DOWN_HIDE_ENABLED, true);
+    }
+
+    public static void setSwipeDownHideEnabled(@Nullable Context ctx, boolean enabled) {
+        SharedPreferences sp = getPrefs(ctx);
+        if (sp != null) {
+            sp.edit().putBoolean(KEY_SWIPE_DOWN_HIDE_ENABLED, enabled).apply();
         }
     }
 

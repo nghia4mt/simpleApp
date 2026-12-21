@@ -43,6 +43,8 @@ Minimal personal [Morphe](https://morphe.software/) patch bundle for **TikTok** 
   - `Disable Google & Gboard trackers` (disables Google/Gboard background telemetry, federated training `:train`, Primes `:primes_lifeboat`, Phenotype background receivers, and periodic WorkManager trackers)
 - **Shortcuts**:
   - `Text shortcuts (Gõ tắt)` (customizable text shortcuts such as `ko` → `không` with Space/punctuation auto-expansion, Backspace undo, habit learning, and an in-app `simpleApp Setting` overlay in Gboard Settings)
+- **Gestures**:
+  - `Swipe down to hide keyboard (Vuốt xuống ẩn bàn phím)` (GBrams-style fast downward swipe anywhere on the keyboard to dismiss Gboard without triggering key presses)
 - **Compatibility**:
   - Internal `signatureBypassPatch` (automatically applied dependency that bypasses Gboard's internal APK signing certificate check for repackaged/non-root builds)
 

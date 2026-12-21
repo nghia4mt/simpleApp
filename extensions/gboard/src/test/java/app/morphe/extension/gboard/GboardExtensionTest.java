@@ -293,4 +293,32 @@ public class GboardExtensionTest {
         assertNull(HabitLearner.importFromJson(null, "{\"foo\": 123}", false));
         assertEquals(4, HabitLearner.getStats(null).totalWords);
     }
+
+    @Test
+    public void testSwipeDownHideGestureDetection() {
+        float density = 3.0f;
+        // Valid fast downward swipe (100dp down, 10dp sideways in 150ms)
+        assertTrue(app.morphe.extension.gboard.gestures.SwipeDownHideRuntime.shouldTriggerSwipeDown(
+                10f * density, 100f * density, 150L, density, false));
+
+        // Too short (40dp < 80dp)
+        assertFalse(app.morphe.extension.gboard.gestures.SwipeDownHideRuntime.shouldTriggerSwipeDown(
+                0f, 40f * density, 120L, density, false));
+
+        // Too slow / duration too long (500ms > 380ms)
+        assertFalse(app.morphe.extension.gboard.gestures.SwipeDownHideRuntime.shouldTriggerSwipeDown(
+                0f, 120f * density, 500L, density, false));
+
+        // Horizontal/diagonal glide typing (80dp right, 100dp down)
+        assertFalse(app.morphe.extension.gboard.gestures.SwipeDownHideRuntime.shouldTriggerSwipeDown(
+                80f * density, 100f * density, 150L, density, false));
+
+        // Upward swipe
+        assertFalse(app.morphe.extension.gboard.gestures.SwipeDownHideRuntime.shouldTriggerSwipeDown(
+                0f, -120f * density, 150L, density, false));
+
+        // Multi-touch disqualified
+        assertFalse(app.morphe.extension.gboard.gestures.SwipeDownHideRuntime.shouldTriggerSwipeDown(
+                0f, 120f * density, 150L, density, true));
+    }
 }
