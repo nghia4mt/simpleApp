@@ -145,7 +145,10 @@ private fun Fingerprint.channelTabBuilderMethod(): Method =
 private val channelTabBuilderLegacyMethod: Method
     get() = ChannelTabBuilderLegacyFingerprint.channelTabBuilderMethod()
 
-val hideLayoutComponentsPatch = patch {
+val hideLayoutComponentsPatch = patch(
+    name = "Hide layout components",
+    description = "Adds options to hide general layout components."
+) {
     dependsOn(
         lithoFilterPatch,
         settingsPatch,
