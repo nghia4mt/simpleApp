@@ -18,7 +18,12 @@ from pathlib import Path
 
 API_URL = "https://api.deepseek.com/chat/completions"
 MODEL = "deepseek-flash"
-MAX_OUTPUT_CHARS = 16000
+MAX_OUTPUT_CHARS = 8000
+COMMAND_HEAD_CHARS = 1500
+COMMAND_TAIL_CHARS = 6000
+KEEP_RECENT_MESSAGES = 6
+PRUNE_TOOL_THRESHOLD = 350
+PRUNE_TOOL_SUMMARY_CHARS = 300
 
 
 def truncate(text: str, limit: int = MAX_OUTPUT_CHARS) -> str:
@@ -26,6 +31,50 @@ def truncate(text: str, limit: int = MAX_OUTPUT_CHARS) -> str:
         return text
     half = limit // 2
     return f"{text[:half]}\n\n... [truncated {len(text) - limit} chars] ...\n\n{text[-half:]}"
+
+
+def truncate_command_output(text: str, limit: int = MAX_OUTPUT_CHARS) -> str:
+    """Keep exit code + tail (Gradle FAILURE/stacktrace) + small head when oversized."""
+    if len(text) <= limit:
+        return text
+    first_line, _, rest = text.partition("\n")
+    header = first_line if first_line.startswith("Exit code:") else ""
+    body = rest if header else text
+    head = body[:COMMAND_HEAD_CHARS]
+    tail = body[-COMMAND_TAIL_CHARS:] if len(body) > COMMAND_TAIL_CHARS else body
+    omitted = max(0, len(body) - len(head) - len(tail))
+    prefix = f"{header}\n" if header else ""
+    return (
+        f"{prefix}{head}\n\n"
+        f"... [truncated {omitted} chars of command output] ...\n\n"
+        f"{tail}"
+    )
+
+
+def prune_messages(messages: list[dict]) -> list[dict]:
+    """Return a pruned copy for the API request; the original list is never mutated.
+
+    The most recent KEEP_RECENT_MESSAGES messages stay verbatim. Older role=='tool'
+    messages longer than PRUNE_TOOL_THRESHOLD chars are replaced by a short head
+    summary so stale exploration output does not bloat the context window.
+    """
+    if len(messages) <= KEEP_RECENT_MESSAGES:
+        return list(messages)
+    cutoff = len(messages) - KEEP_RECENT_MESSAGES
+    pruned: list[dict] = []
+    for idx, msg in enumerate(messages):
+        if idx < cutoff and msg.get("role") == "tool":
+            content = msg.get("content") or ""
+            if isinstance(content, str) and len(content) > PRUNE_TOOL_THRESHOLD:
+                replaced = dict(msg)
+                replaced["content"] = (
+                    f"[pruned older tool output] {content[:PRUNE_TOOL_SUMMARY_CHARS]}\n"
+                    f"... [{len(content) - PRUNE_TOOL_SUMMARY_CHARS} chars omitted; re-run the tool if needed]"
+                )
+                pruned.append(replaced)
+                continue
+        pruned.append(msg)
+    return pruned
 
 
 def resolve_safe_path(workspace: Path, raw_path: str) -> Path:
@@ -245,7 +294,7 @@ def execute_tool(name: str, args: dict, workspace: Path, api_key: str) -> str:
                 combined += f"--- STDOUT ---\n{proc.stdout}\n"
             if proc.stderr:
                 combined += f"--- STDERR ---\n{proc.stderr}\n"
-            return truncate(combined)
+            return truncate_command_output(combined)
 
         if name == "parallel_deepseek_tasks":
             tasks = args.get("tasks", [])
@@ -299,7 +348,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Autonomous DeepSeek-V4.1-Flash agent loop.")
     parser.add_argument("task", nargs="?", help="Task prompt (or pass via stdin).")
     parser.add_argument("-w", "--workspace", default=os.getcwd(), help="Workspace directory")
-    parser.add_argument("--max-steps", type=int, default=25, help="Max tool-calling iterations")
+    parser.add_argument("--max-steps", type=int, default=14, help="Max tool-calling iterations")
     parser.add_argument("-q", "--quiet", action="store_true", help="Suppress step progress logs on stderr")
     args = parser.parse_args()
 
@@ -323,7 +372,7 @@ def main() -> int:
 
     for step in range(1, args.max_steps + 1):
         try:
-            resp = call_deepseek(api_key, messages, tools=TOOLS)
+            resp = call_deepseek(api_key, prune_messages(messages), tools=TOOLS)
         except urllib.error.HTTPError as e:
             print(f"HTTP {e.code}: {e.read().decode('utf-8', errors='replace')}", file=sys.stderr)
             return 1

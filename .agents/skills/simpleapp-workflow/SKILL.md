@@ -18,17 +18,28 @@ All modules under the repo are in scope: `facebook`, `gboard`, `tiktok`, `youtub
 
 ## 0.5 Execution Mode — Priority 1: Minimal `agy` Quota Mode (Default)
 
-**Priority 1 (default for every task):** run the whole autonomous explore → implement → test → fix loop inside a single offloaded DeepSeek process so `agy` spends **0 quota** during execution and only performs the **Final Code Review** on `git diff` + the real passing test/build output.
+**Priority 1 (default for every task):** run the whole autonomous explore → implement → test → fix loop inside a single offloaded DeepSeek process so `agy` spends **0 quota** during execution.
+
+**Quota split: 80% DeepSeek / 20% `agy`.**
+
+- **20% `agy` (Leader & Final Code Reviewer):**
+  - **(a) Upfront scoping** — before invoking `dsh_agent.py`, pinpoint the exact files, symbols, and a narrow test command (e.g. `./gradlew :extensions:gboard:test --tests '...' --no-daemon`) so DeepSeek does not waste steps searching.
+  - **(b) Final code review** — inspect the `git diff` plus the real passing test/build output; only unblock (e.g. extend `--max-steps` or issue a scoped follow-up) if DeepSeek hits `--max-steps` or the review is not clean.
+- **80% DeepSeek (`dsh_agent.py`)** — runs with default `--max-steps 14` and pruned context (older oversized tool outputs are summarized, recent ~3 tool turns kept verbatim):
+  - Read the scoped files, implement the change.
+  - Run targeted module tests first (e.g. `./gradlew :extensions:gboard:test --no-daemon`, `./gradlew :patches:test --tests '<pattern>' --no-daemon`).
+  - Run the full **Verification Gate (Section 4)** once before returning, then report.
 
 ```bash
-python3 .agents/skills/simpleapp-workflow/scripts/dsh_agent.py -w . '<task>'
+python3 .agents/skills/simpleapp-workflow/scripts/dsh_agent.py -w . '<scoped task: files/symbols + narrow test command>'
 ```
 
 - Runs on `deepseek-flash` (**DeepSeek-V4.1-Flash**) using the vendored copy `.agents/skills/simpleapp-workflow/scripts/dsh_agent.py`.
-- The agent executes the full loop autonomously: explore → plan → implement → run the Verification Gate (Section 4) → fix failures until green → final report.
+- The agent executes the full loop autonomously: explore → plan → implement → targeted module tests → Verification Gate (Section 4) → fix failures until green → final report.
+- Output is capped at 8000 chars per tool result; `run_command` keeps the exit code plus the first 1500 and last 6000 chars (where Gradle `FAILURE`/stacktraces live).
 - It also drives **internal `parallel_deepseek_tasks`** workers for independent read-only analysis/drafting in parallel, replacing the need for `agy` to dispatch the swarm itself.
-- Useful flags: `-w <dir>` (workspace root), `--max-steps <n>` (default 25, raise for larger tasks), `-q` (quiet step logs), or pipe the task via `stdin`.
-- `agy` only: (1) launches the script, (2) reviews `git diff` and the raw passing gate output, (3) issues a scoped follow-up command if the review is not clean. No extra swarm dispatch, no manual `agy` build/git runs during the loop.
+- Useful flags: `-w <dir>` (workspace root), `--max-steps <n>` (default 14, raise for larger tasks), `-q` (quiet step logs), or pipe the task via `stdin`.
+- `agy` only: (1) scopes the task upfront, (2) launches the script, (3) reviews `git diff` and the raw passing gate output, (4) issues a scoped follow-up command if the review is not clean or DeepSeek hit `--max-steps`. No extra swarm dispatch, no manual `agy` build/git runs during the loop.
 - Secrets are **never** hardcoded in the script; it reads `DEEPSEEK_API_KEY` from the environment only.
 
 ### Fallback (when `DEEPSEEK_API_KEY` is unavailable)
