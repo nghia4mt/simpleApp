@@ -1,0 +1,117 @@
+package app.morphe.extension.messenger.settings;
+
+import android.app.Activity;
+import android.content.Context;
+import android.content.ContextWrapper;
+import android.widget.Toast;
+
+import androidx.annotation.Nullable;
+
+import app.morphe.extension.messenger.MarkReadButton;
+import app.morphe.extension.shared.Logger;
+import app.morphe.extension.shared.Utils;
+import app.morphe.extension.shared.settings.BaseSettings;
+import app.morphe.extension.shared.settings.BooleanSetting;
+
+/**
+ * Minimal Messenger settings and runtime hook entry points for simpleApp.
+ */
+@SuppressWarnings("unused")
+public final class Settings extends BaseSettings {
+    private Settings() {
+    }
+
+    // --- 1. Hide ads in chats (enabled by default) ---
+    public static final BooleanSetting HIDE_CHAT_ADS =
+            new BooleanSetting("messenger_hide_chat_ads", true);
+
+    // --- 2. Hide read receipts & Mark as read button (enabled by default) ---
+    public static final BooleanSetting HIDE_READ_RECEIPTS =
+            new BooleanSetting("messenger_hide_read_receipts", true);
+    public static final BooleanSetting MARK_READ_BUTTON =
+            new BooleanSetting("messenger_mark_read_button", true);
+
+    // --- 3. Hide typing indicator (enabled by default) ---
+    public static final BooleanSetting HIDE_TYPING_INDICATOR =
+            new BooleanSetting("messenger_hide_typing_indicator", true);
+
+    /** Returns true when ad banners and promotions in chats should be hidden. */
+    public static boolean hideChatAds() {
+        return HIDE_CHAT_ADS.get();
+    }
+
+    /** Returns true when ad impression and click-to-message entry events should be skipped. */
+    public static boolean stopAdEvents() {
+        return HIDE_CHAT_ADS.get();
+    }
+
+    /**
+     * Suppresses outgoing "Seen" broadcast when opening a chat, while holding the
+     * latest read job so the chat top bar's Mark as read button can send it on demand.
+     */
+    public static boolean hideChatSeen(
+            @Nullable Object session,
+            @Nullable Object thread,
+            @Nullable Object handler,
+            @Nullable String messageId
+    ) {
+        if (MarkReadButton.replaying()) {
+            return false;
+        }
+        if (!HIDE_READ_RECEIPTS.get()) {
+            return false;
+        }
+        MarkReadButton.hold(session, thread, handler, messageId);
+        return true;
+    }
+
+    /** Returns true when outgoing standard typing indicators should be suppressed. */
+    public static boolean hideTyping() {
+        return HIDE_TYPING_INDICATOR.get();
+    }
+
+    /** Clears the outgoing encrypted typing flag while Hide typing indicator is enabled. */
+    public static boolean outgoingTyping(boolean typing) {
+        return !HIDE_TYPING_INDICATOR.get() && typing;
+    }
+
+    /** Opens the in-app settings dialog when long-pressing the Messenger logo in Chats. */
+    public static void logoLongPressed(@Nullable Context context) {
+        Activity activity = resolveActivity(context);
+        if (activity == null) {
+            return;
+        }
+        try {
+            MessengerSettingsUi.show(activity);
+        } catch (Throwable failure) {
+            Logger.printException(() -> "Settings: failed to open Messenger settings", failure);
+            try {
+                Toast.makeText(
+                        activity,
+                        "simpleApp error: " + failure.getClass().getSimpleName() + ": " + failure.getMessage(),
+                        Toast.LENGTH_LONG
+                ).show();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    @Nullable
+    private static Activity resolveActivity(@Nullable Context context) {
+        Context ctx = context;
+        for (int i = 0; i < 10 && ctx instanceof ContextWrapper; i++) {
+            if (ctx instanceof Activity) {
+                Activity found = (Activity) ctx;
+                if (!found.isFinishing() && !found.isDestroyed()) {
+                    return found;
+                }
+            }
+            ctx = ((ContextWrapper) ctx).getBaseContext();
+        }
+        Activity current = Utils.getActivity();
+        if (current != null && !current.isFinishing() && !current.isDestroyed()) {
+            return current;
+        }
+        return null;
+    }
+}

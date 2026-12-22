@@ -74,6 +74,7 @@ object BundleVerifier {
         "extensions/tiktok.mpe",
         "extensions/gboard.mpe",
         "extensions/facebook.mpe",
+        "extensions/messenger.mpe",
         "extensions/shared.mpe",
         "extensions/shared-youtube.mpe",
         "extensions/youtube.mpe",

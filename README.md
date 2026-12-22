@@ -13,6 +13,9 @@ Minimal personal [Morphe](https://morphe.software/) patch bundle for **TikTok** 
 - **Facebook**
   - **Package**: `com.facebook.katana`
   - **Version**: `590.1.0.55.111` (and `589.0.0.103.55`, `.apkm`, Android 11+)
+- **Messenger (Minimal)**
+  - **Package**: `com.facebook.orca` (keeps default manufacturer package name)
+  - **Version**: `590.0.0.61.199` (builds `348023504`, `348023523`, `348023594`, `348023597`, `arm64-v8a` `.apk`, Android 9+)
 - **YouTube (Minimal)**
   - **Package**: `com.google.android.youtube` (keeps original Google package name; no GmsCore/MicroG rename)
   - **Versions**: `20.26.46`, `21.23.492`, `21.28.208`, `21.35.448`, `21.46.524`, `21.47.485`, `21.49.128`
@@ -61,6 +64,17 @@ Minimal personal [Morphe](https://morphe.software/) patch bundle for **TikTok** 
   - `View stories anonymously` (un-seen story viewing: stops Facebook telling the server which stories you saw, so you stay off viewer lists, while stories you watched still show as seen on this device; includes an optional `Mark as seen button` eye toggle in `simpleApp Facebook` settings; enabled by default)
 - **Settings UI**:
   - Minimal `simpleApp Facebook` dialog (long-press the Facebook logo or title bar to toggle features)
+
+### Messenger (Minimal)
+
+- **Ads**:
+  - `Hide ads in chats` (hides ad context banners in business chats, in-chat Quickpromotions, inbox Quickpromotions, and skips ad impression/entry tracking events; enabled by default)
+- **Privacy**:
+  - `Hide read receipts` (suppresses outgoing “Seen” status when opening a chat and adds a native **Mark as read** button in the chat top bar so you can send “Seen” on demand; enabled by default)
+  - `Hide typing indicator` (hides outgoing typing status in both standard and end-to-end encrypted chats; enabled by default)
+- **Original Package Name**: Retains `com.facebook.orca` (no clone/package rename patch).
+- **Settings UI**:
+  - Minimal `simpleApp Messenger` dialog (long-press the Messenger logo at the top of Chats to toggle features)
 
 ### YouTube (Minimal)
 

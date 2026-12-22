@@ -1,0 +1,179 @@
+/*
+ * Adapted from SysAdminDoc/HushMessenger (GPL-3.0).
+ * https://github.com/SysAdminDoc/HushMessenger
+ */
+package app.morphe.patches.messenger.ads
+
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
+import app.morphe.patcher.patch.patch
+import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
+import app.morphe.patcher.util.smali.ExternalLabel
+import app.morphe.patches.messenger.misc.extension.messengerExtensionPatch
+import app.morphe.patches.messenger.misc.settings.messengerSettingsPatch
+import app.morphe.patches.messenger.shared.FB_USER_SESSION
+import app.morphe.patches.messenger.shared.SETTINGS_CLASS
+import app.morphe.patches.messenger.shared.STRING
+import app.morphe.patches.messenger.shared.code
+import app.morphe.patches.messenger.shared.enableMessengerStatus
+import app.morphe.patches.messenger.shared.injectPluginGate
+import app.morphe.patches.messenger.shared.injectSwitch
+import app.morphe.patches.messenger.shared.isPluginGate
+import app.morphe.patches.messenger.shared.jumpTargets
+import app.morphe.patches.messenger.shared.messengerClasses
+import app.morphe.patches.messenger.shared.messengerLog
+import app.morphe.patches.messenger.shared.redexStringTables
+import app.morphe.patches.messenger.shared.ref
+import app.morphe.patches.messenger.shared.stringLiterals
+import app.morphe.patches.shared.compat.AppCompatibilities
+import app.morphe.util.executeBytecode
+import com.android.tools.smali.dexlib2.AccessFlags
+import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.StringReference
+import com.android.tools.smali.dexlib2.iface.reference.TypeReference
+
+private val AD_PLUGIN_ANCHORS = setOf(
+    // Ad context banner shown inside business chats.
+    "com.facebook.messaging.nativepagereply.plugins.adscontextprovider.threadviewbanner.CTMAdsThreadViewBannerImplementation",
+    // Promotions inside chat threads (standard & E2EE/msys).
+    "com.facebook.messaging.quickpromotion.plugins.threadview.QuickpromotionThreadviewKillSwitch",
+    "com.facebook.messaging.quickpromotion.plugins.threadviewmsys.QuickpromotionThreadviewmsysKillSwitch",
+    // Promotions inside the inbox/chat list (standard & E2EE/msys).
+    "com.facebook.messaging.quickpromotion.plugins.threadlist.QuickpromotionThreadlistKillSwitch",
+    "com.facebook.messaging.quickpromotion.plugins.threadlistmsys.QuickpromotionThreadlistmsysKillSwitch",
+)
+
+private const val INBOX_IMPRESSION_TRACKER = "InboxCustomizedImpressionTracker"
+private const val INBOX_VISIBILITY_EVENT = "inbox2_vr"
+private const val REQ_CONTEXT_CLOSE = "Lcom/facebook/fury/context/ReqContext;->close()V"
+private const val AD_ENTRY_ID = "ad_id"
+private const val AD_ENTRY_PAGE = "page_id"
+private const val AD_ENTRY_TOKEN = "ad_impression_client_token"
+
+private fun Method.isAdEntryEvent(): Boolean {
+    if (!AccessFlags.STATIC.isSet(accessFlags) || returnType != "V") return false
+    val params = parameterTypes.map { it.toString() }
+    if (params.size != 6 || params[1] != FB_USER_SESSION || params.drop(2) != List(4) { STRING }) return false
+    val literals = stringLiterals()
+    return AD_ENTRY_ID in literals && (AD_ENTRY_PAGE in literals || AD_ENTRY_TOKEN in literals)
+}
+
+private fun Method.isInboxVisibilityEvent(): Boolean {
+    if (AccessFlags.STATIC.isSet(accessFlags)
+        || returnType != "V"
+        || parameterTypes.size != 2
+        || parameterTypes[1].toString() != "Z"
+    ) return false
+    val literals = stringLiterals()
+    return INBOX_VISIBILITY_EVENT in literals && INBOX_IMPRESSION_TRACKER in literals
+}
+
+private fun MutableMethod.injectInboxVisibilitySkip(): Boolean {
+    val instructions = code()
+    val nameIdx = instructions.indices.singleOrNull {
+        (instructions[it].ref() as? StringReference)?.string == INBOX_VISIBILITY_EVENT
+    } ?: return false
+    val nameReg = (instructions[nameIdx] as? OneRegisterInstruction)?.registerA ?: return false
+    val create = instructions.getOrNull(nameIdx + 1)?.takeIf { it.opcode == Opcode.NEW_INSTANCE } ?: return false
+    val eventReg = (create as OneRegisterInstruction).registerA
+    val eventType = (create.ref() as? TypeReference)?.type ?: return false
+    val init = instructions.getOrNull(nameIdx + 2) as? FiveRegisterInstruction ?: return false
+    if (init.opcode != Opcode.INVOKE_DIRECT
+        || init.ref().toString() != "$eventType-><init>($STRING)V"
+        || init.registerCount != 2
+        || init.registerC != eventReg
+        || init.registerD != nameReg
+    ) return false
+    val submit = (nameIdx + 3 until instructions.size).firstOrNull { i ->
+        val call = instructions[i] as? FiveRegisterInstruction ?: return@firstOrNull false
+        val target = (call as ReferenceInstruction).reference as? MethodReference ?: return@firstOrNull false
+        call.opcode == Opcode.INVOKE_VIRTUAL
+            && target.returnType == "V"
+            && target.parameterTypes.map { it.toString() } == listOf(eventType)
+            && call.registerCount == 2
+            && call.registerD == eventReg
+    } ?: return false
+    val skipped = nameIdx + 1..submit
+    val targets = jumpTargets()
+    if (skipped.any {
+            it in targets
+                || instructions[it] is OffsetInstruction
+                || !instructions[it].opcode.canContinue()
+                || instructions[it].opcode == Opcode.MONITOR_ENTER
+                || instructions[it].opcode == Opcode.MONITOR_EXIT
+        }
+    ) return false
+    val closeRef = instructions.getOrNull(submit + 2)?.ref()?.toString()
+    if (closeRef != REQ_CONTEXT_CLOSE) return false
+
+    addInstructionsWithLabels(
+        nameIdx + 1,
+        """
+        invoke-static {}, $SETTINGS_CLASS->stopAdEvents()Z
+        move-result v$eventReg
+        if-nez v$eventReg, :skip_ad_event
+        """.trimIndent(),
+        ExternalLabel("skip_ad_event", getInstruction(submit + 1)),
+    )
+    return true
+}
+
+val hideChatAdsPatch = patch(
+    name = "Hide ads in chats",
+    description = "Hides ad banners, chat promotions, inbox promotions, and ad impression tracking events in Messenger.",
+    default = true,
+) {
+    dependsOn(messengerExtensionPatch, messengerSettingsPatch)
+    compatibleWith(*AppCompatibilities.messenger())
+
+    executeBytecode {
+        val classes = messengerClasses()
+        val stringTables = redexStringTables(classes)
+        var hookedCount = 0
+
+        for (cls in classes) {
+            for (method in cls.methods) {
+                when {
+                    method.isPluginGate(AD_PLUGIN_ANCHORS, stringTables) -> {
+                        val mutable = mutableClassDefBy(cls.type).methods.first {
+                            it.name == method.name && it.parameterTypes == method.parameterTypes && it.returnType == method.returnType
+                        }
+                        mutable.injectPluginGate("$SETTINGS_CLASS->hideChatAds()Z")
+                        hookedCount++
+                    }
+
+                    method.isAdEntryEvent() -> {
+                        val mutable = mutableClassDefBy(cls.type).methods.first {
+                            it.name == method.name && it.parameterTypes == method.parameterTypes && it.returnType == method.returnType
+                        }
+                        mutable.injectSwitch("$SETTINGS_CLASS->stopAdEvents()Z", "0x0")
+                        hookedCount++
+                    }
+
+                    method.isInboxVisibilityEvent() -> {
+                        val mutable = mutableClassDefBy(cls.type).methods.first {
+                            it.name == method.name && it.parameterTypes == method.parameterTypes && it.returnType == method.returnType
+                        }
+                        if (mutable.injectInboxVisibilitySkip()) {
+                            hookedCount++
+                        } else {
+                            messengerLog.warning("Skipped inbox visibility event hook on ${cls.type}->${method.name}")
+                        }
+                    }
+                }
+            }
+        }
+
+        if (hookedCount > 0) {
+            enableMessengerStatus("hideChatAds")
+        } else {
+            messengerLog.warning("No Messenger chat ad hooks matched this APK build.")
+        }
+    }
+}

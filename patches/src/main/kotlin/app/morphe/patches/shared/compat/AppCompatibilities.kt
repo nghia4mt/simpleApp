@@ -125,11 +125,38 @@ internal object AppCompatibilities {
         ),
     )
 
+    private const val MESSENGER_COLOR = 0x0084FF
+
+    const val MESSENGER_PACKAGE = "com.facebook.orca"
+    const val MESSENGER_TARGET_VERSION = "590.0.0.61.199"
+    const val MESSENGER_TARGET_MIN_SDK = 28
+
+    /** Stock arm64-v8a build version codes for Messenger 590.0.0.61.199. */
+    val MESSENGER_TARGET_VERSION_CODES = listOf(348023504, 348023523, 348023594, 348023597)
+
+    fun messenger(): Array<Compatibility> = arrayOf(
+        Compatibility(
+            name = "Messenger",
+            packageName = MESSENGER_PACKAGE,
+            apkFileType = ApkFileType.APK,
+            appIconColor = MESSENGER_COLOR,
+            signatures = setOf(FACEBOOK_SIGNER_SHA256, META_ROTATED_SIGNER_SHA256),
+            targets = listOf(
+                AppTarget(
+                    version = MESSENGER_TARGET_VERSION,
+                    minSdk = MESSENGER_TARGET_MIN_SDK,
+                    description = "Stock builds ${MESSENGER_TARGET_VERSION_CODES.joinToString(", ")} (arm64-v8a)",
+                ),
+            ),
+        ),
+    )
+
     /** Every app the bundle declares, for the checks that cover all of them. */
     fun youtube(): Array<Compatibility> = arrayOf(
         app.morphe.patches.youtube.shared.Constants.COMPATIBILITY_YOUTUBE,
     )
 
     /** Every app the bundle declares, for the checks that cover all of them. */
-    fun declared(): List<Compatibility> = tiktok().toList() + gboard().toList() + facebook().toList() + youtube().toList()
+    fun declared(): List<Compatibility> =
+        tiktok().toList() + gboard().toList() + facebook().toList() + messenger().toList() + youtube().toList()
 }
