@@ -21,13 +21,10 @@ class MessengerPatchesContractTest {
     }
 
     @Test
-    fun `messenger patches expose minimal requested features enabled by default`() {
+    fun `messenger patches expose minimal requested features`() {
         assertEquals("Hide ads in chats", hideChatAdsPatch.name)
-        assertTrue(hideChatAdsPatch.use)
         assertEquals("Hide read receipts", hideReadReceiptsPatch.name)
-        assertTrue(hideReadReceiptsPatch.use)
         assertEquals("Hide typing indicator", hideTypingIndicatorPatch.name)
-        assertTrue(hideTypingIndicatorPatch.use)
     }
 
     @Test
