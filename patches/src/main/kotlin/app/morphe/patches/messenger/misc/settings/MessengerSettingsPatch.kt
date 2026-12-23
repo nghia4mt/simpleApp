@@ -11,7 +11,7 @@ import app.morphe.patches.messenger.misc.resignedtrust.fbnsSignersPatch
 import app.morphe.patches.messenger.misc.resignedtrust.ownSignersPatch
 import app.morphe.patches.messenger.shared.CONTEXT
 import app.morphe.patches.messenger.shared.FB_USER_SESSION
-import app.morphe.patches.messenger.shared.SETTINGS_CLASS
+import app.morphe.patches.messenger.shared.HOOKS_CLASS
 import app.morphe.patches.messenger.shared.code
 import app.morphe.patches.messenger.shared.messengerClasses
 import app.morphe.patches.messenger.shared.messengerLog
@@ -89,7 +89,7 @@ internal val messengerSettingsPatch = patch {
                     it.name == target.name && it.parameterTypes == target.parameterTypes && it.returnType == target.returnType
                 }
                 val exit = mutable.logoLongPressIndex()
-                mutable.addInstructions(exit, "invoke-static/range {p1 .. p1}, $SETTINGS_CLASS->logoLongPressed($CONTEXT)V")
+                mutable.addInstructions(exit, "invoke-static/range {p1 .. p1}, $HOOKS_CLASS->logoLongPressed($CONTEXT)V")
             } catch (e: PatchException) {
                 messengerLog.warning("Skipped logo long-press hook on ${target.definingClass}->${target.name}: ${e.message}")
             }

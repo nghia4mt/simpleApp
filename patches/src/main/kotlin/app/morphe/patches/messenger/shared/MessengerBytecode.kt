@@ -34,6 +34,7 @@ import com.android.tools.smali.dexlib2.iface.value.StringEncodedValue
 import java.util.logging.Logger
 
 internal const val EXTENSION_PACKAGE = "Lapp/morphe/extension/messenger"
+internal const val HOOKS_CLASS = "$EXTENSION_PACKAGE/MessengerHooks;"
 internal const val SETTINGS_CLASS = "$EXTENSION_PACKAGE/settings/Settings;"
 internal const val SETTINGS_STATUS_CLASS = "$EXTENSION_PACKAGE/settings/SettingsStatus;"
 internal const val FB_USER_SESSION = "Lcom/facebook/auth/usersession/FbUserSession;"

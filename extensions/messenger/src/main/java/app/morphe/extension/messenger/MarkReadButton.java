@@ -92,7 +92,14 @@ public final class MarkReadButton {
 
     /** Returns true when both Hide read receipts and Mark as read button are active. */
     public static boolean shown() {
-        return Settings.HIDE_READ_RECEIPTS.get() && Settings.MARK_READ_BUTTON.get();
+        if (!Utils.isContextSet()) {
+            return true;
+        }
+        try {
+            return Settings.HIDE_READ_RECEIPTS.get() && Settings.MARK_READ_BUTTON.get();
+        } catch (Throwable ignored) {
+            return true;
+        }
     }
 
     /** True while a button tap is replaying the held Seen so the hook lets it through once. */
@@ -107,8 +114,16 @@ public final class MarkReadButton {
             @Nullable Object handler,
             @Nullable String messageId
     ) {
-        if (session == null || thread == null || handler == null || !Settings.HIDE_READ_RECEIPTS.get()) {
+        if (session == null || thread == null || handler == null) {
             return;
+        }
+        if (Utils.isContextSet()) {
+            try {
+                if (!Settings.HIDE_READ_RECEIPTS.get()) {
+                    return;
+                }
+            } catch (Throwable ignored) {
+            }
         }
         synchronized (held) {
             held.put(thread, new HeldSeen(session, handler, messageId));

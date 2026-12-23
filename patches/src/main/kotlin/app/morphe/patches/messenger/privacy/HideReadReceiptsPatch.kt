@@ -17,7 +17,7 @@ import app.morphe.patches.messenger.misc.settings.messengerSettingsPatch
 import app.morphe.patches.messenger.shared.EXTENSION_PACKAGE
 import app.morphe.patches.messenger.shared.FB_USER_SESSION
 import app.morphe.patches.messenger.shared.IMMUTABLE_LIST
-import app.morphe.patches.messenger.shared.SETTINGS_CLASS
+import app.morphe.patches.messenger.shared.HOOKS_CLASS
 import app.morphe.patches.messenger.shared.STRING
 import app.morphe.patches.messenger.shared.THREAD_KEY_TYPE
 import app.morphe.patches.messenger.shared.args
@@ -454,7 +454,7 @@ val hideReadReceiptsPatch = patch(
                     0,
                     """
                     iget-object v0, p1, $threadField
-                    invoke-static {p0, v0, p1, p2}, $SETTINGS_CLASS->hideChatSeen(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;$STRING)Z
+                    invoke-static {p0, v0, p1, p2}, $HOOKS_CLASS->hideChatSeen(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;$STRING)Z
                     move-result v0
                     if-eqz v0, :stock_read
                     return-void

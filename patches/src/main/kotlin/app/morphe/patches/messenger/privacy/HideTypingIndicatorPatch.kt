@@ -8,7 +8,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.patch
 import app.morphe.patches.messenger.misc.extension.messengerExtensionPatch
 import app.morphe.patches.messenger.misc.settings.messengerSettingsPatch
-import app.morphe.patches.messenger.shared.SETTINGS_CLASS
+import app.morphe.patches.messenger.shared.HOOKS_CLASS
 import app.morphe.patches.messenger.shared.STRING
 import app.morphe.patches.messenger.shared.canInjectSwitch
 import app.morphe.patches.messenger.shared.enableMessengerStatus
@@ -55,7 +55,7 @@ val hideTypingIndicatorPatch = patch(
                         it.name == method.name && it.parameterTypes == method.parameterTypes && it.returnType == method.returnType
                     }
                     if (mutable.canInjectSwitch()) {
-                        mutable.injectSwitch("$SETTINGS_CLASS->hideTyping()Z")
+                        mutable.injectSwitch("$HOOKS_CLASS->hideTyping()Z")
                         hookedCount++
                     } else {
                         messengerLog.warning("Skipped standard typing indicator hook on ${cls.type}->${method.name}: insufficient scratch registers")
@@ -70,7 +70,7 @@ val hideTypingIndicatorPatch = patch(
                         mutable.addInstructions(
                             0,
                             """
-                            invoke-static {v$typingReg}, $SETTINGS_CLASS->outgoingTyping(Z)Z
+                            invoke-static {v$typingReg}, $HOOKS_CLASS->outgoingTyping(Z)Z
                             move-result v$typingReg
                             """.trimIndent(),
                         )

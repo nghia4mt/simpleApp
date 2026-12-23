@@ -1,0 +1,150 @@
+package app.morphe.extension.messenger;
+
+import android.app.Activity;
+import android.content.Context;
+import android.content.ContextWrapper;
+import android.widget.Toast;
+
+import androidx.annotation.Nullable;
+
+import app.morphe.extension.messenger.settings.MessengerSettingsUi;
+import app.morphe.extension.messenger.settings.Settings;
+import app.morphe.extension.shared.Logger;
+import app.morphe.extension.shared.Utils;
+
+/**
+ * Lightweight, BaseSettings-free entry points for all Messenger bytecode hooks.
+ * <p>
+ * Intentionally does NOT extend {@code BaseSettings} and holds NO {@code Setting} static fields.
+ * Calling {@link #initContext(Context)} or any hook before {@code Utils.setContext(Context)}
+ * completes will never trigger {@code BaseSettings.<clinit>()} prematurely (which otherwise throws
+ * {@code ExceptionInInitializerError} / {@code NullPointerException} in {@code SharedPrefCategory}).
+ */
+@SuppressWarnings("unused")
+public final class MessengerHooks {
+    private MessengerHooks() {
+    }
+
+    /**
+     * Initializes the shared extension context during Messenger startup.
+     * Safe to invoke before {@code BaseSettings} is loaded and in secondary processes.
+     */
+    public static void initContext(@Nullable Context context) {
+        if (context == null) {
+            return;
+        }
+        try {
+            Utils.setContext(context);
+        } catch (Throwable failure) {
+            Logger.printException(() -> "MessengerHooks: failed to initialize Messenger context", failure);
+        }
+    }
+
+    /** Returns true when ad banners and promotions in chats should be hidden. */
+    public static boolean hideChatAds() {
+        if (!Utils.isContextSet()) {
+            return true;
+        }
+        try {
+            return Settings.HIDE_CHAT_ADS.get();
+        } catch (Throwable failure) {
+            return true;
+        }
+    }
+
+    /** Returns true when ad impression and click-to-message entry events should be skipped. */
+    public static boolean stopAdEvents() {
+        return hideChatAds();
+    }
+
+    /**
+     * Suppresses outgoing "Seen" broadcast when opening a chat, while holding the
+     * latest read job so the chat top bar's Mark as read button can send it on demand.
+     */
+    public static boolean hideChatSeen(
+            @Nullable Object session,
+            @Nullable Object thread,
+            @Nullable Object handler,
+            @Nullable String messageId
+    ) {
+        if (MarkReadButton.replaying()) {
+            return false;
+        }
+        boolean enabled = true;
+        if (Utils.isContextSet()) {
+            try {
+                enabled = Settings.HIDE_READ_RECEIPTS.get();
+            } catch (Throwable ignored) {
+                enabled = true;
+            }
+        }
+        if (!enabled) {
+            return false;
+        }
+        try {
+            MarkReadButton.hold(session, thread, handler, messageId);
+        } catch (Throwable ignored) {
+        }
+        return true;
+    }
+
+    /** Returns true when outgoing standard typing indicators should be suppressed. */
+    public static boolean hideTyping() {
+        if (!Utils.isContextSet()) {
+            return true;
+        }
+        try {
+            return Settings.HIDE_TYPING_INDICATOR.get();
+        } catch (Throwable failure) {
+            return true;
+        }
+    }
+
+    /** Clears the outgoing encrypted typing flag while Hide typing indicator is enabled. */
+    public static boolean outgoingTyping(boolean typing) {
+        return !hideTyping() && typing;
+    }
+
+    /** Opens the in-app settings dialog when long-pressing the Messenger logo in Chats. */
+    public static void logoLongPressed(@Nullable Context context) {
+        if (!Utils.isContextSet() && context != null) {
+            initContext(context.getApplicationContext() != null ? context.getApplicationContext() : context);
+        }
+        Activity activity = resolveActivity(context);
+        if (activity == null) {
+            return;
+        }
+        try {
+            MessengerSettingsUi.show(activity);
+        } catch (Throwable failure) {
+            Logger.printException(() -> "MessengerHooks: failed to open Messenger settings", failure);
+            try {
+                Toast.makeText(
+                        activity,
+                        "simpleApp error: " + failure.getClass().getSimpleName() + ": " + failure.getMessage(),
+                        Toast.LENGTH_LONG
+                ).show();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    @Nullable
+    private static Activity resolveActivity(@Nullable Context context) {
+        Context ctx = context;
+        for (int i = 0; i < 10 && ctx instanceof ContextWrapper; i++) {
+            if (ctx instanceof Activity) {
+                Activity found = (Activity) ctx;
+                if (!found.isFinishing() && !found.isDestroyed()) {
+                    return found;
+                }
+            }
+            ctx = ((ContextWrapper) ctx).getBaseContext();
+        }
+        Activity current = Utils.getActivity();
+        if (current != null && !current.isFinishing() && !current.isDestroyed()) {
+            return current;
+        }
+        return null;
+    }
+}

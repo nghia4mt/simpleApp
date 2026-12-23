@@ -12,7 +12,7 @@ import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patches.messenger.misc.extension.messengerExtensionPatch
 import app.morphe.patches.messenger.misc.settings.messengerSettingsPatch
 import app.morphe.patches.messenger.shared.FB_USER_SESSION
-import app.morphe.patches.messenger.shared.SETTINGS_CLASS
+import app.morphe.patches.messenger.shared.HOOKS_CLASS
 import app.morphe.patches.messenger.shared.STRING
 import app.morphe.patches.messenger.shared.branchTarget
 import app.morphe.patches.messenger.shared.canInjectSwitch
@@ -187,7 +187,7 @@ private fun MutableMethod.injectInboxVisibilitySkip(): Boolean {
     addInstructionsWithLabels(
         nameIdx + 1,
         """
-        invoke-static {}, $SETTINGS_CLASS->stopAdEvents()Z
+        invoke-static {}, $HOOKS_CLASS->stopAdEvents()Z
         move-result v$eventReg
         if-nez v$eventReg, :skip_ad_event
         """.trimIndent(),
@@ -216,7 +216,7 @@ val hideChatAdsPatch = patch(
                         val mutable = mutableClassDefBy(cls.type).methods.first {
                             it.name == method.name && it.parameterTypes == method.parameterTypes && it.returnType == method.returnType
                         }
-                        if (mutable.injectPluginGate("$SETTINGS_CLASS->hideChatAds()Z")) {
+                        if (mutable.injectPluginGate("$HOOKS_CLASS->hideChatAds()Z")) {
                             hookedCount++
                         }
                     }
@@ -226,7 +226,7 @@ val hideChatAdsPatch = patch(
                             it.name == method.name && it.parameterTypes == method.parameterTypes && it.returnType == method.returnType
                         }
                         if (mutable.canInjectSwitch()) {
-                            mutable.injectSwitch("$SETTINGS_CLASS->stopAdEvents()Z", "0x0")
+                            mutable.injectSwitch("$HOOKS_CLASS->stopAdEvents()Z", "0x0")
                             hookedCount++
                         } else {
                             messengerLog.warning("Skipped ad entry event hook on ${cls.type}->${method.name}: insufficient scratch registers")

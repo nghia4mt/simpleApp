@@ -4,7 +4,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.patch
-import app.morphe.patches.messenger.shared.SETTINGS_CLASS
+import app.morphe.patches.messenger.shared.HOOKS_CLASS
 import app.morphe.patches.shared.misc.extension.sharedExtensionPatch
 import app.morphe.util.executeBytecode
 import app.morphe.util.superclassChain
@@ -60,7 +60,7 @@ val messengerExtensionPatch = patch {
             val insertIndex = if (superOnCreateIdx >= 0) superOnCreateIdx + 1 else 0
             declaring.addInstruction(
                 insertIndex,
-                "invoke-static/range { p0 .. p0 }, $SETTINGS_CLASS->initContext(Landroid/content/Context;)V",
+                "invoke-static/range { p0 .. p0 }, $HOOKS_CLASS->initContext(Landroid/content/Context;)V",
             )
         }
     }
