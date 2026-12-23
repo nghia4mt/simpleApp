@@ -213,6 +213,18 @@ public final class MessengerHooks {
         }
     }
 
+    /** Returns true when the Meta AI button beside the Chats search box should be hidden. */
+    public static boolean hideMetaAiButton() {
+        if (!Utils.isContextSet()) {
+            return true;
+        }
+        try {
+            return Settings.HIDE_META_AI_BUTTON.get();
+        } catch (Throwable failure) {
+            return true;
+        }
+    }
+
     /**
      * Returns true when the given unit type, section key, or identifier belongs to the
      * People You May Know family and must be dropped while the setting is enabled.

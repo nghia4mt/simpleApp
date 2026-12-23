@@ -36,4 +36,8 @@ public final class SettingsStatus {
     public static boolean hidePeopleYouMayKnow() {
         return false;
     }
+
+    public static boolean hideMetaAiButton() {
+        return false;
+    }
 }

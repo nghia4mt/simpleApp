@@ -136,6 +136,7 @@ public class MessengerExtensionTest {
         assertFalse(SettingsStatus.allowScreenshots());
         assertFalse(SettingsStatus.appearOffline());
         assertFalse(SettingsStatus.hidePeopleYouMayKnow());
+        assertFalse(SettingsStatus.hideMetaAiButton());
     }
 
     @Test
@@ -147,6 +148,7 @@ public class MessengerExtensionTest {
         assertTrue(Settings.ALLOW_SCREENSHOTS.defaultValue);
         assertTrue(Settings.APPEAR_OFFLINE.defaultValue);
         assertTrue(Settings.HIDE_PEOPLE_YOU_MAY_KNOW.defaultValue);
+        assertTrue(Settings.HIDE_META_AI_BUTTON.defaultValue);
         assertTrue(Settings.hideChatAds());
         assertTrue(Settings.hideTyping());
         assertFalse(Settings.outgoingTyping(true));
@@ -205,6 +207,24 @@ public class MessengerExtensionTest {
         assertTrue(MessengerHooks.hidePeopleYouMayKnow());
         assertNull(MessengerHooks.filterSuggestionUnit(unit, "people_you_may_know"));
         assertEquals(Settings.HIDDEN_PYMK_IDENTIFIER, MessengerHooks.filterPymkIdentifier("pymk"));
+    }
+
+    @Test
+    public void hideMetaAiButtonIsEnabledByDefaultAndCanBeToggledOff() {
+        try {
+            assertTrue(Settings.HIDE_META_AI_BUTTON.get());
+            assertTrue(Settings.hideMetaAiButton());
+            assertTrue(MessengerHooks.hideMetaAiButton());
+
+            // Turning the setting off restores the stock Meta AI button.
+            assertTrue(Settings.HIDE_META_AI_BUTTON.save(false));
+            assertFalse(Settings.hideMetaAiButton());
+            assertFalse(MessengerHooks.hideMetaAiButton());
+        } finally {
+            Settings.HIDE_META_AI_BUTTON.save(true);
+        }
+        assertTrue(Settings.hideMetaAiButton());
+        assertTrue(MessengerHooks.hideMetaAiButton());
     }
 
     @Test

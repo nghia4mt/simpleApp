@@ -92,7 +92,8 @@ public final class MessengerSettingsUi {
 
         if (SettingsStatus.hideReadReceipts() || SettingsStatus.markReadButton()
                 || SettingsStatus.hideTypingIndicator() || SettingsStatus.allowScreenshots()
-                || SettingsStatus.appearOffline() || SettingsStatus.hidePeopleYouMayKnow()) {
+                || SettingsStatus.appearOffline() || SettingsStatus.hidePeopleYouMayKnow()
+                || SettingsStatus.hideMetaAiButton()) {
             LinearLayout privacyCard = section(activity, p, container, "Quyền riêng tư", density);
             if (SettingsStatus.hideReadReceipts()) {
                 addToggle(activity, p, privacyCard, refreshers, "👁️",
@@ -129,6 +130,12 @@ public final class MessengerSettingsUi {
                         "Ẩn Gợi ý kết bạn (People You May Know)",
                         "Không hiển thị thẻ gợi ý kết bạn trong Messenger",
                         Settings.HIDE_PEOPLE_YOU_MAY_KNOW);
+            }
+            if (SettingsStatus.hideMetaAiButton()) {
+                addToggle(activity, p, privacyCard, refreshers, "🤖",
+                        "Ẩn nút Meta AI",
+                        "Không hiển thị nút Meta AI cạnh ô tìm kiếm ở đầu mục Đoạn chat",
+                        Settings.HIDE_META_AI_BUTTON);
             }
         }
 

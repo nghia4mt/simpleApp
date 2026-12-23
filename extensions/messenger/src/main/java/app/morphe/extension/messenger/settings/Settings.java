@@ -50,6 +50,10 @@ public final class Settings extends BaseSettings {
     public static final BooleanSetting HIDE_PEOPLE_YOU_MAY_KNOW =
             new BooleanSetting("messenger_hide_people_you_may_know", true);
 
+    // --- 7. Hide Meta AI button (enabled by default) ---
+    public static final BooleanSetting HIDE_META_AI_BUTTON =
+            new BooleanSetting("messenger_hide_meta_ai_button", true);
+
     /** Replacement handed back while a People You May Know identifier is filtered out. */
     public static final String HIDDEN_PYMK_IDENTIFIER = "__morphe_hidden_people_you_may_know__";
 
@@ -189,6 +193,11 @@ public final class Settings extends BaseSettings {
     /** Returns true when People You May Know suggestion units should be hidden. */
     public static boolean hidePeopleYouMayKnow() {
         return HIDE_PEOPLE_YOU_MAY_KNOW.get();
+    }
+
+    /** Returns true when the Meta AI button beside the Chats search box should be hidden. */
+    public static boolean hideMetaAiButton() {
+        return HIDE_META_AI_BUTTON.get();
     }
 
     /**
