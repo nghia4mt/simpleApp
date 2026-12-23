@@ -64,7 +64,9 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: gradle
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Make gradlew executable
         run: chmod +x gradlew
@@ -77,7 +79,7 @@ jobs:
         run: |
           for attempt in 1 2 3; do
             echo "=== Attempt $attempt: unit tests + build ==="
-            if ./gradlew :extensions:facebook:test :extensions:gboard:test :extensions:messenger:test :patches:test :patches:buildAndroid \
+            if ./gradlew :extensions:facebook:testReleaseUnitTest :extensions:gboard:testReleaseUnitTest :extensions:messenger:testReleaseUnitTest :patches:test :patches:buildAndroid \
               --no-daemon \
               -Pgpr.user="${{ github.actor }}" \
               -Pgpr.key="${{ secrets.GITHUB_TOKEN }}"; then
@@ -173,21 +175,9 @@ jobs:
           path: patches/build/libs/*.mpp
           if-no-files-found: error
 
-  publish:
-    name: Publish GitHub Release
-    needs: test-worker
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Download verified .mpp artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: simpleApp-patches
-          path: release-assets
-
       - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v3
         with:
-          files: release-assets/*.mpp
+          files: patches/build/libs/*.mpp
           generate_release_notes: true
