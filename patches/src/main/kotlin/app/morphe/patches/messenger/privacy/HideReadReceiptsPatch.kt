@@ -37,6 +37,7 @@ import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
@@ -433,6 +434,37 @@ private fun BytecodePatchContext.hookMarkReadButton(classes: List<ClassDef>): Bo
 }
 
 /**
+ * Callee markers for logging, debug and string helper calls that may receive the session/handler
+ * register before the real outgoing broadcast call does and must never be mistaken for it.
+ */
+private val NOISE_CALLEE_HINTS = listOf(
+    "StringBuilder",
+    "BLog",
+    "Log",
+    "Systrace",
+    "QuickPerformanceLogger",
+    "Objects",
+    "Preconditions",
+)
+
+/** Returns true when the invoke at this instruction targets a logging/debug/string helper. */
+private fun isNoiseCall(insn: Instruction): Boolean {
+    val ref = insn.ref() as? MethodReference ?: return true
+    val callee = "${ref.definingClass}->${ref.name}"
+    return NOISE_CALLEE_HINTS.any { callee.contains(it) }
+}
+
+/**
+ * Resolves the register for a parameter slot of [method], or null when the method has no such
+ * parameter or the resolved register is outside the method's register frame.
+ */
+private fun safeParameterRegister(method: MutableMethod, slot: Int): Int? {
+    val registerCount = method.implementation?.registerCount ?: return null
+    val register = runCatching { method.parameterRegister(slot) }.getOrNull() ?: return null
+    return register.takeIf { it in 0 until registerCount }
+}
+
+/**
  * Skips only the outgoing "Seen" broadcast of the chat seen job. The rest of the method keeps
  * running, so Messenger still clears the local unread state when a chat is opened.
  */
@@ -440,16 +472,25 @@ private fun hookSeenBroadcast(mutable: MutableMethod): Boolean {
     val code = mutable.code()
     val trace = code.indexOfFirst { (it.ref() as? StringReference)?.string == CHAT_SEEN_TRACE }
     if (trace < 0) return false
-    val sessionReg = mutable.parameterRegister(0)
+    // The outgoing broadcast call does not always take the session register directly: on newer
+    // builds it receives the handler (p1) or the message id (p2) instead, or is wrapped in a helper.
+    val candidateRegisters = (0..2)
+        .mapNotNull { slot -> safeParameterRegister(mutable, slot) }
+        .toSet()
     val sendIndex = (trace + 1 until code.size).firstOrNull { index ->
         val insn = code[index]
-        insn.opcode.name.startsWith("invoke") && sessionReg in insn.args()
+        insn.opcode.name.startsWith("invoke") &&
+            insn.args().any { it in candidateRegisters } &&
+            !isNoiseCall(insn)
     }
 
-    // No outgoing broadcast call matched this build; stop right where the send is traced.
+    // Never abort the whole seen job here: when the outgoing call cannot be located the rest of
+    // the method must keep running so Messenger still clears the local unread state.
     if (sendIndex == null) {
-        mutable.addInstructions(trace, "return-void")
-        return true
+        messengerLog.warning(
+            "Skipped chat seen broadcast hook on ${mutable.definingClass}->${mutable.name}: no outgoing broadcast call found",
+        )
+        return false
     }
 
     val locals = mutable.localRegisterCount()
