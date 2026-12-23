@@ -5,6 +5,7 @@
 package app.morphe.patches.messenger.privacy
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.mutableClassDefByOrNull
 import app.morphe.patcher.patch.patch
@@ -24,6 +25,7 @@ import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.util.executeBytecode
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
+import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 private const val WINDOW = "Landroid/view/Window;"
@@ -55,6 +57,8 @@ private enum class ScreenshotHook(val reference: String, val returnsValue: Boole
 }
 
 private data class ScreenshotCall(val hook: ScreenshotHook, val registers: List<Int>)
+
+private data class ScreenshotSite(val index: Int, val instruction: Instruction, val call: ScreenshotCall)
 
 /**
  * Returns the FLAG_SECURE related call this instruction performs, if any.
@@ -94,6 +98,27 @@ private fun MutableMethod.hookSmali(hook: ScreenshotHook, register: Int): String
     return if (hook.returnsValue) "$invoke\nmove-result v$register" else invoke
 }
 
+/**
+ * Rebuilds the Smali of an {@code invoke-*} instruction.
+ *
+ * Branch labels stay attached to the instruction they point at, so a hooked call that is a branch
+ * target can't simply get instructions prepended to it. It is re-emitted instead, right after the
+ * hook and behind a {@code nop} that keeps the label in place.
+ */
+private fun Instruction.invokeSmali(): String {
+    val reference = ref() as? MethodReference
+        ?: throw PatchException("$opcode is not a method call")
+    val range = this is RegisterRangeInstruction
+    val name = opcode.name.removeSuffix("/range").let { if (range) "$it/range" else it }
+    val registers = args()
+    val registerList = when {
+        registers.isEmpty() -> "{}"
+        range -> "{v${registers.first()} .. v${registers.last()}}"
+        else -> registers.joinToString(", ", "{", "}") { "v$it" }
+    }
+    return "$name $registerList, $reference"
+}
+
 val allowScreenshotsPatch = patch(
     name = "Allow screenshots",
     description = "Removes FLAG_SECURE window protection so screenshots and screen recording work in " +
@@ -114,12 +139,7 @@ val allowScreenshotsPatch = patch(
                 val targets = method.jumpTargets()
                 val sites = method.code().withIndex().mapNotNull { (index, insn) ->
                     val call = insn.screenshotCall() ?: return@mapNotNull null
-                    if (index in targets) {
-                        messengerLog.warning("Skipped screenshot hook at branch target of ${method.hookId()}")
-                        null
-                    } else {
-                        index to call
-                    }
+                    ScreenshotSite(index, insn, call)
                 }
                 if (sites.isEmpty()) continue
 
@@ -130,15 +150,22 @@ val allowScreenshotsPatch = patch(
                 } ?: continue
 
                 // Highest index first so earlier insertion points stay valid.
-                for ((index, call) in sites.sortedByDescending { it.first }) {
+                for (site in sites.sortedByDescending { it.index }) {
+                    val hook = site.call.registers.joinToString("\n") { mutable.hookSmali(site.call.hook, it) }
                     try {
-                        mutable.addInstructions(
-                            index,
-                            call.registers.joinToString("\n") { mutable.hookSmali(call.hook, it) },
-                        )
+                        if (site.index in targets) {
+                            // The label stays on the `nop`, which falls through into the hook and the
+                            // re-emitted original call.
+                            mutable.addInstructions(site.index + 1, "$hook\n${site.instruction.invokeSmali()}")
+                            mutable.replaceInstruction(site.index, "nop")
+                        } else {
+                            mutable.addInstructions(site.index, hook)
+                        }
                         hookedCount++
                     } catch (e: PatchException) {
-                        messengerLog.warning("Skipped screenshot hook on ${method.hookId()}[$index]: ${e.message}")
+                        messengerLog.warning(
+                            "Skipped screenshot hook on ${method.hookId()}[${site.index}]: ${e.message}",
+                        )
                     }
                 }
             }
