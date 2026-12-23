@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-22T17:10:31",
-  "description": "simpleApp v1.0.21 - Add minimal Messenger patches (com.facebook.orca 590.0.0.61.199): hide ads in chats, hide read receipts with Mark as read button, hide typing indicator (default package name). Includes Facebook minimal, Gboard, YouTube minimal & TikTok 48.2.1. Signed with MorpheSig1 Ed25519.",
-  "download_url": "https://github.com/nghia4mt/simpleApp/releases/download/v1.0.21/patches-1.0.21.mpp",
+  "created_at": "2026-12-23T00:14:00",
+  "description": "simpleApp v1.0.22 - Fix Messenger launch crash (com.facebook.orca 590.0.0.61.199): restore re-signed Meta certificate trust (own & FBNS signers), guard injected register bounds against VerifyError, and add safe early Settings context initialization. Includes Facebook minimal, Gboard, YouTube minimal & TikTok 48.2.1. Signed with MorpheSig1 Ed25519.",
+  "download_url": "https://github.com/nghia4mt/simpleApp/releases/download/v1.0.22/patches-1.0.22.mpp",
   "signature_download_url": "",
-  "version": "1.0.21",
+  "version": "1.0.22",
   "public_key": "jaYdG5ooQJe2tDVqN8BzqrhGA/jp0izOB2du1vOSGME="
 }
