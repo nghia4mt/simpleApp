@@ -28,4 +28,8 @@ public final class SettingsStatus {
     public static boolean allowScreenshots() {
         return false;
     }
+
+    public static boolean appearOffline() {
+        return false;
+    }
 }

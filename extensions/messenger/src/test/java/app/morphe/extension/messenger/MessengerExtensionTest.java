@@ -2,6 +2,7 @@ package app.morphe.extension.messenger;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -131,6 +132,7 @@ public class MessengerExtensionTest {
         assertFalse(SettingsStatus.markReadButton());
         assertFalse(SettingsStatus.hideTypingIndicator());
         assertFalse(SettingsStatus.allowScreenshots());
+        assertFalse(SettingsStatus.appearOffline());
     }
 
     @Test
@@ -140,9 +142,57 @@ public class MessengerExtensionTest {
         assertTrue(Settings.MARK_READ_BUTTON.defaultValue);
         assertTrue(Settings.HIDE_TYPING_INDICATOR.defaultValue);
         assertTrue(Settings.ALLOW_SCREENSHOTS.defaultValue);
+        assertTrue(Settings.APPEAR_OFFLINE.defaultValue);
         assertTrue(Settings.hideChatAds());
         assertTrue(Settings.hideTyping());
         assertFalse(Settings.outgoingTyping(true));
+    }
+
+    @Test
+    public void appearOfflineSuppressesPresenceReportingAndCanBeToggledOff() {
+        try {
+            assertTrue(Settings.APPEAR_OFFLINE.get());
+            assertTrue(Settings.appearOffline());
+            assertTrue(MessengerHooks.appearOffline());
+
+            // Active/online flags are forced to false while Appear offline is enabled.
+            assertFalse(Settings.shouldReportOnline(true));
+            assertFalse(MessengerHooks.shouldReportOnline(true));
+            assertFalse(Settings.shouldReportOnline(false));
+            assertFalse(Settings.isPresenceActive(true));
+            assertFalse(MessengerHooks.isPresenceActive(true));
+            assertTrue(MessengerHooks.suppressActiveStatus(true));
+            assertFalse(MessengerHooks.suppressActiveStatus(false));
+
+            // Presence topics are dropped, unrelated topics pass through.
+            assertNull(Settings.filterPresenceTopic("/t_p"));
+            assertNull(MessengerHooks.filterPresenceTopic("/t_p"));
+            assertNull(Settings.filterPresenceTopic("/orca_presence/topic"));
+            assertNull(MessengerHooks.filterPresenceTopic("/orca_presence/topic"));
+            assertNull(MessengerHooks.filterPresenceTopic("presence_state"));
+            assertNull(MessengerHooks.filterPresenceTopic("active_status"));
+            assertEquals("/messaging/thread", Settings.filterPresenceTopic("/messaging/thread"));
+            assertEquals("/messaging/thread", MessengerHooks.filterPresenceTopic("/messaging/thread"));
+            assertNull(Settings.filterPresenceTopic(null));
+            assertNull(MessengerHooks.filterPresenceTopic(null));
+
+            assertTrue(Settings.APPEAR_OFFLINE.save(false));
+            assertFalse(Settings.appearOffline());
+            assertFalse(MessengerHooks.appearOffline());
+            assertTrue(Settings.shouldReportOnline(true));
+            assertTrue(MessengerHooks.shouldReportOnline(true));
+            assertFalse(MessengerHooks.shouldReportOnline(false));
+            assertTrue(Settings.isPresenceActive(true));
+            assertTrue(MessengerHooks.isPresenceActive(true));
+            assertFalse(MessengerHooks.suppressActiveStatus(true));
+            assertEquals("/t_p", Settings.filterPresenceTopic("/t_p"));
+            assertEquals("/t_p", MessengerHooks.filterPresenceTopic("/t_p"));
+        } finally {
+            Settings.APPEAR_OFFLINE.save(true);
+        }
+        assertTrue(MessengerHooks.appearOffline());
+        assertFalse(MessengerHooks.shouldReportOnline(true));
+        assertNull(MessengerHooks.filterPresenceTopic("/t_p"));
     }
 
     @Test

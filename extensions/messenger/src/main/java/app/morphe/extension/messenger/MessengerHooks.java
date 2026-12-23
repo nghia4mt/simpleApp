@@ -139,6 +139,49 @@ public final class MessengerHooks {
         return !allowScreenshots() && secure;
     }
 
+    /** Returns true when active-status / presence reporting should be suppressed. */
+    public static boolean appearOffline() {
+        if (!Utils.isContextSet()) {
+            return true;
+        }
+        try {
+            return Settings.APPEAR_OFFLINE.get();
+        } catch (Throwable failure) {
+            return true;
+        }
+    }
+
+    /** Returns the online flag Messenger is allowed to report while Appear offline is on. */
+    public static boolean shouldReportOnline(boolean online) {
+        return online && !appearOffline();
+    }
+
+    /** Returns true when an active-status (presence) update should be dropped. */
+    public static boolean suppressActiveStatus(boolean active) {
+        return appearOffline() && active;
+    }
+
+    /** Alias of {@link #shouldReportOnline(boolean)} for active-status flags. */
+    public static boolean isPresenceActive(boolean active) {
+        return shouldReportOnline(active);
+    }
+
+    /**
+     * Drops presence related topics (active status, {@code /t_p}, orca presence) by returning
+     * {@code null} while Appear offline is enabled, so nothing is published to other users.
+     */
+    @Nullable
+    public static String filterPresenceTopic(@Nullable String topic) {
+        if (topic == null || !appearOffline()) {
+            return topic;
+        }
+        try {
+            return Settings.filterPresenceTopic(topic);
+        } catch (Throwable failure) {
+            return null;
+        }
+    }
+
     /** Opens the in-app settings dialog when long-pressing the Messenger logo in Chats. */
     public static void logoLongPressed(@Nullable Context context) {
         if (!Utils.isContextSet() && context != null) {

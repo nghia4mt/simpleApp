@@ -8,6 +8,8 @@ import android.widget.Toast;
 
 import androidx.annotation.Nullable;
 
+import java.util.Locale;
+
 import app.morphe.extension.messenger.MarkReadButton;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
@@ -39,6 +41,10 @@ public final class Settings extends BaseSettings {
     // --- 4. Allow screenshots (enabled by default) ---
     public static final BooleanSetting ALLOW_SCREENSHOTS =
             new BooleanSetting("messenger_allow_screenshots", true);
+
+    // --- 5. Appear offline (enabled by default) ---
+    public static final BooleanSetting APPEAR_OFFLINE =
+            new BooleanSetting("messenger_appear_offline", true);
 
     /**
      * Safely initializes the shared extension context during Messenger startup.
@@ -120,6 +126,43 @@ public final class Settings extends BaseSettings {
     /** Returns the flag to pass to SurfaceView.setSecure, disabling it while screenshots are allowed. */
     public static boolean secureSurface(boolean secure) {
         return !allowScreenshots() && secure;
+    }
+
+    /** Returns true when active-status / presence reporting should be suppressed. */
+    public static boolean appearOffline() {
+        return APPEAR_OFFLINE.get();
+    }
+
+    /** Returns the online flag Messenger is allowed to report while Appear offline is on. */
+    public static boolean shouldReportOnline(boolean online) {
+        return online && !appearOffline();
+    }
+
+    /** Returns true when an active-status (presence) update should still be sent. */
+    public static boolean isPresenceActive(boolean active) {
+        return !appearOffline() && active;
+    }
+
+    /**
+     * Drops presence related topics (active status, {@code /t_p}, orca presence) by returning
+     * {@code null} while Appear offline is enabled, so nothing is published to other users.
+     */
+    @Nullable
+    public static String filterPresenceTopic(@Nullable String topic) {
+        if (topic == null || !appearOffline()) {
+            return topic;
+        }
+        return isPresenceTopic(topic) ? null : topic;
+    }
+
+    /** Returns true when the given MQTT/publish topic carries presence or active-status data. */
+    private static boolean isPresenceTopic(String topic) {
+        String value = topic.toLowerCase(Locale.ROOT);
+        return value.contains("/t_p")
+                || value.contains("orca_presence")
+                || value.contains("presence")
+                || value.contains("active_status")
+                || value.contains("activestatus");
     }
 
     /** Opens the in-app settings dialog when long-pressing the Messenger logo in Chats. */

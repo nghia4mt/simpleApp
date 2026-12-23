@@ -91,7 +91,8 @@ public final class MessengerSettingsUi {
         }
 
         if (SettingsStatus.hideReadReceipts() || SettingsStatus.markReadButton()
-                || SettingsStatus.hideTypingIndicator() || SettingsStatus.allowScreenshots()) {
+                || SettingsStatus.hideTypingIndicator() || SettingsStatus.allowScreenshots()
+                || SettingsStatus.appearOffline()) {
             LinearLayout privacyCard = section(activity, p, container, "Quyền riêng tư", density);
             if (SettingsStatus.hideReadReceipts()) {
                 addToggle(activity, p, privacyCard, refreshers, "👁️",
@@ -116,6 +117,12 @@ public final class MessengerSettingsUi {
                         "Cho phép chụp màn hình",
                         "Bỏ chặn chụp màn hình & quay video trong chat bí mật, tin nhắn tự xoá",
                         Settings.ALLOW_SCREENSHOTS);
+            }
+            if (SettingsStatus.appearOffline()) {
+                addToggle(activity, p, privacyCard, refreshers, "🕵️",
+                        "Ẩn trạng thái hoạt động",
+                        "Luôn hiển thị “không hoạt động” với người khác",
+                        Settings.APPEAR_OFFLINE);
             }
         }
 
