@@ -130,6 +130,7 @@ public class MessengerExtensionTest {
         assertFalse(SettingsStatus.hideReadReceipts());
         assertFalse(SettingsStatus.markReadButton());
         assertFalse(SettingsStatus.hideTypingIndicator());
+        assertFalse(SettingsStatus.allowScreenshots());
     }
 
     @Test
@@ -138,9 +139,64 @@ public class MessengerExtensionTest {
         assertTrue(Settings.HIDE_READ_RECEIPTS.defaultValue);
         assertTrue(Settings.MARK_READ_BUTTON.defaultValue);
         assertTrue(Settings.HIDE_TYPING_INDICATOR.defaultValue);
+        assertTrue(Settings.ALLOW_SCREENSHOTS.defaultValue);
         assertTrue(Settings.hideChatAds());
         assertTrue(Settings.hideTyping());
         assertFalse(Settings.outgoingTyping(true));
+    }
+
+    @Test
+    public void allowScreenshotsStripsSecureFlagAndCanBeToggledOff() {
+        int secure = 0x00002000; // WindowManager.LayoutParams.FLAG_SECURE
+        int other = 0x00000200;  // WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
+        try {
+            assertTrue(Settings.ALLOW_SCREENSHOTS.get());
+            assertTrue(Settings.allowScreenshots());
+            assertEquals(other, Settings.withoutSecureFlag(secure | other));
+            assertEquals(other, MessengerHooks.withoutSecureFlag(secure | other));
+            assertEquals(other | 0x01000000, MessengerHooks.withoutSecureFlag(secure | other | 0x01000000));
+            assertFalse(Settings.secureSurface(true));
+            assertFalse(MessengerHooks.secureSurface(true));
+            assertFalse(MessengerHooks.secureSurface(false));
+
+            assertTrue(Settings.ALLOW_SCREENSHOTS.save(false));
+            assertEquals(secure | other, Settings.withoutSecureFlag(secure | other));
+            assertEquals(secure | other, MessengerHooks.withoutSecureFlag(secure | other));
+            assertTrue(Settings.secureSurface(true));
+            assertTrue(MessengerHooks.secureSurface(true));
+        } finally {
+            Settings.ALLOW_SCREENSHOTS.save(true);
+        }
+        assertTrue(MessengerHooks.allowScreenshots());
+    }
+
+    @Test
+    public void clearSecureLayoutParamsStripsSecureFlagOnlyWhileEnabled() {
+        int secure = 0x00002000; // WindowManager.LayoutParams.FLAG_SECURE
+        int other = 0x00000200;  // WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
+        android.view.WindowManager.LayoutParams params = new android.view.WindowManager.LayoutParams();
+        try {
+            params.flags = secure | other;
+            MessengerHooks.clearSecureLayoutParams(params);
+            assertEquals(other, params.flags);
+
+            params.flags = secure | other;
+            Settings.clearSecureLayoutParams(params);
+            assertEquals(other, params.flags);
+
+            assertTrue(Settings.ALLOW_SCREENSHOTS.save(false));
+            params.flags = secure | other;
+            MessengerHooks.clearSecureLayoutParams(params);
+            assertEquals(secure | other, params.flags);
+            Settings.clearSecureLayoutParams(params);
+            assertEquals(secure | other, params.flags);
+        } finally {
+            Settings.ALLOW_SCREENSHOTS.save(true);
+        }
+
+        // Attributes of an absent window must be ignored instead of throwing.
+        MessengerHooks.clearSecureLayoutParams(null);
+        Settings.clearSecureLayoutParams(null);
     }
 
     @Test

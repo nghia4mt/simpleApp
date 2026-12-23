@@ -1,6 +1,7 @@
 package app.morphe.patches.messenger
 
 import app.morphe.patches.messenger.ads.hideChatAdsPatch
+import app.morphe.patches.messenger.privacy.allowScreenshotsPatch
 import app.morphe.patches.messenger.privacy.hideReadReceiptsPatch
 import app.morphe.patches.messenger.privacy.hideTypingIndicatorPatch
 import app.morphe.patches.shared.compat.AppCompatibilities
@@ -25,6 +26,7 @@ class MessengerPatchesContractTest {
         assertEquals("Hide ads in chats", hideChatAdsPatch.name)
         assertEquals("Hide read receipts", hideReadReceiptsPatch.name)
         assertEquals("Hide typing indicator", hideTypingIndicatorPatch.name)
+        assertEquals("Allow screenshots", allowScreenshotsPatch.name)
     }
 
     @Test

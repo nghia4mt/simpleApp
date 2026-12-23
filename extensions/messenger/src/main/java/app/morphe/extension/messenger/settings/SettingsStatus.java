@@ -24,4 +24,8 @@ public final class SettingsStatus {
     public static boolean hideTypingIndicator() {
         return false;
     }
+
+    public static boolean allowScreenshots() {
+        return false;
+    }
 }

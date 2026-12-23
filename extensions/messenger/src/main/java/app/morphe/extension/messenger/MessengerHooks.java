@@ -3,6 +3,7 @@ package app.morphe.extension.messenger;
 import android.app.Activity;
 import android.content.Context;
 import android.content.ContextWrapper;
+import android.view.WindowManager;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
@@ -103,6 +104,39 @@ public final class MessengerHooks {
     /** Clears the outgoing encrypted typing flag while Hide typing indicator is enabled. */
     public static boolean outgoingTyping(boolean typing) {
         return !hideTyping() && typing;
+    }
+
+    /** Returns true when FLAG_SECURE screenshot protection should be removed. */
+    public static boolean allowScreenshots() {
+        if (!Utils.isContextSet()) {
+            return true;
+        }
+        try {
+            return Settings.ALLOW_SCREENSHOTS.get();
+        } catch (Throwable failure) {
+            return true;
+        }
+    }
+
+    /**
+     * Removes {@code WindowManager.LayoutParams.FLAG_SECURE} from a Window flags or mask
+     * argument so screenshots and screen recording are allowed.
+     */
+    public static int withoutSecureFlag(int value) {
+        return allowScreenshots() ? value & ~WindowManager.LayoutParams.FLAG_SECURE : value;
+    }
+
+    /** Clears FLAG_SECURE from Window attributes right before they are applied to the window. */
+    public static void clearSecureLayoutParams(@Nullable WindowManager.LayoutParams params) {
+        if (params == null || !allowScreenshots()) {
+            return;
+        }
+        params.flags &= ~WindowManager.LayoutParams.FLAG_SECURE;
+    }
+
+    /** Returns the flag to pass to SurfaceView.setSecure, disabling it while screenshots are allowed. */
+    public static boolean secureSurface(boolean secure) {
+        return !allowScreenshots() && secure;
     }
 
     /** Opens the in-app settings dialog when long-pressing the Messenger logo in Chats. */
