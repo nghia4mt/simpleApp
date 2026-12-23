@@ -35,10 +35,16 @@ These five rules are **mandatory** for every patch, feature, fix, or docs task i
     python3 ~/.local/bin/dsh_agent.py --provider deepseek   -w . '<sub-agent 1: explore/branch>'
     python3 ~/.local/bin/dsh_agent.py --provider openrouter -w . '<sub-agent 2: implement + test>'
     ```
+  - **Always pass `--task-name "<sub-agent/task>"`** so every provider line in the logs, the step traces, and the final `[provider-summary]` can be attributed back to a specific sub-agent/task. Pick a short, stable, human-readable label (sub-agent id + purpose):
+    ```sh
+    python3 ~/.local/bin/dsh_agent.py --provider auto --task-name "Sub-agent A: Explore" -w . '<scoped sub-agent task>'
+    python3 ~/.local/bin/dsh_agent.py --provider auto --task-name "Sub-agent B: Implement + test" -w . '<scoped sub-agent task>'
+    ```
+    The label shows up everywhere as `[task=<label>]` — in the stderr progress lines, the log events, and the closing line `[provider-summary] [task=<label>] deepseek: N calls, openrouter: M calls [workers: w1=deepseek(1) ...]`. Without `--task-name` the script silently falls back to the first 40 characters of the prompt, which makes per-task attribution ambiguous in the report.
   - Each provider remains the automatic fallback for the other on HTTP `401`/`402`/`403`/`404`/`408`/`429`/`5xx` or network/timeout errors.
-  - The repo-vendored copy `.agents/skills/simpleapp-workflow/scripts/dsh_agent.py` is the pinned single-provider (DeepSeek-only) copy; sync it from `~/.local/bin/dsh_agent.py` (`cp ~/.local/bin/dsh_agent.py .agents/skills/simpleapp-workflow/scripts/dsh_agent.py`) whenever you want the `--provider` flags from inside the repo.
+  - The repo-vendored copy `.agents/skills/simpleapp-workflow/scripts/dsh_agent.py` is the pinned single-provider (DeepSeek-only) copy; sync it from `~/.local/bin/dsh_agent.py` (`cp ~/.local/bin/dsh_agent.py .agents/skills/simpleapp-workflow/scripts/dsh_agent.py`) whenever you want the `--provider`/`--task-name` flags from inside the repo.
 - Keep each sub-agent prompt narrow (exact files/symbols + one narrow test command) so the sub-agents stay cheap, parallelizable, and reviewable.
-- Report the provider split (`[provider-summary] ...`) in the final report so the 50/50 balance is auditable; `agy` reviews the combined diff plus green test/CI output.
+- **Always surface provider attribution** — collect each run's `[provider-summary] [task=<label>] ...` line and report it as a per-task table (Section 0.4) in every progress and final report, so the user immediately sees which sub-agent/task/worker ran on `deepseek:deepseek-flash` vs `openrouter:openrouter/free` and whether any fallback kicked in. `agy` reviews the combined diff plus green test/CI output.
 
 ### 0.3 Auto-merge to `main` when all checks pass
 
@@ -64,6 +70,17 @@ These five rules are **mandatory** for every patch, feature, fix, or docs task i
   ```
 - If any job fails: fetch the failed logs, diagnose the root cause, dispatch a scoped fix sub-agent (Section 0.2), re-verify locally, re-push, and repeat until the run is green.
 - **Always report back** with the green CI run URL/status (e.g. `gh run view <run-id>` → `success`) as part of the final report.
+- **Always include the per-task provider attribution table** (from the `[provider-summary] [task=<label>] ...` lines of every `dsh_agent.py` run — see Section 0.2) in **every progress report and the final report**, so the user immediately sees which sub-agent/task/worker ran on `deepseek:deepseek-flash` vs `openrouter:openrouter/free` and whether any automatic fallback occurred. Use this exact shape (one row per `--task-name`):
+
+  | Task (`--task-name`) | Primary provider | Workers / calls | Fallback? |
+  | --- | --- | --- | --- |
+  | `Sub-agent A: Explore` | `deepseek:deepseek-flash` | `w1=deepseek(1)` | no |
+  | `Sub-agent B: Implement + test` | `openrouter:openrouter/free` | `w1=openrouter(1), w2=openrouter(1)` | no |
+  | **Total** | 50/50 balanced | `deepseek: 1 call` / `openrouter: 3 calls` | — |
+
+  - Add a row for every `dsh_agent.py` invocation and for every parallel worker inside `parallel_deepseek_tasks`; if a run fell back (e.g. `deepseek` HTTP 429 → `openrouter`), mark it explicitly (`yes — deepseek 429 → openrouter`) rather than hiding it.
+  - If a task was run by `agy` directly (no `dsh_agent.py`) or by the nested DeepSeek sub-agent tool instead of `dsh_agent.py`, still list it in the same table with the provider actually used, so attribution is never ambiguous.
+  - The table is required even for tiny/single-sub-agent tasks and even when everything ran on one provider.
 
 ### 0.5 Auto-release on green CI for Morphe Manager
 
