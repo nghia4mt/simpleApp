@@ -1,4 +1,6 @@
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.KeyFactory
 import java.security.MessageDigest
 import java.security.Signature
@@ -6,8 +8,52 @@ import java.security.spec.EdECPrivateKeySpec
 import java.security.spec.NamedParameterSpec
 import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
+import java.util.zip.Deflater
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 
 object BundleRelease {
+    /**
+     * Recompresses all file entries in [bundle] using Deflate level 9 ([Deflater.BEST_COMPRESSION]).
+     * Must run before [signBundle] because signing hashes the final archive bytes.
+     */
+    fun recompressBundle(bundle: File) {
+        val tempFile = File(bundle.parentFile, "${bundle.name}.recompress.tmp")
+        try {
+            ZipFile(bundle).use { zipIn ->
+                ZipOutputStream(tempFile.outputStream().buffered()).use { zipOut ->
+                    zipOut.setLevel(Deflater.BEST_COMPRESSION)
+                    val entries = zipIn.entries()
+                    while (entries.hasMoreElements()) {
+                        val entry = entries.nextElement()
+                        val newEntry = ZipEntry(entry.name)
+                        entry.lastModifiedTime?.let { newEntry.lastModifiedTime = it }
+                        entry.comment?.let { newEntry.comment = it }
+                        if (entry.isDirectory) {
+                            newEntry.method = ZipEntry.STORED
+                            newEntry.size = 0L
+                            newEntry.compressedSize = 0L
+                            newEntry.crc = 0L
+                            zipOut.putNextEntry(newEntry)
+                            zipOut.closeEntry()
+                        } else {
+                            newEntry.method = ZipEntry.DEFLATED
+                            zipOut.putNextEntry(newEntry)
+                            zipIn.getInputStream(entry).use { input ->
+                                input.copyTo(zipOut)
+                            }
+                            zipOut.closeEntry()
+                        }
+                    }
+                }
+            }
+            Files.move(tempFile.toPath(), bundle.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            tempFile.delete()
+        }
+    }
+
     /**
      * MorpheSig1, the bundle signature morphe-patcher 2.1 checks and Morphe Manager 2.3 pins per
      * source: Ed25519 over "MorpheSig1" and the SHA-256 of the archive with an empty comment, stored
@@ -87,14 +133,28 @@ dependencies {
 }
 
 tasks {
+    processResources {
+        // Keep only default English (values/) and Vietnamese (values-vi*/) under addresources/.
+        // Non-locale files/dirs under addresources/ and all other resource directories are preserved.
+        exclude { details ->
+            val path = details.relativePath.pathString
+            if (!path.startsWith("addresources/")) return@exclude false
+            val remainder = path.removePrefix("addresources/")
+            if (!details.isDirectory && !remainder.contains('/')) return@exclude false
+            val topDir = remainder.substringBefore('/')
+            topDir.startsWith("values-") && !topDir.startsWith("values-vi")
+        }
+    }
     named("buildAndroid") {
         val bundleFile = layout.buildDirectory.file("libs/patches-${project.version}.mpp")
         val signingKey = providers.environmentVariable("SIMPLEAPP_BUNDLE_SIGNING_KEY")
         val publicKeyFile = rootProject.layout.projectDirectory.file("morphe-signing.pub")
         inputs.property("bundleSigned", signingKey.map { it.isNotBlank() }.orElse(false))
         doLast {
+            val bundle = bundleFile.get().asFile
+            BundleRelease.recompressBundle(bundle)
             BundleRelease.signBundle(
-                bundleFile.get().asFile,
+                bundle,
                 signingKey.orNull,
                 publicKeyFile.asFile.readText().trim()
             )
