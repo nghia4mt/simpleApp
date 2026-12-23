@@ -30,6 +30,11 @@ private const val WINDOW = "Landroid/view/Window;"
 private const val LAYOUT_PARAMS = "Landroid/view/WindowManager\$LayoutParams;"
 private const val SURFACE_VIEW = "Landroid/view/SurfaceView;"
 
+/** Only Messenger's own classes can host the hooked call sites. */
+private val MESSENGER_CLASS_PREFIXES = listOf("Lcom/facebook/", "LX/")
+
+private fun String.isMessengerClass(): Boolean = MESSENGER_CLASS_PREFIXES.any { startsWith(it) }
+
 /**
  * Framework calls Messenger uses to block screenshots and screen recording
  * (secret chats, disappearing messages, view-once media).
@@ -102,6 +107,8 @@ val allowScreenshotsPatch = patch(
         var hookedCount = 0
 
         for (cls in messengerClasses()) {
+            if (!cls.type.isMessengerClass()) continue
+
             for (method in cls.methods) {
                 if (method.implementation == null) continue
                 val targets = method.jumpTargets()
