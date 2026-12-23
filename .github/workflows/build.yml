@@ -79,7 +79,7 @@ jobs:
         run: |
           for attempt in 1 2 3; do
             echo "=== Attempt $attempt: unit tests + build ==="
-            if ./gradlew :extensions:facebook:testReleaseUnitTest :extensions:gboard:testReleaseUnitTest :extensions:messenger:testReleaseUnitTest :patches:test :patches:buildAndroid \
+            if ./gradlew :extensions:facebook:test :extensions:gboard:test :extensions:messenger:test :patches:test :patches:buildAndroid \
               --no-daemon \
               -Pgpr.user="${{ github.actor }}" \
               -Pgpr.key="${{ secrets.GITHUB_TOKEN }}"; then
