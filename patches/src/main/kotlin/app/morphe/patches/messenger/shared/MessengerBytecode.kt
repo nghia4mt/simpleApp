@@ -130,10 +130,24 @@ internal fun Method.jumpTargets(): Set<Int> {
     }
 }
 
+internal fun Method.localRegisterCount(): Int {
+    val total = implementation?.registerCount ?: return -1
+    val paramWords = parameterTypes.sumOf {
+        val type = it.toString()
+        if (type == "J" || type == "D") 2 else 1
+    } + if (AccessFlags.STATIC.isSet(accessFlags)) 0 else 1
+    return total - paramWords
+}
+
+internal fun Method.canInjectSwitch(): Boolean =
+    localRegisterCount() >= 1 && (returnType == "V" || returnType == "Z" || returnType.startsWith("L"))
+
 internal fun MutableMethod.validateScratch() {
-    val impl = implementation ?: throw PatchException("Method ${hookId()} has no implementation")
-    if (impl.registerCount < 1) {
-        throw PatchException("Method ${hookId()} has no scratch register")
+    if (implementation == null) {
+        throw PatchException("Method ${hookId()} has no implementation")
+    }
+    if (localRegisterCount() < 1) {
+        throw PatchException("Method ${hookId()} has no local scratch register")
     }
 }
 
@@ -236,14 +250,23 @@ internal fun Method.pluginGateHead(): Int? {
  * Injects a runtime switch at the top of a Messenger plugin gate, writing the gate's own
  * disabled marker into its cache field when enabled so repeated calls in the same composite stay consistent.
  */
-internal fun MutableMethod.injectPluginGate(getter: String) {
+internal fun MutableMethod.injectPluginGate(getter: String): Boolean {
     val instructions = code()
     val head = pluginGateHead()
     if (head != null && instructions.size >= 4) {
         val cache = instructions[head].ref() as? FieldReference
-        val disabled = instructions[instructions.size - 4].ref() as? FieldReference
+        val disabledInsn = instructions[instructions.size - 4]
+        val disabled = disabledInsn.ref() as? FieldReference
+        val locals = localRegisterCount()
         val self = (implementation?.registerCount ?: 1) - 1
-        if (cache != null && disabled != null && disabled.definingClass == cache.definingClass) {
+        val hasScratch = if (self < 16) locals >= 1 else locals >= 2
+        if (disabledInsn.opcode == Opcode.SGET_OBJECT
+            && cache != null
+            && disabled != null
+            && disabled.definingClass == cache.definingClass
+            && disabled.type == cache.type
+            && hasScratch
+        ) {
             val (read, write) = if (self < 16) {
                 "iget-object v0, v$self, $cache" to "iput-object v0, v$self, $cache"
             } else {
@@ -265,10 +288,15 @@ internal fun MutableMethod.injectPluginGate(getter: String) {
                 """.trimIndent(),
                 ExternalLabel("stock_behavior", getInstruction(0)),
             )
-            return
+            return true
         }
     }
-    injectSwitch(getter, "0x0")
+    if (canInjectSwitch()) {
+        injectSwitch(getter, "0x0")
+        return true
+    }
+    messengerLog.warning("Skipped plugin gate hook on ${hookId()}: insufficient scratch registers or unexpected gate shape")
+    return false
 }
 
 internal fun Method.hasCallTo(methodRef: String): Boolean =

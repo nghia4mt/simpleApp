@@ -14,12 +14,14 @@ import app.morphe.patches.messenger.misc.settings.messengerSettingsPatch
 import app.morphe.patches.messenger.shared.FB_USER_SESSION
 import app.morphe.patches.messenger.shared.SETTINGS_CLASS
 import app.morphe.patches.messenger.shared.STRING
+import app.morphe.patches.messenger.shared.canInjectSwitch
 import app.morphe.patches.messenger.shared.code
 import app.morphe.patches.messenger.shared.enableMessengerStatus
 import app.morphe.patches.messenger.shared.injectPluginGate
 import app.morphe.patches.messenger.shared.injectSwitch
 import app.morphe.patches.messenger.shared.isPluginGate
 import app.morphe.patches.messenger.shared.jumpTargets
+import app.morphe.patches.messenger.shared.localRegisterCount
 import app.morphe.patches.messenger.shared.messengerClasses
 import app.morphe.patches.messenger.shared.messengerLog
 import app.morphe.patches.messenger.shared.redexStringTables
@@ -82,6 +84,7 @@ private fun MutableMethod.injectInboxVisibilitySkip(): Boolean {
     val nameReg = (instructions[nameIdx] as? OneRegisterInstruction)?.registerA ?: return false
     val create = instructions.getOrNull(nameIdx + 1)?.takeIf { it.opcode == Opcode.NEW_INSTANCE } ?: return false
     val eventReg = (create as OneRegisterInstruction).registerA
+    if (eventReg !in 0..15 || eventReg == nameReg || eventReg >= localRegisterCount()) return false
     val eventType = (create.ref() as? TypeReference)?.type ?: return false
     val init = instructions.getOrNull(nameIdx + 2) as? FiveRegisterInstruction ?: return false
     if (init.opcode != Opcode.INVOKE_DIRECT
@@ -144,16 +147,21 @@ val hideChatAdsPatch = patch(
                         val mutable = mutableClassDefBy(cls.type).methods.first {
                             it.name == method.name && it.parameterTypes == method.parameterTypes && it.returnType == method.returnType
                         }
-                        mutable.injectPluginGate("$SETTINGS_CLASS->hideChatAds()Z")
-                        hookedCount++
+                        if (mutable.injectPluginGate("$SETTINGS_CLASS->hideChatAds()Z")) {
+                            hookedCount++
+                        }
                     }
 
                     method.isAdEntryEvent() -> {
                         val mutable = mutableClassDefBy(cls.type).methods.first {
                             it.name == method.name && it.parameterTypes == method.parameterTypes && it.returnType == method.returnType
                         }
-                        mutable.injectSwitch("$SETTINGS_CLASS->stopAdEvents()Z", "0x0")
-                        hookedCount++
+                        if (mutable.canInjectSwitch()) {
+                            mutable.injectSwitch("$SETTINGS_CLASS->stopAdEvents()Z", "0x0")
+                            hookedCount++
+                        } else {
+                            messengerLog.warning("Skipped ad entry event hook on ${cls.type}->${method.name}: insufficient scratch registers")
+                        }
                     }
 
                     method.isInboxVisibilityEvent() -> {

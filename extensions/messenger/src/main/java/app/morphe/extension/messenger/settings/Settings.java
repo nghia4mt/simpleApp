@@ -35,6 +35,22 @@ public final class Settings extends BaseSettings {
     public static final BooleanSetting HIDE_TYPING_INDICATOR =
             new BooleanSetting("messenger_hide_typing_indicator", true);
 
+    /**
+     * Safely initializes the shared extension context during Messenger startup.
+     * Early startup or secondary processes can throw before {@code super.onCreate()}
+     * finishes attaching the application context.
+     */
+    public static void initContext(@Nullable Context context) {
+        if (context == null) {
+            return;
+        }
+        try {
+            Utils.setContext(context);
+        } catch (Throwable failure) {
+            Logger.printException(() -> "Settings: failed to initialize Messenger context", failure);
+        }
+    }
+
     /** Returns true when ad banners and promotions in chats should be hidden. */
     public static boolean hideChatAds() {
         return HIDE_CHAT_ADS.get();

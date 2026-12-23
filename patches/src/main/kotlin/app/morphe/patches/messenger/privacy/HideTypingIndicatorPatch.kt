@@ -10,8 +10,10 @@ import app.morphe.patches.messenger.misc.extension.messengerExtensionPatch
 import app.morphe.patches.messenger.misc.settings.messengerSettingsPatch
 import app.morphe.patches.messenger.shared.SETTINGS_CLASS
 import app.morphe.patches.messenger.shared.STRING
+import app.morphe.patches.messenger.shared.canInjectSwitch
 import app.morphe.patches.messenger.shared.enableMessengerStatus
 import app.morphe.patches.messenger.shared.injectSwitch
+import app.morphe.patches.messenger.shared.localRegisterCount
 import app.morphe.patches.messenger.shared.messengerClasses
 import app.morphe.patches.messenger.shared.messengerLog
 import app.morphe.patches.messenger.shared.originalClassName
@@ -52,15 +54,19 @@ val hideTypingIndicatorPatch = patch(
                     val mutable = mutableClassDefBy(cls.type).methods.first {
                         it.name == method.name && it.parameterTypes == method.parameterTypes && it.returnType == method.returnType
                     }
-                    mutable.injectSwitch("$SETTINGS_CLASS->hideTyping()Z")
-                    hookedCount++
+                    if (mutable.canInjectSwitch()) {
+                        mutable.injectSwitch("$SETTINGS_CLASS->hideTyping()Z")
+                        hookedCount++
+                    } else {
+                        messengerLog.warning("Skipped standard typing indicator hook on ${cls.type}->${method.name}: insufficient scratch registers")
+                    }
                 } else if (isEncryptedTyping) {
                     val mutable = mutableClassDefBy(cls.type).methods.first {
                         it.name == method.name && it.parameterTypes == method.parameterTypes && it.returnType == method.returnType
                     }
                     val regCount = mutable.implementation?.registerCount ?: continue
                     val typingReg = regCount - 1
-                    if (typingReg <= 15) {
+                    if (typingReg in 0..15 && mutable.localRegisterCount() >= 0) {
                         mutable.addInstructions(
                             0,
                             """

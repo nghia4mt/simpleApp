@@ -25,6 +25,7 @@ import app.morphe.patches.messenger.shared.code
 import app.morphe.patches.messenger.shared.enableMessengerStatus
 import app.morphe.patches.messenger.shared.hookId
 import app.morphe.patches.messenger.shared.jumpTargets
+import app.morphe.patches.messenger.shared.localRegisterCount
 import app.morphe.patches.messenger.shared.messengerClasses
 import app.morphe.patches.messenger.shared.messengerLog
 import app.morphe.patches.messenger.shared.parameterRegister
@@ -68,7 +69,7 @@ private const val MIG_SCHEME = "Lcom/facebook/mig/scheme/interfaces/MigColorSche
 private const val LIST_BUILD = "Lcom/google/common/collect/ImmutableList\$Builder;->build()$IMMUTABLE_LIST"
 private const val LIST_COPY = "$IMMUTABLE_LIST->copyOf(Ljava/util/Collection;)$IMMUTABLE_LIST"
 private const val LIST_BUILDER = "Lcom/google/common/collect/ImmutableList\$Builder;"
-private val FACTORY_RETURNS = setOf("Ljava/lang/Object;", "Ljava/lang/Iterable;", "Ljava/util/Collection;", "Ljava/util/List;", IMMUTABLE_LIST)
+private val FACTORY_RETURNS = setOf("Ljava/util/List;", IMMUTABLE_LIST)
 
 private fun Method.isChatSeenBroadcast(): Boolean =
     AccessFlags.STATIC.isSet(accessFlags)
@@ -277,23 +278,23 @@ private fun BytecodePatchContext.hookMarkReadButton(classes: List<ClassDef>): Bo
     val returns = fCode.indices.filter { fCode[it].opcode == Opcode.RETURN_OBJECT }.sorted()
     val returnSites = returns.mapNotNull { r ->
         val reg = (fCode[r] as OneRegisterInstruction).registerA
-        if (reg <= 15) r to reg else null
+        if (reg in 0..15) r to reg else null
     }
     if (returnSites.isEmpty()) return false
 
     val paramTypes = factoryMethod.parameterTypes.map { it.toString() }
     val self = if (AccessFlags.STATIC.isSet(factoryMethod.accessFlags)) 0 else 1
-    fun words(of: List<String>) = of.sumOf { if (it == "J" || it == "D") 2 else 1 }
     fun paramReg(type: String): Int? = paramTypes.indices.singleOrNull { paramTypes[it] == type }?.let { idx ->
-        factoryMethod.parameterRegister(self + words(paramTypes.take(idx)))
+        factoryMethod.parameterRegister(self + idx)
     }
     val sessionReg = paramReg(FB_USER_SESSION) ?: return false
     val threadReg = paramReg(THREAD_KEY_TYPE) ?: return false
     val migReg = paramReg(MIG_SCHEME) ?: return false
-    val locals = (factoryMethod.implementation?.registerCount ?: return false) - words(paramTypes) - self
+    val locals = factoryMethod.localRegisterCount()
+    if (locals < 3) return false
     val outRegs = returnSites.map { it.second }.toSet()
     val scratch = (0 until minOf(16, locals)).filter { it !in outRegs }.take(3)
-    if (scratch.size < 3) return false
+    if (scratch.size < 3 || scratch.any { it !in 0..15 }) return false
 
     // Rewrite MarkReadButton.button stub.
     val markReadCls = mutableClassDefByOrNull(MARK_READ_CLASS) ?: return false
@@ -445,7 +446,10 @@ val hideReadReceiptsPatch = patch(
                 val mutable = mutableClassDefBy(cls.type).methods.first {
                     it.name == method.name && it.parameterTypes == method.parameterTypes && it.returnType == method.returnType
                 }
-                if (mutable.parameterRegister(2) > 15) continue
+                if (mutable.parameterRegister(0) < 1 || mutable.parameterRegister(2) > 15) {
+                    messengerLog.warning("Skipped chat seen hook on ${cls.type}->${method.name}: unsafe register layout")
+                    continue
+                }
                 mutable.addInstructionsWithLabels(
                     0,
                     """

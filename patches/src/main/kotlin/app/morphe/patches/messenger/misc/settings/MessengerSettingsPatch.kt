@@ -7,6 +7,8 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import app.morphe.patches.messenger.misc.extension.messengerExtensionPatch
+import app.morphe.patches.messenger.misc.resignedtrust.fbnsSignersPatch
+import app.morphe.patches.messenger.misc.resignedtrust.ownSignersPatch
 import app.morphe.patches.messenger.shared.CONTEXT
 import app.morphe.patches.messenger.shared.FB_USER_SESSION
 import app.morphe.patches.messenger.shared.SETTINGS_CLASS
@@ -66,7 +68,7 @@ private fun Method.logoLongPressIndex(): Int {
  * Long-pressing the Messenger logo at the top of Chats opens the settings dialog.
  */
 internal val messengerSettingsPatch = patch {
-    dependsOn(messengerExtensionPatch)
+    dependsOn(messengerExtensionPatch, ownSignersPatch, fbnsSignersPatch)
     compatibleWith(*AppCompatibilities.messenger())
 
     executeBytecode {
