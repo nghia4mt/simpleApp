@@ -16,6 +16,7 @@ import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.TryBlock
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
@@ -24,6 +25,8 @@ import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.SwitchPayload
+import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
@@ -246,57 +249,129 @@ internal fun Method.pluginGateHead(): Int? {
     return null
 }
 
+private val RETURNS = setOf(Opcode.RETURN_VOID, Opcode.RETURN, Opcode.RETURN_WIDE, Opcode.RETURN_OBJECT)
+
+private fun Instruction.writesEither(first: Int?, second: Int?): Boolean {
+    val destination = (this as? OneRegisterInstruction)?.registerA ?: return false
+    return opcode.setsRegister() && (destination == first || destination == second ||
+        (opcode.setsWideRegister() && (destination + 1 == first || destination + 1 == second)))
+}
+
+private fun rethrowOnlyWrites(code: List<Instruction>, tryBlocks: List<TryBlock<*>>): Set<Int> {
+    val addresses = code.runningFold(0) { address, instruction -> address + instruction.codeUnits }
+    return code.indices.filter { start ->
+        val caught = (code[start] as? OneRegisterInstruction)?.registerA
+        val end = (start + 1 until code.size).firstOrNull { code[it].opcode == Opcode.THROW }
+        code[start].opcode == Opcode.MOVE_EXCEPTION && caught != null && end != null &&
+            (code[end] as OneRegisterInstruction).registerA == caught &&
+            tryBlocks.none { block ->
+                block.startCodeAddress < addresses[end + 1] && addresses[start] < block.startCodeAddress + block.codeUnitCount
+            } &&
+            (start + 1 until end).all { i ->
+                val instruction = code[i]
+                val target = (instruction as? OffsetInstruction)?.let { addresses[i] + it.codeOffset }
+                instruction.opcode !in RETURNS && !instruction.writesEither(caught, null) &&
+                    (target == null || target in addresses[start + 1]..addresses[end])
+            }
+    }.toSet()
+}
+
+private fun Method.validatedPluginGate(): Pair<FieldReference, FieldReference>? {
+    val impl = implementation ?: return null
+    val locals = localRegisterCount()
+    if (locals < 1) return null
+    val code = impl.instructions.toList()
+    if (code.size < 6) return null
+    val self = impl.registerCount - 1
+    val head = pluginGateHead() ?: return null
+    if (self >= 16 && locals < 2) return null
+
+    val copy = code.firstOrNull() as? TwoRegisterInstruction
+    val rethrown = rethrowOnlyWrites(code, impl.tryBlocks)
+    val handlers = rethrown.flatMap { start ->
+        start..(start + 1 until code.size).first { code[it].opcode == Opcode.THROW }
+    }.toSet()
+    val first = code.getOrNull(head) as? TwoRegisterInstruction ?: return null
+    val enabled = code.getOrNull(head + 1) ?: return null
+    val disabled = code.getOrNull(head + 2) ?: return null
+    val enabledRegister = (enabled as? OneRegisterInstruction)?.registerA ?: return null
+    val disabledRegister = (disabled as? OneRegisterInstruction)?.registerA ?: return null
+    val tail = code.takeLast(5)
+    val tailCache = tail.getOrNull(0) as? TwoRegisterInstruction ?: return null
+    val compare = tail.getOrNull(2) as? TwoRegisterInstruction ?: return null
+    val headCacheRef = code[head].ref() as? FieldReference ?: return null
+    val tailCacheRef = tail[0].ref() as? FieldReference ?: return null
+    val sentinelRef = tail[1].ref() as? FieldReference ?: return null
+
+    val headOk = if (head == 1) {
+        copy?.registerA == 0 && copy.registerB == self && first.registerB == 0 && first.registerA == 1 &&
+            (1 until code.size - 5).none { it !in handlers && code[it].writesEither(0, null) }
+    } else {
+        first.registerA == 0 && first.registerB == self
+    }
+    if (!headOk
+        || code[head].opcode != Opcode.IGET_OBJECT
+        || enabled.opcode != Opcode.CONST_4
+        || (enabled as? WideLiteralInstruction)?.wideLiteral != 1L
+        || disabled.opcode != Opcode.CONST_4
+        || (disabled as? WideLiteralInstruction)?.wideLiteral != 0L
+        || enabledRegister !in 2 until self
+        || disabledRegister !in 2 until self
+        || enabledRegister == disabledRegister
+        || code.withIndex().drop(head + 3).any { (index, instruction) ->
+            index !in rethrown && instruction.writesEither(enabledRegister, disabledRegister)
+        }
+        || tail.map { it.opcode } != listOf(Opcode.IGET_OBJECT, Opcode.SGET_OBJECT, Opcode.IF_EQ, Opcode.RETURN, Opcode.RETURN)
+        || tailCache.registerA != 1
+        || tailCache.registerB != first.registerB
+        || tailCacheRef != headCacheRef
+        || sentinelRef.type != headCacheRef.type
+        || (tail[1] as? OneRegisterInstruction)?.registerA != 0
+        || compare.registerA != 1
+        || compare.registerB != 0
+        || (tail[2] as? OffsetInstruction)?.codeOffset != 3
+        || (tail[3] as? OneRegisterInstruction)?.registerA != enabledRegister
+        || (tail[4] as? OneRegisterInstruction)?.registerA != disabledRegister
+    ) {
+        return null
+    }
+    return headCacheRef to sentinelRef
+}
+
 /**
  * Injects a runtime switch at the top of a Messenger plugin gate, writing the gate's own
- * disabled marker into its cache field when enabled so repeated calls in the same composite stay consistent.
+ * disabled sentinel into its cache field when enabled so repeated calls in the same composite stay consistent.
  */
 internal fun MutableMethod.injectPluginGate(getter: String): Boolean {
-    val instructions = code()
-    val head = pluginGateHead()
-    if (head != null && instructions.size >= 4) {
-        val cache = instructions[head].ref() as? FieldReference
-        val disabledInsn = instructions[instructions.size - 4]
-        val disabled = disabledInsn.ref() as? FieldReference
-        val locals = localRegisterCount()
-        val self = (implementation?.registerCount ?: 1) - 1
-        val hasScratch = if (self < 16) locals >= 1 else locals >= 2
-        if (disabledInsn.opcode == Opcode.SGET_OBJECT
-            && cache != null
-            && disabled != null
-            && disabled.definingClass == cache.definingClass
-            && disabled.type == cache.type
-            && hasScratch
-        ) {
-            val (read, write) = if (self < 16) {
-                "iget-object v0, v$self, $cache" to "iput-object v0, v$self, $cache"
-            } else {
-                "move-object/from16 v0, v$self\niget-object v0, v0, $cache" to
-                    "move-object/from16 v1, v$self\niput-object v0, v1, $cache"
-            }
-            addInstructionsWithLabels(
-                0,
-                """
-                $read
-                if-nez v0, :stock_behavior
-                invoke-static {}, $getter
-                move-result v0
-                if-eqz v0, :stock_behavior
-                sget-object v0, $disabled
-                $write
-                const/4 v0, 0x0
-                return v0
-                """.trimIndent(),
-                ExternalLabel("stock_behavior", getInstruction(0)),
-            )
-            return true
-        }
+    val validated = validatedPluginGate()
+    if (validated == null) {
+        messengerLog.warning("Skipped plugin gate hook on ${hookId()}: failed strict plugin gate validation")
+        return false
     }
-    if (canInjectSwitch()) {
-        injectSwitch(getter, "0x0")
-        return true
+    val (cache, disabled) = validated
+    val self = (implementation?.registerCount ?: 1) - 1
+    val (read, write) = if (self < 16) {
+        "iget-object v0, v$self, $cache" to "iput-object v0, v$self, $cache"
+    } else {
+        "move-object/from16 v0, v$self\niget-object v0, v0, $cache" to
+            "move-object/from16 v1, v$self\niput-object v0, v1, $cache"
     }
-    messengerLog.warning("Skipped plugin gate hook on ${hookId()}: insufficient scratch registers or unexpected gate shape")
-    return false
+    addInstructionsWithLabels(
+        0,
+        """
+        $read
+        if-nez v0, :stock_behavior
+        invoke-static {}, $getter
+        move-result v0
+        if-eqz v0, :stock_behavior
+        sget-object v0, $disabled
+        $write
+        const/4 v0, 0x0
+        return v0
+        """.trimIndent(),
+        ExternalLabel("stock_behavior", getInstruction(0)),
+    )
+    return true
 }
 
 internal fun Method.hasCallTo(methodRef: String): Boolean =

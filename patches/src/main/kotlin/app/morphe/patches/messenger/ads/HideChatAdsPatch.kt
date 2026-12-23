@@ -14,6 +14,7 @@ import app.morphe.patches.messenger.misc.settings.messengerSettingsPatch
 import app.morphe.patches.messenger.shared.FB_USER_SESSION
 import app.morphe.patches.messenger.shared.SETTINGS_CLASS
 import app.morphe.patches.messenger.shared.STRING
+import app.morphe.patches.messenger.shared.branchTarget
 import app.morphe.patches.messenger.shared.canInjectSwitch
 import app.morphe.patches.messenger.shared.code
 import app.morphe.patches.messenger.shared.enableMessengerStatus
@@ -33,9 +34,11 @@ import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
@@ -76,8 +79,34 @@ private fun Method.isInboxVisibilityEvent(): Boolean {
     return INBOX_VISIBILITY_EVENT in literals && INBOX_IMPRESSION_TRACKER in literals
 }
 
+private val FIELD_WRITE = Regex("^[isa]put")
+
+private fun List<Instruction>.castsAfterNullCheck(at: Int): Boolean {
+    val check = this[at] as? FiveRegisterInstruction ?: return false
+    val target = (check as ReferenceInstruction).reference as? MethodReference ?: return false
+    val answer = getOrNull(at - 1) as? OneRegisterInstruction ?: return false
+    val cast = getOrNull(at + 1) as? OneRegisterInstruction ?: return false
+    return check.opcode == Opcode.INVOKE_STATIC
+        && target.returnType == "V"
+        && target.parameterTypes.map { it.toString() } == listOf("Ljava/lang/Object;")
+        && check.registerCount == 1
+        && answer.opcode == Opcode.MOVE_RESULT_OBJECT
+        && answer.registerA == check.registerC
+        && cast.opcode == Opcode.CHECK_CAST
+        && cast.registerA == check.registerC
+}
+
+private fun List<Instruction>.rethrowsAt(at: Int?): Boolean {
+    val caught = at?.let(::getOrNull) as? OneRegisterInstruction ?: return false
+    val rethrow = getOrNull(at + 1) as? OneRegisterInstruction ?: return false
+    return caught.opcode == Opcode.MOVE_EXCEPTION
+        && rethrow.opcode == Opcode.THROW
+        && rethrow.registerA == caught.registerA
+}
+
 private fun MutableMethod.injectInboxVisibilitySkip(): Boolean {
-    val instructions = code()
+    val impl = implementation ?: return false
+    val instructions = impl.instructions.toList()
     val nameIdx = instructions.indices.singleOrNull {
         (instructions[it].ref() as? StringReference)?.string == INBOX_VISIBILITY_EVENT
     } ?: return false
@@ -112,8 +141,48 @@ private fun MutableMethod.injectInboxVisibilitySkip(): Boolean {
                 || instructions[it].opcode == Opcode.MONITOR_EXIT
         }
     ) return false
-    val closeRef = instructions.getOrNull(submit + 2)?.ref()?.toString()
-    if (closeRef != REQ_CONTEXT_CLOSE) return false
+    for (i in nameIdx + 1 until submit) {
+        val call = (instructions[i] as? ReferenceInstruction)?.reference as? MethodReference
+        val receiver = when (val instruction = instructions[i]) {
+            is FiveRegisterInstruction -> instruction.registerC.takeIf { instruction.registerCount > 0 }
+            is RegisterRangeInstruction -> instruction.startRegister.takeIf { instruction.registerCount > 0 }
+            else -> null
+        }
+        val invoke = instructions[i].opcode.name.startsWith("invoke")
+        val answerUsed = instructions.getOrNull(i + 1)?.opcode?.name?.startsWith("move-result") == true
+        if (FIELD_WRITE.containsMatchIn(instructions[i].opcode.name)
+            || (invoke && call == null)
+            || (call != null && receiver != eventReg && (call.returnType == "V" || !answerUsed) && !instructions.castsAfterNullCheck(i))
+        ) return false
+    }
+    val addresses = instructions.runningFold(0) { address, instruction -> address + instruction.codeUnits }
+    val indexAt = instructions.indices.associateBy { addresses[it] }
+    val covered = impl.tryBlocks.filter { block ->
+        (nameIdx + 1..submit + 2).any {
+            it < instructions.size && addresses[it] in block.startCodeAddress until block.startCodeAddress + block.codeUnitCount
+        }
+    }
+    if (covered.any { block -> block.exceptionHandlers.any { !instructions.rethrowsAt(indexAt[it.handlerCodeAddress]) } }) {
+        return false
+    }
+    val written = skipped.flatMap { i ->
+        val instruction = instructions[i]
+        if (!instruction.opcode.setsRegister()) return@flatMap emptyList()
+        val register = (instruction as OneRegisterInstruction).registerA
+        if (instruction.opcode.setsWideRegister()) listOf(register, register + 1) else listOf(register)
+    }.toSet()
+    val guard = instructions.getOrNull(submit + 1) as? OneRegisterInstruction
+    val close = instructions.getOrNull(submit + 2) as? FiveRegisterInstruction
+    if (guard == null
+        || guard.opcode != Opcode.IF_EQZ
+        || instructions.branchTarget(submit + 1) != submit + 3
+        || close?.opcode != Opcode.INVOKE_INTERFACE
+        || (close as ReferenceInstruction).reference.toString() != REQ_CONTEXT_CLOSE
+        || close.registerCount != 1
+        || close.registerC != guard.registerA
+        || guard.registerA in written
+        || instructions.getOrNull(submit + 3)?.opcode != Opcode.RETURN_VOID
+    ) return false
 
     addInstructionsWithLabels(
         nameIdx + 1,
