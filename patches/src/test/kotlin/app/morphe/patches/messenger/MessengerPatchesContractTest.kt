@@ -3,6 +3,7 @@ package app.morphe.patches.messenger
 import app.morphe.patches.messenger.ads.hideChatAdsPatch
 import app.morphe.patches.messenger.privacy.allowScreenshotsPatch
 import app.morphe.patches.messenger.privacy.appearOfflinePatch
+import app.morphe.patches.messenger.privacy.hidePeopleYouMayKnowPatch
 import app.morphe.patches.messenger.privacy.hideReadReceiptsPatch
 import app.morphe.patches.messenger.privacy.hideTypingIndicatorPatch
 import app.morphe.patches.shared.compat.AppCompatibilities
@@ -29,6 +30,7 @@ class MessengerPatchesContractTest {
         assertEquals("Hide typing indicator", hideTypingIndicatorPatch.name)
         assertEquals("Allow screenshots", allowScreenshotsPatch.name)
         assertEquals("Appear offline", appearOfflinePatch.name)
+        assertEquals("Hide People You May Know", hidePeopleYouMayKnowPatch.name)
     }
 
     @Test

@@ -92,7 +92,7 @@ public final class MessengerSettingsUi {
 
         if (SettingsStatus.hideReadReceipts() || SettingsStatus.markReadButton()
                 || SettingsStatus.hideTypingIndicator() || SettingsStatus.allowScreenshots()
-                || SettingsStatus.appearOffline()) {
+                || SettingsStatus.appearOffline() || SettingsStatus.hidePeopleYouMayKnow()) {
             LinearLayout privacyCard = section(activity, p, container, "Quyền riêng tư", density);
             if (SettingsStatus.hideReadReceipts()) {
                 addToggle(activity, p, privacyCard, refreshers, "👁️",
@@ -123,6 +123,12 @@ public final class MessengerSettingsUi {
                         "Ẩn trạng thái hoạt động",
                         "Luôn hiển thị “không hoạt động” với người khác",
                         Settings.APPEAR_OFFLINE);
+            }
+            if (SettingsStatus.hidePeopleYouMayKnow()) {
+                addToggle(activity, p, privacyCard, refreshers, "🚫",
+                        "Ẩn Gợi ý kết bạn (People You May Know)",
+                        "Không hiển thị thẻ gợi ý kết bạn trong Messenger",
+                        Settings.HIDE_PEOPLE_YOU_MAY_KNOW);
             }
         }
 

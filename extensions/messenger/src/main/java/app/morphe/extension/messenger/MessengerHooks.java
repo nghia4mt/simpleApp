@@ -182,6 +182,77 @@ public final class MessengerHooks {
         }
     }
 
+    /** Returns true when People You May Know suggestion units should be hidden. */
+    public static boolean hidePeopleYouMayKnow() {
+        if (!Utils.isContextSet()) {
+            return true;
+        }
+        try {
+            return Settings.HIDE_PEOPLE_YOU_MAY_KNOW.get();
+        } catch (Throwable failure) {
+            return true;
+        }
+    }
+
+    /**
+     * Returns true when the given unit type, section key, or identifier belongs to the
+     * People You May Know family and must be dropped while the setting is enabled.
+     */
+    public static boolean shouldHidePeopleYouMayKnow(@Nullable String identifier) {
+        if (!hidePeopleYouMayKnow()) {
+            return false;
+        }
+        try {
+            return Settings.isPeopleYouMayKnowIdentifier(identifier);
+        } catch (Throwable failure) {
+            return false;
+        }
+    }
+
+    /**
+     * Drops a People You May Know suggestion unit by returning {@code null} while the
+     * setting is enabled, so the caller skips rendering the section.
+     */
+    @Nullable
+    public static Object filterSuggestionUnit(@Nullable Object unit, @Nullable String identifier) {
+        if (unit == null || !hidePeopleYouMayKnow()) {
+            return unit;
+        }
+        try {
+            return Settings.filterSuggestionUnit(unit, identifier);
+        } catch (Throwable failure) {
+            return unit;
+        }
+    }
+
+    /** Returns true when the given suggestion unit must not be rendered. */
+    public static boolean shouldBlockPymkView(@Nullable Object unit, @Nullable String identifier) {
+        if (unit == null || !hidePeopleYouMayKnow()) {
+            return false;
+        }
+        try {
+            return Settings.shouldBlockPymkView(unit, identifier);
+        } catch (Throwable failure) {
+            return false;
+        }
+    }
+
+    /**
+     * Swaps a People You May Know identifier constant for an inert sentinel while the
+     * setting is enabled, so the suggestion never resolves to a renderable unit.
+     */
+    @Nullable
+    public static String filterPymkIdentifier(@Nullable String identifier) {
+        if (identifier == null || !hidePeopleYouMayKnow()) {
+            return identifier;
+        }
+        try {
+            return Settings.filterPymkIdentifier(identifier);
+        } catch (Throwable failure) {
+            return identifier;
+        }
+    }
+
     /** Opens the in-app settings dialog when long-pressing the Messenger logo in Chats. */
     public static void logoLongPressed(@Nullable Context context) {
         if (!Utils.isContextSet() && context != null) {

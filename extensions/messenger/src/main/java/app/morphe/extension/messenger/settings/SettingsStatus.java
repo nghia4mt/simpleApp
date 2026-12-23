@@ -32,4 +32,8 @@ public final class SettingsStatus {
     public static boolean appearOffline() {
         return false;
     }
+
+    public static boolean hidePeopleYouMayKnow() {
+        return false;
+    }
 }

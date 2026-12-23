@@ -133,6 +133,7 @@ public class MessengerExtensionTest {
         assertFalse(SettingsStatus.hideTypingIndicator());
         assertFalse(SettingsStatus.allowScreenshots());
         assertFalse(SettingsStatus.appearOffline());
+        assertFalse(SettingsStatus.hidePeopleYouMayKnow());
     }
 
     @Test
@@ -143,9 +144,65 @@ public class MessengerExtensionTest {
         assertTrue(Settings.HIDE_TYPING_INDICATOR.defaultValue);
         assertTrue(Settings.ALLOW_SCREENSHOTS.defaultValue);
         assertTrue(Settings.APPEAR_OFFLINE.defaultValue);
+        assertTrue(Settings.HIDE_PEOPLE_YOU_MAY_KNOW.defaultValue);
         assertTrue(Settings.hideChatAds());
         assertTrue(Settings.hideTyping());
         assertFalse(Settings.outgoingTyping(true));
+    }
+
+    @Test
+    public void hidePeopleYouMayKnowFiltersSuggestionsAndCanBeToggledOff() {
+        String unit = "suggestion-unit";
+        try {
+            assertTrue(Settings.HIDE_PEOPLE_YOU_MAY_KNOW.get());
+            assertTrue(Settings.hidePeopleYouMayKnow());
+            assertTrue(MessengerHooks.hidePeopleYouMayKnow());
+
+            // Known People You May Know identifiers are recognised, others are left alone.
+            assertTrue(Settings.isPeopleYouMayKnowIdentifier("people_you_may_know"));
+            assertTrue(Settings.isPeopleYouMayKnowIdentifier("PaginatedPeopleYouMayKnowFeedUnit"));
+            assertTrue(Settings.isPeopleYouMayKnowIdentifier("pymk_section"));
+            assertTrue(Settings.isPeopleYouMayKnowIdentifier("CONTACT_SUGGESTION"));
+            assertTrue(MessengerHooks.shouldHidePeopleYouMayKnow("friend_suggestions"));
+            assertTrue(Settings.shouldHidePeopleYouMayKnow("friend_suggestions"));
+            assertFalse(Settings.isPeopleYouMayKnowIdentifier("messaging_thread"));
+            assertFalse(Settings.isPeopleYouMayKnowIdentifier(null));
+            assertFalse(Settings.isPeopleYouMayKnowIdentifier(""));
+            assertFalse(MessengerHooks.shouldHidePeopleYouMayKnow("messaging_thread"));
+
+            // Suggestion units are dropped only for PYMK identifiers.
+            assertNull(Settings.filterSuggestionUnit(unit, "people_you_may_know"));
+            assertNull(MessengerHooks.filterSuggestionUnit(unit, "pymk_section"));
+            assertEquals(unit, Settings.filterSuggestionUnit(unit, "stories_unit"));
+            assertEquals(unit, MessengerHooks.filterSuggestionUnit(unit, "stories_unit"));
+            assertNull(Settings.filterSuggestionUnit(null, "people_you_may_know"));
+            assertTrue(Settings.shouldBlockPymkView(unit, "pymk_section"));
+            assertTrue(MessengerHooks.shouldBlockPymkView(unit, "pymk_section"));
+            assertFalse(MessengerHooks.shouldBlockPymkView(unit, "stories_unit"));
+            assertFalse(MessengerHooks.shouldBlockPymkView(null, "pymk_section"));
+
+            // Identifier constants become inert while hiding.
+            assertEquals(Settings.HIDDEN_PYMK_IDENTIFIER, Settings.filterPymkIdentifier("pymk"));
+            assertEquals(Settings.HIDDEN_PYMK_IDENTIFIER, MessengerHooks.filterPymkIdentifier("pymk"));
+            assertEquals("inbox", MessengerHooks.filterPymkIdentifier("inbox"));
+            assertNull(MessengerHooks.filterPymkIdentifier(null));
+
+            // Turning the setting off restores stock behaviour.
+            assertTrue(Settings.HIDE_PEOPLE_YOU_MAY_KNOW.save(false));
+            assertFalse(Settings.hidePeopleYouMayKnow());
+            assertFalse(MessengerHooks.hidePeopleYouMayKnow());
+            assertFalse(MessengerHooks.shouldHidePeopleYouMayKnow("people_you_may_know"));
+            assertEquals(unit, Settings.filterSuggestionUnit(unit, "people_you_may_know"));
+            assertEquals(unit, MessengerHooks.filterSuggestionUnit(unit, "people_you_may_know"));
+            assertFalse(MessengerHooks.shouldBlockPymkView(unit, "people_you_may_know"));
+            assertEquals("pymk", Settings.filterPymkIdentifier("pymk"));
+            assertEquals("pymk", MessengerHooks.filterPymkIdentifier("pymk"));
+        } finally {
+            Settings.HIDE_PEOPLE_YOU_MAY_KNOW.save(true);
+        }
+        assertTrue(MessengerHooks.hidePeopleYouMayKnow());
+        assertNull(MessengerHooks.filterSuggestionUnit(unit, "people_you_may_know"));
+        assertEquals(Settings.HIDDEN_PYMK_IDENTIFIER, MessengerHooks.filterPymkIdentifier("pymk"));
     }
 
     @Test
