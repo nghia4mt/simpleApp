@@ -1,6 +1,6 @@
 ---
 name: simpleapp-workflow
-description: simpleApp project workflow across all modules (facebook, gboard, messenger, tiktok, youtube, shared, shared-youtube, all) and all environments (cloud devbox and local Orca worktrees). Antigravity (agy) acts strictly as Leader & Final Code Reviewer, dispatching small parallel swarm sub-agents split 50/50 between deepseek-flash and openrouter/free, grounded in https://morphe-patches.software/ patch conventions, auto-merging green branches into main and monitoring GitHub Actions until the build is verified green.
+description: simpleApp project workflow across all modules (facebook, gboard, messenger, tiktok, youtube, shared, shared-youtube, all) and all environments (cloud devbox and local Orca worktrees). Antigravity (agy) acts strictly as Leader & Final Code Reviewer, dispatching small parallel swarm sub-agents split 50/50 between deepseek-flash and openrouter/free, grounded in https://morphe-patches.software/ patch conventions, auto-merging green branches into main, monitoring GitHub Actions until the build is verified green, and auto-releasing (version bump + patches-bundle.json + v* tag + GitHub Release) so the bundle is immediately updatable in Morphe Manager.
 ---
 
 # simpleApp Workflow
@@ -9,7 +9,7 @@ Applies to the **entire** `nghia4mt/simpleApp` project across **all modules** an
 
 ## 0. Mandatory Rules (Non-Negotiable — Apply to Every Task)
 
-These four rules are **mandatory** for every patch, feature, fix, or docs task in this repo. They override any conflicting habit in the sections below.
+These five rules are **mandatory** for every patch, feature, fix, or docs task in this repo. They override any conflicting habit in the sections below.
 
 ### 0.1 Reference `https://morphe-patches.software/` before designing or implementing
 
@@ -47,7 +47,7 @@ These four rules are **mandatory** for every patch, feature, fix, or docs task i
   git push origin <branch>:main                     # safe even if main is checked out in another worktree
   # or: git checkout main && git merge --ff-only <branch> && git push origin main
   ```
-- **Do not** bump `version` in `gradle.properties`, update `patches-bundle.json`, or create a `v*` tag during an auto-merge. Version bumps, tags, and releases happen **only** when the user explicitly requests a release (see Section 5.2).
+- The merge commit itself stays **non-release**: no `version` bump in `gradle.properties`, no `patches-bundle.json` update, and no `v*` tag inside the merge. The version bump, `patches-bundle.json` update, and `v*` tag follow **automatically once the merged `main` CI run is green** (Section 0.5, Section 5.2).
 - Never merge to `main` (or push `main`) while any verification step is failing or unconfirmed.
 
 ### 0.4 Monitor CI and report back when the build is green
@@ -64,6 +64,29 @@ These four rules are **mandatory** for every patch, feature, fix, or docs task i
   ```
 - If any job fails: fetch the failed logs, diagnose the root cause, dispatch a scoped fix sub-agent (Section 0.2), re-verify locally, re-push, and repeat until the run is green.
 - **Always report back** with the green CI run URL/status (e.g. `gh run view <run-id>` → `success`) as part of the final report.
+
+### 0.5 Auto-release on green CI for Morphe Manager
+
+Auto-release is the **mandatory default** follow-up to every green merge into `main`: the user must be able to update in **Morphe Manager** immediately, with no extra confirmation round-trip.
+
+- **Trigger:** the branch is merged/pushed to `main` (Section 0.3) **and** that `main` CI run is confirmed **green** (Section 0.4). Never bump, tag, or publish while any check is red or unconfirmed.
+- **Steps (run in this exact order):**
+  1. **Bump `version`** in `gradle.properties` (e.g. `1.0.25` → `1.0.26`).
+  2. **Update `patches-bundle.json`** — `version`, `download_url` (`https://github.com/nghia4mt/simpleApp/releases/download/v<version>/patches-<version>.mpp`), `created_at` (UTC ISO-8601), and `description` (summarize the changes shipped in this version). `version` and `download_url` must match the tag exactly or the release job's metadata assertion fails.
+  3. **Commit** the bump: `chore(release): bump version to v<version>`.
+  4. **Create tag** `v<version>` on that commit.
+  5. **Push** `main` **and** the tag:
+     ```sh
+     git push origin main && git push origin v<version>
+     ```
+  6. **Monitor the release CI run** until the `Create GitHub Release` step (`softprops/action-gh-release`) **succeeds** and the `patches-<version>.mpp` asset is attached:
+     ```sh
+     gh run list -L 5
+     gh run watch <run-id> --exit-status
+     gh run view <run-id> --log-failed
+     ```
+- **On failure:** diagnose from the failed logs, dispatch a scoped fix sub-agent (Section 0.2), re-verify locally (Section 4), then re-push / re-tag and repeat until `Create GitHub Release` succeeds.
+- **Always report** the released version, the tag, and the green release run URL in the final report so the user can update in Morphe Manager right away.
 
 ## 1. Scope: Modules & Environments
 
@@ -106,25 +129,27 @@ python3 ~/.local/bin/dsh_agent.py --provider auto -w . '<scoped task: files/symb
   ./gradlew :extensions:facebook:test :extensions:gboard:test :extensions:messenger:test :patches:test :patches:buildAndroid --no-daemon
   ```
 - **Windows (local Orca):** use `.\gradlew.bat` with `GITHUB_ACTOR` and `GITHUB_TOKEN` (or `-Pgpr.user=<actor> -Pgpr.key=<token>`).
-- No merge to `main` and no release proceeds without real passing verification output reviewed by `agy`.
+- No merge to `main` and no release proceeds without real passing verification output reviewed by `agy`. Once the merged `main` run is green, the auto-release in Section 0.5 runs immediately.
 
 ## 5. Merge & Release Rules
 
 ### 5.1 Auto-merge to `main` (default, non-release)
 
 - After the verification gate in Section 4 is green, merge the feature branch into `main` and push `main` automatically (Section 0.3), then monitor CI until green (Section 0.4).
-- Keep the merge **non-release**: no `gradle.properties` version bump, no `patches-bundle.json` update, no `v*` tag.
+- Keep the merge **non-release**: no `gradle.properties` version bump, no `patches-bundle.json` update, no `v*` tag. The release bump/tag follows automatically once that `main` run is green (Section 0.5, Section 5.2).
 
-### 5.2 Morphe Manager release (explicit release requests only)
+### 5.2 Morphe Manager release (automatic on green CI — Section 0.5)
 
-Only after `agy` reviews the diff and confirms passing verification, **and** the user explicitly asks for a release:
+Releases are **automatic**, not gated on an explicit user request: after merging to `main` and confirming the `main` CI run is green (Section 4, Section 0.4), `agy` reviews the diff and then executes the release so the user can update in Morphe Manager immediately:
 
 1. **Bump version:** update `version` in `gradle.properties`, and update `patches-bundle.json` (`version`, `download_url`, `created_at`, `description`).
-2. **Commit, tag, push:** commit the version bump, create tag `v<version>`, and push the branch + tag to `origin`.
-3. **Merge into `main`:** fast-forward when clean, or push directly without switching branches if `main` is checked out in another worktree:
-   ```sh
-   git push origin <branch>:main
-   ```
+2. **Commit, tag, push:** commit `chore(release): bump version to v<version>`, create tag `v<version>`, and push `main` + the tag to `origin`.
+3. **Monitor the release CI run** until the `Create GitHub Release` step succeeds and the `.mpp` asset is published (Section 0.5, Section 6).
+
+If `main` is checked out in another worktree, push directly without switching branches (feature-branch flow):
+```sh
+git push origin <branch>:main
+```
 
 **Never** bump the version, tag, push a release, or merge to `main` while verification is failing or unconfirmed.
 
