@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-23T12:44:25",
-  "description": "simpleApp v1.0.26 - Messenger upgrades: adds Allow screenshots, Appear offline and Hide People You May Know patches. Includes Messenger minimal, Facebook minimal, Gboard, YouTube minimal & TikTok 48.2.1. Signed with MorpheSig1 Ed25519.",
-  "download_url": "https://github.com/nghia4mt/simpleApp/releases/download/v1.0.26/patches-1.0.26.mpp",
+  "created_at": "2026-12-23T13:09:04",
+  "description": "simpleApp v1.0.27 - Fix Messenger startup crash by scoping Allow screenshots, Appear offline and Hide People You May Know hooks safely. Signed with MorpheSig1 Ed25519.",
+  "download_url": "https://github.com/nghia4mt/simpleApp/releases/download/v1.0.27/patches-1.0.27.mpp",
   "signature_download_url": "",
-  "version": "1.0.26",
+  "version": "1.0.27",
   "public_key": "jaYdG5ooQJe2tDVqN8BzqrhGA/jp0izOB2du1vOSGME="
 }
