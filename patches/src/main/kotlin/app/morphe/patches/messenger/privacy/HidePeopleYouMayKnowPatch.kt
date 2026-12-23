@@ -37,7 +37,7 @@ private const val PYMK_SWITCH_HOOK = "$HOOKS_CLASS->hidePeopleYouMayKnow()Z"
 
 /**
  * Only these packages may host People You May Know (PYMK) eligibility logic. Everything else
- * - most importantly obfuscated `LX/*` classes such as MobileConfig (`LX/5UP;`) or fragment
+ * - most importantly obfuscated `LX/...` classes such as MobileConfig (`LX/5UP;`) or fragment
  * constructors - is never scanned and never mutated, so unrelated startup code stays intact.
  */
 private val PYMK_PACKAGE_PREFIXES = listOf(
@@ -214,7 +214,7 @@ val hidePeopleYouMayKnowPatch = patch(
         var hookedCount = 0
 
         for (cls in classes) {
-            // Hard scope: never touch obfuscated LX/* classes (MobileConfig, fragments, ...).
+            // Hard scope: never touch obfuscated LX/... classes (MobileConfig, fragments, ...).
             if (!cls.isInPymkPackage()) continue
             val clsIsPymk = cls.isPymkHost()
 

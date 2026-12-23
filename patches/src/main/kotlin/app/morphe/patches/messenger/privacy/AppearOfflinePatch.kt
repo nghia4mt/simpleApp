@@ -28,7 +28,7 @@ private const val PRESENCE_BOOLEAN_HOOK = "$HOOKS_CLASS->shouldReportOnline(Z)Z"
 
 /**
  * Presence reporting only lives in Messenger's own presence/MQTT packages.
- * Scanning arbitrary `LX/*` classes (Maps, Thrift, ...) matched unrelated methods and
+ * Scanning arbitrary `LX/...` classes (Maps, Thrift, ...) matched unrelated methods and
  * could break startup, so every hook is scoped to these prefixes.
  */
 private val PRESENCE_CLASS_PREFIXES = listOf(
