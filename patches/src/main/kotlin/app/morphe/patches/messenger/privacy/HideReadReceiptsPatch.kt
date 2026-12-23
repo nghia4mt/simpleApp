@@ -50,6 +50,12 @@ import com.android.tools.smali.dexlib2.immutable.ImmutableMethodImplementation
 private const val CHAT_SEEN_JOB = "MARK_THREAD_AS_SEEN_JOB"
 private const val CHAT_SEEN_TRACE = "broadcast_message_seen_internal"
 
+private val MOVE_RESULTS = setOf(
+    Opcode.MOVE_RESULT,
+    Opcode.MOVE_RESULT_WIDE,
+    Opcode.MOVE_RESULT_OBJECT,
+)
+
 private const val MARK_READ_CLASS = "$EXTENSION_PACKAGE/MarkReadButton;"
 private const val MARK_READ_ADD = "$MARK_READ_CLASS->add(Ljava/util/List;Ljava/lang/Object;)V"
 private const val MARK_READ_ADD_TO = "$MARK_READ_CLASS->addTo(Ljava/util/List;)Ljava/util/List;"
@@ -426,6 +432,51 @@ private fun BytecodePatchContext.hookMarkReadButton(classes: List<ClassDef>): Bo
     return true
 }
 
+/**
+ * Skips only the outgoing "Seen" broadcast of the chat seen job. The rest of the method keeps
+ * running, so Messenger still clears the local unread state when a chat is opened.
+ */
+private fun hookSeenBroadcast(mutable: MutableMethod): Boolean {
+    val code = mutable.code()
+    val trace = code.indexOfFirst { (it.ref() as? StringReference)?.string == CHAT_SEEN_TRACE }
+    if (trace < 0) return false
+    val sessionReg = mutable.parameterRegister(0)
+    val sendIndex = (trace + 1 until code.size).firstOrNull { index ->
+        val insn = code[index]
+        insn.opcode.name.startsWith("invoke") && sessionReg in insn.args()
+    }
+
+    // No outgoing broadcast call matched this build; stop right where the send is traced.
+    if (sendIndex == null) {
+        mutable.addInstructions(trace, "return-void")
+        return true
+    }
+
+    val locals = mutable.localRegisterCount()
+    val used = code[sendIndex].args().toSet()
+    val scratch = (0 until minOf(16, locals)).firstOrNull { it !in used } ?: return false
+
+    // Skip the send itself, together with its move-result when the call returns a value.
+    val after = when {
+        sendIndex + 1 >= code.size -> -1
+        code[sendIndex + 1].opcode in MOVE_RESULTS -> if (sendIndex + 2 < code.size) sendIndex + 2 else -1
+        else -> sendIndex + 1
+    }
+    val labels = mutableListOf(ExternalLabel("stock_send", mutable.getInstruction(sendIndex)))
+    if (after >= 0) labels.add(ExternalLabel("after_send", mutable.getInstruction(after)))
+    mutable.addInstructionsWithLabels(
+        sendIndex,
+        """
+        invoke-static {}, $HOOKS_CLASS->skipSeenBroadcast()Z
+        move-result v$scratch
+        if-eqz v$scratch, :stock_send
+        ${if (after >= 0) "goto/16 :after_send" else "return-void"}
+        """.trimIndent(),
+        *labels.toTypedArray(),
+    )
+    return true
+}
+
 val hideReadReceiptsPatch = patch(
     name = "Hide read receipts",
     description = "Hides outgoing Seen status when opening a chat and adds a Mark as read button to the chat top bar.",
@@ -450,18 +501,20 @@ val hideReadReceiptsPatch = patch(
                     messengerLog.warning("Skipped chat seen hook on ${cls.type}->${method.name}: unsafe register layout")
                     continue
                 }
-                mutable.addInstructionsWithLabels(
+                // Only record the outgoing Seen here. The method keeps running so Messenger
+                // still clears the local unread state, and the broadcast itself is skipped below.
+                mutable.addInstructions(
                     0,
                     """
                     iget-object v0, p1, $threadField
                     invoke-static {p0, v0, p1, p2}, $HOOKS_CLASS->hideChatSeen(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;$STRING)Z
-                    move-result v0
-                    if-eqz v0, :stock_read
-                    return-void
                     """.trimIndent(),
-                    ExternalLabel("stock_read", mutable.getInstruction(0)),
                 )
-                seenHooked++
+                if (hookSeenBroadcast(mutable)) {
+                    seenHooked++
+                } else {
+                    messengerLog.warning("Skipped chat seen broadcast hook on ${cls.type}->${method.name}: no outgoing broadcast call found")
+                }
             }
         }
 

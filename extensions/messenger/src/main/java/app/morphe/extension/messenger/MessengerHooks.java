@@ -89,6 +89,25 @@ public final class MessengerHooks {
         return true;
     }
 
+    /**
+     * Returns true when the outgoing "Seen" broadcast must be skipped, so the read job still runs
+     * and clears local unread state when a chat is opened, but no read receipt leaves the device.
+     * Returns false while the Mark as read button replays the held Seen, so it goes out once.
+     */
+    public static boolean skipSeenBroadcast() {
+        if (MarkReadButton.replaying()) {
+            return false;
+        }
+        if (!Utils.isContextSet()) {
+            return true;
+        }
+        try {
+            return Settings.HIDE_READ_RECEIPTS.get();
+        } catch (Throwable failure) {
+            return true;
+        }
+    }
+
     /** Returns true when outgoing standard typing indicators should be suppressed. */
     public static boolean hideTyping() {
         if (!Utils.isContextSet()) {

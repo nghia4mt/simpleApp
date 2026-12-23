@@ -117,11 +117,13 @@ public class MessengerExtensionTest {
         static Object lastSession;
         static Object lastHandler;
         static String lastMessageId;
+        static Boolean skipDuringReplay;
 
         static void broadcast(Object session, FakeHandler handler, String messageId) {
             lastSession = session;
             lastHandler = handler;
             lastMessageId = messageId;
+            skipDuringReplay = MessengerHooks.skipSeenBroadcast();
         }
     }
 
@@ -337,5 +339,39 @@ public class MessengerExtensionTest {
         assertEquals("msg-42", FakeHandler.lastMessageId);
         // Second tap has nothing left to replay.
         assertFalse(MarkReadButton.sendHeld(session, thread));
+    }
+
+    @Test
+    public void skipSeenBroadcastOnlyDropsTheBroadcastAndLetsReplayThrough() throws Exception {
+        Object session = "session-2";
+        Object thread = "thread-2";
+        FakeHandler handler = new FakeHandler();
+        FakeHandler.skipDuringReplay = null;
+        MarkReadButton.held.clear();
+
+        try {
+            assertTrue(Settings.HIDE_READ_RECEIPTS.get());
+            assertTrue(MessengerHooks.skipSeenBroadcast());
+
+            // Recording the Seen must not throw; the read job still runs locally.
+            assertTrue(MessengerHooks.hideChatSeen(session, thread, handler, "msg-7"));
+
+            // The Mark as read button replay sends the broadcast once.
+            assertTrue(MarkReadButton.sendHeld(session, thread));
+            assertEquals(Boolean.FALSE, FakeHandler.skipDuringReplay);
+            assertEquals("msg-7", FakeHandler.lastMessageId);
+
+            // Outside a replay the broadcast is skipped again.
+            assertTrue(MessengerHooks.skipSeenBroadcast());
+
+            // Turning the setting off restores stock behaviour.
+            assertTrue(Settings.HIDE_READ_RECEIPTS.save(false));
+            assertFalse(MessengerHooks.skipSeenBroadcast());
+            assertFalse(MessengerHooks.hideChatSeen(session, thread, handler, "msg-8"));
+            assertFalse(MarkReadButton.sendHeld(session, thread));
+        } finally {
+            Settings.HIDE_READ_RECEIPTS.save(true);
+        }
+        assertTrue(MessengerHooks.skipSeenBroadcast());
     }
 }

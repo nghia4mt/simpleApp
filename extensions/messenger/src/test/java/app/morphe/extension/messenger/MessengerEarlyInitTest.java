@@ -31,6 +31,7 @@ public class MessengerEarlyInitTest {
             assertTrue(MessengerHooks.hideTyping());
             assertFalse(MessengerHooks.outgoingTyping(true));
             assertTrue(MessengerHooks.hideChatSeen(null, null, null, "msg-0"));
+            assertTrue(MessengerHooks.skipSeenBroadcast());
             assertTrue(MarkReadButton.shown());
         } finally {
             contextField.set(null, previous);
