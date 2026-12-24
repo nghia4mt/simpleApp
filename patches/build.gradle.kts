@@ -134,15 +134,15 @@ dependencies {
 
 tasks {
     processResources {
-        // Keep only default English (values/) and Vietnamese (values-vi*/) under addresources/.
+        // Keep only the default English resources (values/) under addresources/.
+        // Every non-English locale directory (values-*/, including values-vi*/) is excluded.
         // Non-locale files/dirs under addresources/ and all other resource directories are preserved.
         exclude { details ->
             val path = details.relativePath.pathString
             if (!path.startsWith("addresources/")) return@exclude false
             val remainder = path.removePrefix("addresources/")
             if (!details.isDirectory && !remainder.contains('/')) return@exclude false
-            val topDir = remainder.substringBefore('/')
-            topDir.startsWith("values-") && !topDir.startsWith("values-vi")
+            remainder.substringBefore('/').startsWith("values-")
         }
     }
     named("buildAndroid") {

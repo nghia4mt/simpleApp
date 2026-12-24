@@ -32,21 +32,6 @@ public final class L10nLanguages {
 
     static {
         NAMES.put("en", "English");
-        NAMES.put("ar", "\u0627\u0644\u0639\u0631\u0628\u064a\u0629");
-        NAMES.put("bg", "\u0411\u044a\u043b\u0433\u0430\u0440\u0441\u043a\u0438");
-        NAMES.put("de", "Deutsch");
-        NAMES.put("es", "Espa\u00f1ol");
-        NAMES.put("fr", "Fran\u00e7ais");
-        NAMES.put("in", "Bahasa Indonesia");
-        NAMES.put("it", "Italiano");
-        NAMES.put("ko", "\ud55c\uad6d\uc5b4");
-        NAMES.put("pt-rbr", "Portugu\u00eas (Brasil)");
-        NAMES.put("ru", "\u0420\u0443\u0441\u0441\u043a\u0438\u0439");
-        NAMES.put("th", "\u0e44\u0e17\u0e22");
-        NAMES.put("tr", "T\u00fcrk\u00e7e");
-        NAMES.put("vi", "Ti\u1ebfng Vi\u1ec7t");
-        NAMES.put("zh-rcn", "\u7b80\u4f53\u4e2d\u6587");
-        NAMES.put("zh-rtw", "\u7e41\u9ad4\u4e2d\u6587");
     }
 
     /** What a pick may name: English and every table. */

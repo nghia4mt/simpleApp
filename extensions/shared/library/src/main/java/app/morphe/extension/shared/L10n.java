@@ -35,10 +35,10 @@ import java.util.regex.Pattern;
  * settings, or the phone's when none was picked. It's read from the application's configuration,
  * so every string on a screen comes out in one language whichever context builds it.
  *
- * <p>The English string in the code is the lookup key. The translations are generated into
- * {@link L10nTranslations} from extensions/shared/library/src/main/l10n by scripts/gen-l10n.py,
- * so they travel in the extension's own code. Hushfacebook adds no resources to Facebook, and a
- * string resource would have to be merged into Facebook's resource table to be read.
+ * <p>The English string in the code is the lookup key. Only English is kept, so
+ * {@link L10nTranslations} carries no translation table and every string comes out as the English
+ * text written in the code. Hushfacebook adds no resources to Facebook, and a string resource
+ * would have to be merged into Facebook's resource table to be read.
  *
  * <p>A language with no table, or a string nobody translated yet, falls back to the English
  * text, so nothing here can leave a label empty. Nothing here changes Facebook's own language
@@ -337,17 +337,11 @@ public final class L10n {
             if (language.isEmpty()) {
                 continue;
             }
-            if ("zh".equals(language)) {
-                // A script wins over a conflicting region before either Chinese table is tried.
-                String chinese = chineseTable(locale);
-                if (chinese != null && !tags.contains(chinese)) tags.add(chinese);
-            } else {
-                // A second region still counts: Portugal first and Brazil second can use Brazil's table.
-                String country = locale.getCountry();
-                if (country != null && !country.isEmpty()) {
-                    String regional = language + "-r" + country.toLowerCase(Locale.ROOT);
-                    if (!tags.contains(regional)) tags.add(regional);
-                }
+            // A second region still counts: Portugal first and Brazil second can use Brazil's table.
+            String country = locale.getCountry();
+            if (country != null && !country.isEmpty()) {
+                String regional = language + "-r" + country.toLowerCase(Locale.ROOT);
+                if (!tags.contains(regional)) tags.add(regional);
             }
             if (!tags.contains(language)) tags.add(language);
         }
@@ -367,29 +361,6 @@ public final class L10n {
             return TextUtils.getLayoutDirectionFromLocale(textLocale(context)) == View.LAYOUT_DIRECTION_RTL;
         }
         return context != null && context.getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
-    }
-
-    private static final String SIMPLIFIED_CHINESE = "zh-rcn";
-    private static final String TRADITIONAL_CHINESE = "zh-rtw";
-
-    /**
-     * Explicit Hans/Hant selects its script even when the country says otherwise. Without a
-     * script, TW/HK/MO use Taiwan wording and CN/SG/MY or plain zh keep Simplified. Unrecognised
-     * scripts or countries try the next language rather than guessing a different script.
-     */
-    private static String chineseTable(Locale locale) {
-        String script = locale.getScript();
-        if (script != null && !script.isEmpty()) {
-            if ("Hans".equalsIgnoreCase(script)) return SIMPLIFIED_CHINESE;
-            if ("Hant".equalsIgnoreCase(script)) return TRADITIONAL_CHINESE;
-            return null;
-        }
-        String country = locale.getCountry();
-        if (country == null || country.isEmpty() || "CN".equalsIgnoreCase(country)
-                || "SG".equalsIgnoreCase(country) || "MY".equalsIgnoreCase(country)) return SIMPLIFIED_CHINESE;
-        if ("TW".equalsIgnoreCase(country) || "HK".equalsIgnoreCase(country)
-                || "MO".equalsIgnoreCase(country)) return TRADITIONAL_CHINESE;
-        return null;
     }
 
     /**
