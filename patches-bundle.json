@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-23T17:51:33Z",
-  "description": "simpleApp v1.0.31 - Adds the new Messenger \"Hide Meta AI button\" patch (enabled by default) that removes the Meta AI button shown beside the search box in the Chats tab while keeping search and existing Meta AI chats working. Signed with MorpheSig1 Ed25519.",
-  "download_url": "https://github.com/nghia4mt/simpleApp/releases/download/v1.0.31/patches-1.0.31.mpp",
+  "created_at": "2026-12-24T04:11:53Z",
+  "description": "simpleApp v1.0.32 - Messenger settings UI and the mark-read button now use English labels (including the Hide Meta AI button toggle) instead of Vietnamese, and the mark-read label is covered by a unit test. Build resolves Maven Central through a mirror so rate-limited networks no longer break dependency resolution. Signed with MorpheSig1 Ed25519.",
+  "download_url": "https://github.com/nghia4mt/simpleApp/releases/download/v1.0.32/patches-1.0.32.mpp",
   "signature_download_url": "",
-  "version": "1.0.31",
+  "version": "1.0.32",
   "public_key": "jaYdG5ooQJe2tDVqN8BzqrhGA/jp0izOB2du1vOSGME="
 }
