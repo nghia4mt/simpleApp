@@ -1,6 +1,6 @@
 ---
 name: simpleapp-workflow
-description: simpleApp project workflow across all modules (facebook, gboard, messenger, tiktok, youtube, shared, shared-youtube, all) and all environments (cloud devbox and local Orca worktrees). Antigravity (agy) acts strictly as Leader & Final Code Reviewer, dispatching small parallel swarm sub-agents split 50/50 between deepseek-flash and openrouter/free by default (`--provider auto`), escalating harder tasks to openrouter/code (`--hard` or automatic `--hard-after-steps 15`), grounded in https://morphe-patches.software/ patch conventions, auto-merging green branches into main, monitoring GitHub Actions until the build is verified green, and auto-releasing (version bump + patches-bundle.json + v* tag + GitHub Release) so the bundle is immediately updatable in Morphe Manager.
+description: simpleApp project workflow across all modules (facebook, gboard, messenger, tiktok, youtube, shared, shared-youtube, all) and all environments (cloud devbox and local Orca worktrees). Antigravity (agy) acts strictly as Leader & Final Code Reviewer, dispatching small parallel swarm sub-agents split 50/50 between deepseek-flash and openrouter/free by default (`--provider auto`), escalating harder tasks to DeepSeek hard (`effort=high`, `--hard` or automatic `--hard-after-steps 15`) and stuck tasks to openrouter/auto-code (`--code` or `--code-after-steps 30`), grounded in https://morphe-patches.software/ patch conventions, auto-merging green branches into main, monitoring GitHub Actions until the build is verified green, and auto-releasing (version bump + patches-bundle.json + v* tag + GitHub Release) so the bundle is immediately updatable in Morphe Manager.
 ---
 
 # simpleApp Workflow
@@ -25,20 +25,21 @@ These five rules are **mandatory** for every patch, feature, fix, or docs task i
 ### 0.2 Always split into sub-agents and balance 50/50 between DeepSeek and `openrouter/free`
 
 - **Default mode is always 50/50** — `--provider auto` is the **default** in `dsh_agent.py` (`DSH_PROVIDER` defaults to `auto`), so every run alternates **50% `deepseek:deepseek-flash`** and **50% `openrouter:openrouter/free`** (and splits `parallel_deepseek_tasks` workers 50/50 across both providers). Do not override it unless a hard task requires escalation (see below).
-- **Harder tasks escalate automatically to `openrouter/code`** — for difficult work (cross-module refactors, tricky patch bytecode/smali, flaky CI root-cause hunts, large multi-file designs) switch the primary model to **`openrouter/code`** (env `OPENROUTER_CODE_MODEL`, default `openrouter/code`) in either of these ways:
-  - **Explicit:** pass `--hard` so the run starts on `openrouter:openrouter/code` with `deepseek` as fallback:
+- **3-tier escalation (canonical: https://github.com/nghia4mt/skills)** — handled inside `dsh_agent.py`:
+  1. **Tier 1 (default):** 50/50 `deepseek:deepseek-flash` (effort=low) ↔ `openrouter:openrouter/free`.
+  2. **Tier 2 (hard):** **DeepSeek hard** = `deepseek-flash` with `effort=high`. Start there with `--hard`, or let it auto-escalate after `--hard-after-steps` (**default `15`**, `DSH_HARD_AFTER_STEPS`), logging `[hard-switch] [task=<label>] step <n> -> deepseek:deepseek-flash effort=high`:
     ```sh
     python3 ~/.local/bin/dsh_agent.py --hard --task-name "Sub-agent C: Hard task" -w . '<hard sub-agent task>'
     ```
-  - **Automatic:** leave `--hard-after-steps` at its **default `15`** (`DSH_HARD_AFTER_STEPS`) — any run still working after step 15 is auto-escalated, logging `[hard-switch] [task=<label>] step <n> -> openrouter:openrouter/code`. Set `--hard-after-steps 0` only to disable escalation.
-  - Hard-task mode keeps `deepseek` as the automatic fallback provider, so a `openrouter/code` outage never stalls the run.
+  3. **Tier 3 (cannot solve):** `openrouter/auto-code` (env `OPENROUTER_CODE_MODEL`; `openrouter/code` is **not** a valid model ID). Start there with `--code`, or auto-escalate after `--code-after-steps` (**default `30`**, `DSH_CODE_AFTER_STEPS`), logging `[code-switch]`. DeepSeek is the automatic fallback.
+  - `max_tokens`: DeepSeek 2048 (`DEEPSEEK_MAX_TOKENS`), `openrouter/free` 2048 (`OPENROUTER_FREE_MAX_TOKENS`), `openrouter/auto-code` 8192 (`OPENROUTER_CODE_MAX_TOKENS`).
 - **Never** run a task as a single monolithic agent session. Break every task into small, manageable sub-agents, typically:
   - **Phase 1 — Explore / Branch:** scoped reads, research `https://morphe-patches.software/`, create/checkout the feature branch, produce the plan.
   - **Phase 2 — per-feature Implement / Test:** one sub-agent per patch/feature (implement + targeted module tests).
   - **Phase 3 — CI / Merge:** commit + push, trigger/monitor GitHub Actions, merge to `main`, final report.
 - Distribute the sub-agents **evenly 50/50** between `deepseek` (`deepseek-flash`) and `openrouter` (`openrouter/free`) — this **is the default 50/50 mode**:
   - **Preferred (default):** `python3 ~/.local/bin/dsh_agent.py --provider auto -w . '<scoped sub-agent task>'` — `--provider auto` is the default of `dsh_agent.py`, so it alternates runs 50/50 between `deepseek:deepseek-flash` and `openrouter:openrouter/free` and splits `parallel_deepseek_tasks` workers 50/50 across both providers.
-  - **Harder tasks → `openrouter/code`:** add `--hard` to start on `openrouter/code`, or rely on the default `--hard-after-steps 15` automatic escalation (see the bullets above).
+  - **Harder tasks → DeepSeek hard, stuck → `openrouter/auto-code`:** add `--hard` / `--code`, or rely on the default `--hard-after-steps 15` / `--code-after-steps 30` automatic escalation (see the bullets above).
   - **Equivalent:** alternate explicitly across sub-agents, e.g. sub-agent 1/3 `--provider deepseek`, sub-agent 2/4 `--provider openrouter`:
     ```sh
     python3 ~/.local/bin/dsh_agent.py --provider deepseek   -w . '<sub-agent 1: explore/branch>'
@@ -51,7 +52,7 @@ These five rules are **mandatory** for every patch, feature, fix, or docs task i
     ```
     The label shows up everywhere as `[task=<label>]` — in the stderr progress lines, the log events, and the closing line `[provider-summary] [task=<label>] deepseek: N calls, openrouter: M calls [workers: w1=deepseek(1) ...]`. Without `--task-name` the script silently falls back to the first 40 characters of the prompt, which makes per-task attribution ambiguous in the report.
   - Each provider remains the automatic fallback for the other on HTTP `401`/`402`/`403`/`404`/`408`/`429`/`5xx` or network/timeout errors.
-  - The repo-vendored copy `.agents/skills/simpleapp-workflow/scripts/dsh_agent.py` is the pinned single-provider (DeepSeek-only) copy; sync it from `~/.local/bin/dsh_agent.py` (`cp ~/.local/bin/dsh_agent.py .agents/skills/simpleapp-workflow/scripts/dsh_agent.py`) whenever you want the `--provider`/`--task-name` flags from inside the repo.
+  - The repo-vendored copy `.agents/skills/simpleapp-workflow/scripts/dsh_agent.py` is a synced copy of the canonical script from https://github.com/nghia4mt/skills (`deepseek-leader-workflow/scripts/dsh_agent.py`), supporting `--provider`/`--task-name`/`--hard`/`--code`; refresh it with `cp ~/nghia4mt/skills/deepseek-leader-workflow/scripts/dsh_agent.py .agents/skills/simpleapp-workflow/scripts/dsh_agent.py` after `git pull` in the skills repo.
 - Keep each sub-agent prompt narrow (exact files/symbols + one narrow test command) so the sub-agents stay cheap, parallelizable, and reviewable.
 - **Always surface provider attribution** — collect each run's `[provider-summary] [task=<label>] ...` line and report it as a per-task table (Section 0.4) in every progress and final report, so the user immediately sees which sub-agent/task/worker ran on `deepseek:deepseek-flash` vs `openrouter:openrouter/free` and whether any fallback kicked in. `agy` reviews the combined diff plus green test/CI output.
 
@@ -122,7 +123,7 @@ All modules under the repo are in scope: `facebook`, `gboard`, `messenger`, `tik
 ### Environments
 - **Cloud devbox (Linux)** — repo and tooling under `/home/antigravity` (e.g. `/home/antigravity/nghia4mt/simpleApp`); DeepSeek/OpenRouter harness invoked via `python3 /home/antigravity/.local/bin/dsh_agent.py --provider auto -w . '<task>'` (or the repo-vendored `python3 .agents/skills/simpleapp-workflow/scripts/dsh_agent.py -m deepseek-flash`); Gradle via `./gradlew`.
   - **Default mode is 50/50:** `--provider auto` is the default in `dsh_agent.py`, giving 50% `deepseek:deepseek-flash` + 50% `openrouter:openrouter/free`.
-  - **Harder tasks:** use **`openrouter/code`** via `--hard`, or let the automatic `--hard-after-steps 15` escalation switch the run to `openrouter/code` mid-flight.
+  - **Harder tasks:** use DeepSeek hard (`effort=high`) via `--hard` or the automatic `--hard-after-steps 15`; stuck tasks escalate to `openrouter/auto-code` via `--code` or `--code-after-steps 30`.
 - **Local Orca worktrees (Windows)** — repo root `D:/workSpace/simpleApp` (branch `main`), plus feature worktrees such as `C:/Users/nghiamt/orca/workspaces/simpleApp/Youtube` (`nghia4mt/Youtube`), `.../Facebook` (`nghia4mt/Facebook`), `.../Gboard` (`nghia4mt/Gboard`), `.../dieu-phoi` (`nghia4mt/dieu-phoi`); harness invoked via `dsh` (and Orca orchestration); Gradle via `.\gradlew.bat`.
 
 ## 2. Execution Mode — 80% DeepSeek-family / 20% `agy` (Default)
@@ -139,8 +140,8 @@ python3 ~/.local/bin/dsh_agent.py --provider auto -w . '<scoped task: files/symb
   3. Never edit implementation code or run build/git commands directly during the implementation loop.
 - **80% DeepSeek-family sub-agents (`dsh_agent.py`):**
   - Split into small sub-agents (Phase 1/2/3) and balanced **50/50** between `deepseek` (`deepseek-flash`) and `openrouter` (`openrouter/free`) — Section 0.2. This is the **default mode** (`--provider auto` is the default of `dsh_agent.py`).
-  - **Harder tasks → `openrouter/code`:** pass `--hard` (`python3 ~/.local/bin/dsh_agent.py --hard --task-name "<label>" -w . '<hard task>'`), or leave the default `--hard-after-steps 15` so the run auto-escalates to `openrouter:openrouter/code` after step 15.
-  - When using the repo-vendored copy: runs with `--max-steps 14`, pruned older tool outputs, and 8000-char command output caps (keeping `Exit code:` + first 1500 + last 6000 chars).
+  - **Harder tasks → DeepSeek hard → `openrouter/auto-code`:** pass `--hard` (`python3 ~/.local/bin/dsh_agent.py --hard --task-name "<label>" -w . '<hard task>'`) or `--code`, or leave the defaults so the run auto-escalates to DeepSeek `effort=high` after step 15 and to `openrouter:openrouter/auto-code` after step 30.
+  - Canonical script defaults: `--max-steps 0` (unlimited; pass `--max-steps N` to cap), pruned older tool outputs, and 8000-char command output caps (keeping `Exit code:` + first 1500 + last 6000 chars).
   - Drives internal `parallel_deepseek_tasks` workers when independent read-only analysis is needed.
   - Reads scoped files, implements changes, runs targeted module tests first, then runs `:patches:buildAndroid --no-daemon` before returning.
   - Secrets are never hardcoded; `dsh_agent.py` reads `DEEPSEEK_API_KEY` / `OPENROUTER_API_KEY` from the environment only.
