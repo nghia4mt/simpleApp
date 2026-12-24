@@ -152,7 +152,7 @@ public final class GboardSettingsUi {
         title.setTypeface(Typeface.DEFAULT_BOLD);
         header.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView closeBtn = buildPillButton(activity, "Đóng", p.textPrimary, p.subtleBtnBg, 12, 6);
+        TextView closeBtn = buildPillButton(activity, "Close", p.textPrimary, p.subtleBtnBg, 12, 6);
         closeBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -184,24 +184,8 @@ public final class GboardSettingsUi {
                 activity,
                 p,
                 switchesCard,
-                "Chặn trình theo dõi Google & Gboard",
-                "Tắt dịch vụ huấn luyện ngầm (:train), Primes, Phenotype & job nền",
-                GboardSettings.isTrackersDisabled(activity),
-                new CompoundButton.OnCheckedChangeListener() {
-                    @Override
-                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-                        GboardSettings.setTrackersDisabled(activity, isChecked);
-                    }
-                });
-
-        switchesCard.addView(divider(activity, p.border));
-
-        addSwitchRow(
-                activity,
-                p,
-                switchesCard,
-                "Bật tính năng gõ tắt",
-                "Tự động thay thế từ viết tắt (VD: ko → không)",
+                "Enable text shortcuts",
+                "Automatically replace abbreviations (e.g. omw → on my way)",
                 GboardSettings.isTextShortcutsEnabled(activity),
                 new CompoundButton.OnCheckedChangeListener() {
                     @Override
@@ -216,8 +200,8 @@ public final class GboardSettingsUi {
                 activity,
                 p,
                 switchesCard,
-                "Tự động bung khi bấm Space / dấu câu",
-                "Bấm Backspace ngay sau khi bung để hoàn tác về từ tắt gốc",
+                "Auto-expand on Space / punctuation",
+                "Press Backspace immediately after expanding to revert to the original shortcut",
                 GboardSettings.isAutoExpandOnSpace(activity),
                 new CompoundButton.OnCheckedChangeListener() {
                     @Override
@@ -232,8 +216,8 @@ public final class GboardSettingsUi {
                 activity,
                 p,
                 switchesCard,
-                "Học thói quen từ vựng & tự sửa",
-                "Ghi nhớ từ vựng, cụm N-gram và cặp xoá-gõ-lại cục bộ (chờ 25 giây tránh học từ sai)",
+                "Habit learning & auto-correction",
+                "Remember vocabulary, N-grams, and delete-retype pairs locally (25s delay avoids learning typos)",
                 GboardSettings.isHabitLearningEnabled(activity),
                 new CompoundButton.OnCheckedChangeListener() {
                     @Override
@@ -250,13 +234,13 @@ public final class GboardSettingsUi {
         habitsRow.setPadding(0, dp(activity, 12), 0, dp(activity, 12));
 
         TextView habitsTitle = new TextView(activity);
-        habitsTitle.setText("Dữ liệu thói quen đã học");
+        habitsTitle.setText("Learned habit data");
         habitsTitle.setTextColor(p.textPrimary);
         habitsTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
         habitsTitle.setTypeface(Typeface.DEFAULT_BOLD);
         habitsRow.addView(habitsTitle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView habitsAction = buildPillButton(activity, "Xem chi tiết ›", p.accent, p.subtleBtnBg, 12, 6);
+        TextView habitsAction = buildPillButton(activity, "View details ›", p.accent, p.subtleBtnBg, 12, 6);
         habitsRow.addView(habitsAction);
 
         View.OnClickListener openHabits = new View.OnClickListener() {
@@ -269,92 +253,12 @@ public final class GboardSettingsUi {
         habitsAction.setOnClickListener(openHabits);
         switchesCard.addView(habitsRow);
 
-        switchesCard.addView(divider(activity, p.border));
-
-        addSwitchRow(
-                activity,
-                p,
-                switchesCard,
-                "Lưu clipboard không tự xoá",
-                "Tắt tự xoá sau 1 giờ của Gboard, luôn giữ các mục gần đây nhất",
-                GboardSettings.isClipboardKeepEnabled(activity),
-                new CompoundButton.OnCheckedChangeListener() {
-                    @Override
-                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-                        GboardSettings.setClipboardKeepEnabled(activity, isChecked);
-                    }
-                });
-
-        LinearLayout clipCountRow = new LinearLayout(activity);
-        clipCountRow.setOrientation(LinearLayout.HORIZONTAL);
-        clipCountRow.setGravity(Gravity.CENTER_VERTICAL);
-        clipCountRow.setPadding(0, dp(activity, 4), 0, dp(activity, 10));
-
-        TextView clipCountLabel = new TextView(activity);
-        clipCountLabel.setText("Số mục gần đây");
-        clipCountLabel.setTextColor(p.textSecondary);
-        clipCountLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-        clipCountRow.addView(clipCountLabel, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        final int[] countOptions = new int[] { 10, 20, 30, 50 };
-        final TextView[] countPills = new TextView[countOptions.length];
-        final int[] selectedCount = new int[] { GboardSettings.getClipboardMaxCount(activity) };
-        for (int i = 0; i < countOptions.length; i++) {
-            final int opt = countOptions[i];
-            final int idx = i;
-            boolean isSel = selectedCount[0] == opt;
-            TextView chip = buildPillButton(
-                    activity,
-                    String.valueOf(opt),
-                    isSel ? Color.WHITE : p.textPrimary,
-                    isSel ? p.accent : p.subtleBtnBg,
-                    10,
-                    5);
-            countPills[idx] = chip;
-            LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            cLp.leftMargin = dp(activity, 6);
-            chip.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    selectedCount[0] = opt;
-                    GboardSettings.setClipboardMaxCount(activity, opt);
-                    for (int j = 0; j < countPills.length; j++) {
-                        boolean active = countOptions[j] == opt;
-                        countPills[j].setTextColor(active ? Color.WHITE : p.textPrimary);
-                        GradientDrawable bg = new GradientDrawable();
-                        bg.setColor(active ? p.accent : p.subtleBtnBg);
-                        bg.setCornerRadius(dp(activity, 18));
-                        countPills[j].setBackground(bg);
-                    }
-                }
-            });
-            clipCountRow.addView(chip, cLp);
-        }
-        switchesCard.addView(clipCountRow);
-
-        switchesCard.addView(divider(activity, p.border));
-
-        addSwitchRow(
-                activity,
-                p,
-                switchesCard,
-                "Vuốt xuống để ẩn bàn phím",
-                "Vuốt nhanh xuống trên bàn phím để đóng bàn phím (giống GBrams)",
-                GboardSettings.isSwipeDownHideEnabled(activity),
-                new CompoundButton.OnCheckedChangeListener() {
-                    @Override
-                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-                        GboardSettings.setSwipeDownHideEnabled(activity, isChecked);
-                    }
-                });
-
         body.addView(switchesCard, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         // Shortcuts section title
         TextView listHeader = new TextView(activity);
-        listHeader.setText("Danh sách từ gõ tắt");
+        listHeader.setText("Text shortcuts list");
         listHeader.setTextColor(p.textPrimary);
         listHeader.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
         listHeader.setTypeface(Typeface.DEFAULT_BOLD);
@@ -374,7 +278,7 @@ public final class GboardSettingsUi {
                 final List<GboardSettings.ShortcutEntry> entries = GboardSettings.loadEntries(activity);
                 if (entries.isEmpty()) {
                     TextView empty = new TextView(activity);
-                    empty.setText("Chưa có từ gõ tắt nào. Nhấn \"+ Thêm từ tắt\" bên dưới để tạo mới.");
+                    empty.setText("No shortcuts yet. Tap \"+ Add shortcut\" below to create one.");
                     empty.setTextColor(p.textSecondary);
                     empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
                     empty.setPadding(dp(activity, 8), dp(activity, 12), dp(activity, 8), dp(activity, 12));
@@ -412,7 +316,7 @@ public final class GboardSettingsUi {
 
                     row.addView(textCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-                    TextView editBtn = buildPillButton(activity, "Sửa", p.accent, p.subtleBtnBg, 12, 6);
+                    TextView editBtn = buildPillButton(activity, "Edit", p.accent, p.subtleBtnBg, 12, 6);
                     editBtn.setOnClickListener(new View.OnClickListener() {
                         @Override
                         public void onClick(View v) {
@@ -421,7 +325,7 @@ public final class GboardSettingsUi {
                     });
                     row.addView(editBtn);
 
-                    TextView delBtn = buildPillButton(activity, "Xoá", p.danger, p.subtleBtnBg, 12, 6);
+                    TextView delBtn = buildPillButton(activity, "Delete", p.danger, p.subtleBtnBg, 12, 6);
                     LinearLayout.LayoutParams delLp = new LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                     delLp.leftMargin = dp(activity, 6);
@@ -464,13 +368,13 @@ public final class GboardSettingsUi {
         footer.setGravity(Gravity.CENTER_VERTICAL);
         footer.setPadding(dp(activity, 14), dp(activity, 12), dp(activity, 14), dp(activity, 14));
 
-        TextView resetBtn = buildPillButton(activity, "Mặc định", p.textPrimary, p.subtleBtnBg, 14, 10);
+        TextView resetBtn = buildPillButton(activity, "Defaults", p.textPrimary, p.subtleBtnBg, 14, 10);
         resetBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 GboardSettings.resetDefaults(activity);
                 rebuild[0].run();
-                Toast.makeText(activity, "Đã khôi phục danh sách gõ tắt mặc định", Toast.LENGTH_SHORT).show();
+                Toast.makeText(activity, "Restored default text shortcuts", Toast.LENGTH_SHORT).show();
             }
         });
         footer.addView(resetBtn);
@@ -478,7 +382,7 @@ public final class GboardSettingsUi {
         View spacer = new View(activity);
         footer.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
 
-        TextView addBtn = buildPillButton(activity, "+ Thêm từ tắt", Color.WHITE, p.accent, 18, 10);
+        TextView addBtn = buildPillButton(activity, "+ Add shortcut", Color.WHITE, p.accent, 18, 10);
         addBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -516,33 +420,33 @@ public final class GboardSettingsUi {
         card.setPadding(dp(activity, 20), dp(activity, 18), dp(activity, 20), dp(activity, 16));
 
         TextView title = new TextView(activity);
-        title.setText(editing == null ? "Thêm từ gõ tắt" : "Sửa từ gõ tắt");
+        title.setText(editing == null ? "Add shortcut" : "Edit shortcut");
         title.setTextColor(p.textPrimary);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         card.addView(title);
 
         TextView keyLabel = new TextView(activity);
-        keyLabel.setText("Từ gõ tắt (không dấu cách)");
+        keyLabel.setText("Shortcut (no spaces)");
         keyLabel.setTextColor(p.textSecondary);
         keyLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
         keyLabel.setPadding(0, dp(activity, 14), 0, dp(activity, 6));
         card.addView(keyLabel);
 
-        final EditText keyInput = buildInput(activity, p, "VD: ko, dc, sdt");
+        final EditText keyInput = buildInput(activity, p, "e.g. omw, brb, addr");
         keyInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         keyInput.setSingleLine(true);
         card.addView(keyInput, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         TextView phraseLabel = new TextView(activity);
-        phraseLabel.setText("Cụm từ thay thế");
+        phraseLabel.setText("Replacement phrase");
         phraseLabel.setTextColor(p.textSecondary);
         phraseLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
         phraseLabel.setPadding(0, dp(activity, 12), 0, dp(activity, 6));
         card.addView(phraseLabel);
 
-        final EditText phraseInput = buildInput(activity, p, "VD: không");
+        final EditText phraseInput = buildInput(activity, p, "e.g. on my way");
         phraseInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         phraseInput.setSingleLine(false);
         phraseInput.setMaxLines(3);
@@ -562,7 +466,7 @@ public final class GboardSettingsUi {
         btnRowLp.topMargin = dp(activity, 18);
 
         if (editing != null) {
-            TextView delBtn = buildPillButton(activity, "Xoá", p.danger, p.subtleBtnBg, 14, 10);
+            TextView delBtn = buildPillButton(activity, "Delete", p.danger, p.subtleBtnBg, 14, 10);
             delBtn.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -583,7 +487,7 @@ public final class GboardSettingsUi {
         View spacer = new View(activity);
         btnRow.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
 
-        TextView cancelBtn = buildPillButton(activity, "Huỷ", p.textPrimary, p.subtleBtnBg, 14, 10);
+        TextView cancelBtn = buildPillButton(activity, "Cancel", p.textPrimary, p.subtleBtnBg, 14, 10);
         cancelBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -592,7 +496,7 @@ public final class GboardSettingsUi {
         });
         btnRow.addView(cancelBtn);
 
-        TextView saveBtn = buildPillButton(activity, "Lưu", Color.WHITE, p.accent, 18, 10);
+        TextView saveBtn = buildPillButton(activity, "Save", Color.WHITE, p.accent, 18, 10);
         LinearLayout.LayoutParams saveLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         saveLp.leftMargin = dp(activity, 8);
@@ -602,7 +506,7 @@ public final class GboardSettingsUi {
                 String key = keyInput.getText().toString().trim();
                 String phrase = phraseInput.getText().toString();
                 if (!GboardSettings.isValidShortcutKey(key) || !GboardSettings.isValidPhrase(phrase)) {
-                    Toast.makeText(activity, "Từ tắt không hợp lệ hoặc bị trống", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(activity, "Shortcut is invalid or empty", Toast.LENGTH_SHORT).show();
                     return;
                 }
                 List<GboardSettings.ShortcutEntry> next = new ArrayList<>();

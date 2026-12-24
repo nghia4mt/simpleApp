@@ -18,7 +18,7 @@ internal object SettingsActivityOnCreateFingerprint : Fingerprint(
     parameters = listOf("Landroid/os/Bundle;"),
 )
 
-val sharedExtensionPatch = bytecodePatch {
+internal val sharedExtensionPatch = bytecodePatch {
     dependsOn(signatureBypassPatch)
     extendWith("extensions/gboard.mpe")
 

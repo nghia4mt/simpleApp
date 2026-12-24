@@ -16,7 +16,7 @@ import app.morphe.extension.gboard.habits.HabitLearner;
 import app.morphe.extension.gboard.settings.GboardSettings;
 
 /**
- * Runtime engine for Vietnamese/general text shortcuts (gõ tắt, e.g. "ko" -> "không")
+ * Runtime engine for Vietnamese/general text shortcuts (e.g. "ko" -> "không")
  * and local typing habit learning (vocabulary, N-grams, delete-retype auto-corrections).
  * Adapted from GBrams / GboardPatches.
  */
@@ -107,7 +107,7 @@ public final class TextShortcutsRuntime {
                     }
                     suppressedTokenAfterUndo = null;
 
-                    // 1. Text shortcuts (gõ tắt) take top priority when enabled.
+                    // 1. Text shortcuts take top priority when enabled.
                     if (snapshot.enabled && snapshot.autoExpand && !snapshot.exactMap.isEmpty() && token != null) {
                         String phrase = lookupPhrase(snapshot, token);
                         if (phrase != null) {
