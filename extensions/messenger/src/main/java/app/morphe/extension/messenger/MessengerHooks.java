@@ -226,6 +226,21 @@ public final class MessengerHooks {
     }
 
     /**
+     * Returns true when story views must stay anonymous. Running the story mark-read
+     * handler while this returns true is skipped so no seen report leaves the device.
+     */
+    public static boolean viewStoriesAnonymously() {
+        if (!Utils.isContextSet()) {
+            return true;
+        }
+        try {
+            return Settings.VIEW_STORIES_ANONYMOUSLY.get();
+        } catch (Throwable failure) {
+            return true;
+        }
+    }
+
+    /**
      * Returns true when the given unit type, section key, or identifier belongs to the
      * People You May Know family and must be dropped while the setting is enabled.
      */

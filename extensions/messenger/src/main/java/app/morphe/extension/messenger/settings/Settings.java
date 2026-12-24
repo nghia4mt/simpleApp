@@ -54,6 +54,10 @@ public final class Settings extends BaseSettings {
     public static final BooleanSetting HIDE_META_AI_BUTTON =
             new BooleanSetting("messenger_hide_meta_ai_button", true);
 
+    // --- 8. View stories anonymously (enabled by default) ---
+    public static final BooleanSetting VIEW_STORIES_ANONYMOUSLY =
+            new BooleanSetting("messenger_view_stories_anonymously", true);
+
     /** Replacement handed back while a People You May Know identifier is filtered out. */
     public static final String HIDDEN_PYMK_IDENTIFIER = "__morphe_hidden_people_you_may_know__";
 
@@ -198,6 +202,14 @@ public final class Settings extends BaseSettings {
     /** Returns true when the Meta AI button beside the Chats search box should be hidden. */
     public static boolean hideMetaAiButton() {
         return HIDE_META_AI_BUTTON.get();
+    }
+
+    /**
+     * Returns true when story views must stay anonymous, skipping the outgoing
+     * "story seen" report that Messenger sends while a story is opened.
+     */
+    public static boolean viewStoriesAnonymously() {
+        return VIEW_STORIES_ANONYMOUSLY.get();
     }
 
     /**

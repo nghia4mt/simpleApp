@@ -73,6 +73,7 @@ Minimal personal [Morphe](https://morphe.software/) patch bundle for **TikTok** 
   - `Hide read receipts` (suppresses outgoing “Seen” status when opening a chat and adds a native **Mark as read** button in the chat top bar so you can send “Seen” on demand; enabled by default)
   - `Hide typing indicator` (hides outgoing typing status in both standard and end-to-end encrypted chats; enabled by default)
   - `Hide Meta AI button` (removes the Meta AI button beside the search box at the top of Chats; the search box and your chats with Meta AI still work; enabled by default)
+  - `View stories anonymously` (skips Messenger's outgoing story “Seen” report so the people whose stories you open never see you in their viewer list; enabled by default)
 - **Original Package Name**: Retains `com.facebook.orca` (no clone/package rename patch).
 - **Settings UI**:
   - Minimal `simpleApp Messenger` dialog (long-press the Messenger logo at the top of Chats to toggle features)

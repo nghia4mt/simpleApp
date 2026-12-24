@@ -93,7 +93,7 @@ public final class MessengerSettingsUi {
         if (SettingsStatus.hideReadReceipts() || SettingsStatus.markReadButton()
                 || SettingsStatus.hideTypingIndicator() || SettingsStatus.allowScreenshots()
                 || SettingsStatus.appearOffline() || SettingsStatus.hidePeopleYouMayKnow()
-                || SettingsStatus.hideMetaAiButton()) {
+                || SettingsStatus.hideMetaAiButton() || SettingsStatus.viewStoriesAnonymously()) {
             LinearLayout privacyCard = section(activity, p, container, "Privacy", density);
             if (SettingsStatus.hideReadReceipts()) {
                 addToggle(activity, p, privacyCard, refreshers, "👁️",
@@ -136,6 +136,12 @@ public final class MessengerSettingsUi {
                         "Hide Meta AI button",
                         "Don't show the Meta AI button next to the search box at the top of the Chats tab",
                         Settings.HIDE_META_AI_BUTTON);
+            }
+            if (SettingsStatus.viewStoriesAnonymously()) {
+                addToggle(activity, p, privacyCard, refreshers, "🕵️",
+                        "View stories anonymously",
+                        "Don't send a \"Seen\" report when you open Messenger stories",
+                        Settings.VIEW_STORIES_ANONYMOUSLY);
             }
         }
 

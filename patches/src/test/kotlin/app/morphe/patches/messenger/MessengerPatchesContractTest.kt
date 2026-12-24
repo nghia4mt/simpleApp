@@ -7,6 +7,7 @@ import app.morphe.patches.messenger.privacy.hideMetaAiButtonPatch
 import app.morphe.patches.messenger.privacy.hidePeopleYouMayKnowPatch
 import app.morphe.patches.messenger.privacy.hideReadReceiptsPatch
 import app.morphe.patches.messenger.privacy.hideTypingIndicatorPatch
+import app.morphe.patches.messenger.privacy.viewStoriesAnonymouslyPatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.util.BundleVerifier
 import org.junit.Assert.assertEquals
@@ -33,6 +34,7 @@ class MessengerPatchesContractTest {
         assertEquals("Appear offline", appearOfflinePatch.name)
         assertEquals("Hide People You May Know", hidePeopleYouMayKnowPatch.name)
         assertEquals("Hide Meta AI button", hideMetaAiButtonPatch.name)
+        assertEquals("View stories anonymously", viewStoriesAnonymouslyPatch.name)
     }
 
     @Test

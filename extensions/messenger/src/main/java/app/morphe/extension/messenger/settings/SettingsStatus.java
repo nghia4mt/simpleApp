@@ -40,4 +40,8 @@ public final class SettingsStatus {
     public static boolean hideMetaAiButton() {
         return false;
     }
+
+    public static boolean viewStoriesAnonymously() {
+        return false;
+    }
 }

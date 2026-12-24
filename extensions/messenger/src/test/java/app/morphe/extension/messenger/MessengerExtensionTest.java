@@ -137,6 +137,7 @@ public class MessengerExtensionTest {
         assertFalse(SettingsStatus.appearOffline());
         assertFalse(SettingsStatus.hidePeopleYouMayKnow());
         assertFalse(SettingsStatus.hideMetaAiButton());
+        assertFalse(SettingsStatus.viewStoriesAnonymously());
     }
 
     @Test
@@ -149,6 +150,7 @@ public class MessengerExtensionTest {
         assertTrue(Settings.APPEAR_OFFLINE.defaultValue);
         assertTrue(Settings.HIDE_PEOPLE_YOU_MAY_KNOW.defaultValue);
         assertTrue(Settings.HIDE_META_AI_BUTTON.defaultValue);
+        assertTrue(Settings.VIEW_STORIES_ANONYMOUSLY.defaultValue);
         assertTrue(Settings.hideChatAds());
         assertTrue(Settings.hideTyping());
         assertFalse(Settings.outgoingTyping(true));
@@ -225,6 +227,24 @@ public class MessengerExtensionTest {
         }
         assertTrue(Settings.hideMetaAiButton());
         assertTrue(MessengerHooks.hideMetaAiButton());
+    }
+
+    @Test
+    public void viewStoriesAnonymouslyIsEnabledByDefaultAndCanBeToggledOff() {
+        try {
+            assertTrue(Settings.VIEW_STORIES_ANONYMOUSLY.get());
+            assertTrue(Settings.viewStoriesAnonymously());
+            assertTrue(MessengerHooks.viewStoriesAnonymously());
+
+            // Turning the setting off lets Messenger report story views again.
+            assertTrue(Settings.VIEW_STORIES_ANONYMOUSLY.save(false));
+            assertFalse(Settings.viewStoriesAnonymously());
+            assertFalse(MessengerHooks.viewStoriesAnonymously());
+        } finally {
+            Settings.VIEW_STORIES_ANONYMOUSLY.save(true);
+        }
+        assertTrue(Settings.viewStoriesAnonymously());
+        assertTrue(MessengerHooks.viewStoriesAnonymously());
     }
 
     @Test
