@@ -2,16 +2,45 @@ import org.gradle.api.artifacts.repositories.MavenArtifactRepository
 
 rootProject.name = "simpleApp"
 
+// repo.maven.apache.org (Maven Central) answers some networks with HTTP 429, and Gradle reacts
+// by disabling that repository for the rest of the build. The Gradle Plugin Portal and the Maven
+// Central redirects behind it then go down with it, so the settings classpath itself cannot be
+// resolved and every task fails before anything is compiled.
+//
+// Setting mavenCentralMirrorUrl in gradle.properties puts a Central mirror ahead of the upstream
+// repositories, which keeps the requests away from the rate-limited host. Where a file was
+// downloaded from does not change what lands on the classpath: gradle/verification-metadata.xml
+// pins the SHA-256 of every artifact and metadata file, so a mirror cannot substitute content.
+// Drop the mirror with -PmavenCentralMirrorUrl= (or by emptying the property) to resolve from the
+// upstream repositories only.
+val mavenCentralMirrorUrl = providers.gradleProperty("mavenCentralMirrorUrl").getOrElse("")
+
 pluginManagement {
     val allowLocalPlugins = providers.gradleProperty("allowMavenLocal")
         .map(String::toBoolean)
         .getOrElse(false)
+    // pluginManagement is evaluated before the rest of the script, so the property is read again
+    // here instead of reusing the top level mavenCentralMirrorUrl below.
+    val mavenCentralMirror = providers.gradleProperty("mavenCentralMirrorUrl").getOrElse("")
     repositories {
         // Local plugin artifacts are useful while developing the plugin, but they must never
         // silently override the reviewed repositories used for a release build.
         if (allowLocalPlugins) mavenLocal()
-        gradlePluginPortal()
+        if (mavenCentralMirror.isNotEmpty()) {
+            maven {
+                name = "MavenCentralMirror"
+                url = uri(mavenCentralMirror)
+            }
+        }
+        // Google Maven is asked before the plugin portal because the Android plugin markers
+        // (com.android.application, com.android.library, ...) live there, and the portal only
+        // redirects those requests to repo.maven.apache.org. A 429 from that redirect does not
+        // just cost a retry: Gradle blacklists the portal for the rest of the build and fails the
+        // resolution outright instead of falling through to the next repository, so the portal
+        // must not be the repository that answers for AGP. Everything the portal really hosts
+        // (the software.morphe.patches marker) is still served by it directly.
         google()
+        gradlePluginPortal()
         maven {
             name = "GitHubPackages"
             url = uri("https://maven.pkg.github.com/MorpheApp/registry")
@@ -95,6 +124,34 @@ if (!allowMavenLocal) {
     localRepositories.forEach { repository ->
         dependencyResolutionManagement.repositories.remove(repository)
     }
+}
+
+// The dependency repositories are declared by the software.morphe.patches plugin above, and they
+// include Maven Central, which answers HTTP 429 on the networks described at the top of this file.
+// Gradle does not treat that as "try the next repository": a 429 blacklists the repository for the
+// rest of the build and fails the resolution outright, so any request that reaches Central —
+// including one for an artifact Central does not have, such as app.morphe:morphe-patcher, which
+// only lives in the GitHub Packages registry and is looked up after Central — breaks the build.
+//
+// With a mirror configured the mirror replaces Central: it is consulted first and the upstream
+// repositories it mirrors are dropped, so repo.maven.apache.org is never contacted. See
+// mavenCentralMirrorUrl above.
+if (mavenCentralMirrorUrl.isNotEmpty()) {
+    val repositories = dependencyResolutionManagement.repositories
+    val mirror = repositories.maven {
+        name = "MavenCentralMirror"
+        url = uri(mavenCentralMirrorUrl)
+    }
+    // maven {} appends the repository; move it to the front so the mirror is consulted before the
+    // remaining upstream repositories.
+    repositories.remove(mirror)
+    repositories.addFirst(mirror)
+    repositories
+        .filter { repository ->
+            repository is MavenArtifactRepository &&
+                repository.url.host in setOf("repo.maven.apache.org", "repo1.maven.org")
+        }
+        .forEach(repositories::remove)
 }
 
 include(":patches:stub")

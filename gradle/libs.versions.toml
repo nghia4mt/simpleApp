@@ -91,7 +91,13 @@ bouncycastle = "1.87"
 protobuf = "4.37.0"
 
 [libraries]
-morphe-patcher = { module = "app.morphe:morphe-patcher", version.ref = "morphe-patcher" }
+# 2.9.0 is published twice: as io.github.morpheapp:morphe-patcher on Maven Central and as the older
+# app.morphe:morphe-patcher in the MorpheApp GitHub Packages registry that needs a GitHub token with
+# read:packages. It is the same jar in both, SHA-256
+# e84ed02ea40c8f73ef0a50c45a0ac4b365519d32f68908352e6a628d24f8b0e8, which is what
+# verification-metadata.xml pins under the Central coordinate, so resolving from Central adds no
+# new trust and drops the credential (and the registry that answers 401 without one) from the build.
+morphe-patcher = { module = "io.github.morpheapp:morphe-patcher", version.ref = "morphe-patcher" }
 annotation = { module = "androidx.annotation:annotation", version.ref = "annotation" }
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 jump3r = { module = "de.sciss:jump3r", version.ref = "jump3r" }
