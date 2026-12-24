@@ -49,7 +49,7 @@ import app.morphe.extension.gboard.habits.HabitLearner;
 /**
  * Local Habit Data overview & detail browser (Vietnamese/English vocabulary, learned typo
  * corrections, N-gram context pairs, sentence density, search & single-item delete, export/import, reset).
- * Layout inspired by GBrams "Dữ liệu thói quen".
+ * Layout inspired by GBrams "Habit data".
  */
 public final class GboardHabitsUi {
     private static final String EXPORT_FILE_NAME = "simpleApp-gboard-habits.json";
@@ -86,13 +86,13 @@ public final class GboardHabitsUi {
         header.setPadding(dp(activity, 20), dp(activity, 16), dp(activity, 14), dp(activity, 12));
 
         TextView title = new TextView(activity);
-        title.setText("Dữ liệu thói quen");
+        title.setText("Habit data");
         title.setTextColor(textPrimary);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         header.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView closeBtn = buildPill(activity, "Đóng", textPrimary, subtleBg, 12, 6);
+        TextView closeBtn = buildPill(activity, "Close", textPrimary, subtleBg, 12, 6);
         closeBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -120,87 +120,87 @@ public final class GboardHabitsUi {
                 HabitLearner.StatsSummary s = HabitLearner.getStats(activity);
 
                 // Section 1: Overview
-                addSectionTitle(activity, body, "TỔNG QUAN DỮ LIỆU HỌC CÁ NHÂN (CHẠM ĐỂ XEM CHI TIẾT)", textSecondary);
+                addSectionTitle(activity, body, "PERSONAL LEARNING OVERVIEW (TAP TO VIEW DETAILS)", textSecondary);
                 LinearLayout c1 = createCard(activity, card, border);
-                addStatRow(activity, c1, "Từ vựng Tiếng Việt", s.viWords + " từ", textPrimary, accent, new Runnable() {
+                addStatRow(activity, c1, "Vietnamese vocabulary", s.viWords + " words", textPrimary, accent, new Runnable() {
                     @Override
                     public void run() {
-                        showWordListDialog(activity, "Từ vựng Tiếng Việt", Boolean.TRUE, renderRef[0]);
+                        showWordListDialog(activity, "Vietnamese vocabulary", Boolean.TRUE, renderRef[0]);
                     }
                 });
                 c1.addView(divider(activity, border));
-                addStatRow(activity, c1, "Từ vựng Tiếng Anh / không dấu", s.enWords + " từ", textPrimary, accent, new Runnable() {
+                addStatRow(activity, c1, "English / unaccented vocabulary", s.enWords + " words", textPrimary, accent, new Runnable() {
                     @Override
                     public void run() {
-                        showWordListDialog(activity, "Từ vựng Tiếng Anh / không dấu", Boolean.FALSE, renderRef[0]);
+                        showWordListDialog(activity, "English / unaccented vocabulary", Boolean.FALSE, renderRef[0]);
                     }
                 });
                 c1.addView(divider(activity, border));
-                addStatRow(activity, c1, "Cặp lỗi tự sửa đã ghi nhớ", s.correctionCount + " cặp", textPrimary, accent, new Runnable() {
+                addStatRow(activity, c1, "Learned auto-correction pairs", s.correctionCount + " pairs", textPrimary, accent, new Runnable() {
                     @Override
                     public void run() {
                         showCorrectionListDialog(activity, renderRef[0]);
                     }
                 });
                 c1.addView(divider(activity, border));
-                addStatRow(activity, c1, "Cụm từ ngữ cảnh (N-gram)", s.ngramCount + " cụm", textPrimary, accent, new Runnable() {
+                addStatRow(activity, c1, "Context phrases (N-gram)", s.ngramCount + " phrases", textPrimary, accent, new Runnable() {
                     @Override
                     public void run() {
                         showNgramListDialog(activity, renderRef[0]);
                     }
                 });
                 c1.addView(divider(activity, border));
-                addStatRow(activity, c1, "Số câu đã phân tích", s.sentencesAnalyzed + " câu", textPrimary, accent, null);
+                addStatRow(activity, c1, "Sentences analyzed", s.sentencesAnalyzed + " sentences", textPrimary, accent, null);
                 body.addView(c1);
 
                 TextView note = new TextView(activity);
-                note.setText("Chạm vào từng mục để xem chi tiết, tìm kiếm hoặc xoá lẻ. Toàn bộ dữ liệu chỉ lưu cục bộ trên máy; từ mới chờ 25 giây mới ghi để tránh học nhầm từ gõ sai.");
+                note.setText("Tap any item to view details, search, or delete individual entries. All data is stored locally on device; new words wait 25 seconds before being saved to avoid learning typos.");
                 note.setTextColor(textSecondary);
                 note.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
                 note.setPadding(dp(activity, 4), dp(activity, 8), dp(activity, 4), dp(activity, 10));
                 body.addView(note);
 
                 // Section 2: Vocabulary Breakdown
-                addSectionTitle(activity, body, "TỪ VỰNG ĐÃ GHI NHỚ", textSecondary);
+                addSectionTitle(activity, body, "LEARNED VOCABULARY", textSecondary);
                 LinearLayout c2 = createCard(activity, card, border);
-                addStatRow(activity, c2, "Tổng từ vựng đang lưu", s.totalWords + " từ", textPrimary, accent, new Runnable() {
+                addStatRow(activity, c2, "Total stored vocabulary", s.totalWords + " words", textPrimary, accent, new Runnable() {
                     @Override
                     public void run() {
-                        showWordListDialog(activity, "Tất cả từ vựng đã học", null, renderRef[0]);
+                        showWordListDialog(activity, "All learned vocabulary", null, renderRef[0]);
                     }
                 });
                 c2.addView(divider(activity, border));
-                addStatRow(activity, c2, "Từ có dấu Tiếng Việt", s.accentedViWords + " từ", textPrimary, accent, null);
+                addStatRow(activity, c2, "Accented Vietnamese words", s.accentedViWords + " words", textPrimary, accent, null);
                 c2.addView(divider(activity, border));
-                addStatRow(activity, c2, "Từ không dấu & ngoại ngữ", s.unaccentedWords + " từ", textPrimary, accent, null);
+                addStatRow(activity, c2, "Unaccented & foreign words", s.unaccentedWords + " words", textPrimary, accent, null);
                 c2.addView(divider(activity, border));
-                addStatRow(activity, c2, "Từ gõ thường xuyên (≥ 3 lần)", s.frequentWords + " từ", textPrimary, accent, null);
+                addStatRow(activity, c2, "Frequently typed words (≥ 3 times)", s.frequentWords + " words", textPrimary, accent, null);
                 body.addView(c2);
 
                 // Section 3: Context & N-gram
-                addSectionTitle(activity, body, "CỤM TỪ & NGỮ CẢNH TIẾP THEO", textSecondary);
+                addSectionTitle(activity, body, "PHRASES & NEXT-WORD CONTEXT", textSecondary);
                 LinearLayout c3 = createCard(activity, card, border);
-                addStatRow(activity, c3, "Liên kết từ tiếp theo (N-gram)", s.ngramCount + " cụm", textPrimary, accent, null);
+                addStatRow(activity, c3, "Next-word links (N-gram)", s.ngramCount + " phrases", textPrimary, accent, null);
                 c3.addView(divider(activity, border));
-                addStatRow(activity, c3, "Mẫu từ mở đầu câu", s.bosCount + " mẫu", textPrimary, accent, null);
+                addStatRow(activity, c3, "Sentence-opening patterns", s.bosCount + " patterns", textPrimary, accent, null);
                 c3.addView(divider(activity, border));
-                addStatRow(activity, c3, "Ngữ cảnh lặp lại cao (≥ 2 lần)", s.highFreqNgramCount + " cụm", textPrimary, accent, null);
+                addStatRow(activity, c3, "Frequent context pairs (≥ 2 times)", s.highFreqNgramCount + " phrases", textPrimary, accent, null);
                 c3.addView(divider(activity, border));
-                addStatRow(activity, c3, "Mật độ học trung bình",
-                        String.format(Locale.US, "%.1f cụm/câu", s.avgDensity), textPrimary, accent, null);
+                addStatRow(activity, c3, "Average learning density",
+                        String.format(Locale.US, "%.1f phrases/sentence", s.avgDensity), textPrimary, accent, null);
                 body.addView(c3);
 
                 // Section 4: Data Management
-                addSectionTitle(activity, body, "QUẢN LÝ DỮ LIỆU", textSecondary);
+                addSectionTitle(activity, body, "DATA MANAGEMENT", textSecondary);
                 LinearLayout c4 = createCard(activity, card, border);
 
                 // Export row
                 addActionRow(
                         activity,
                         c4,
-                        "Xuất dữ liệu đã học",
-                        "Lưu ra Downloads (.json) hoặc sao chép JSON",
-                        "Xuất",
+                        "Export learned data",
+                        "Save to Downloads (.json) or copy JSON",
+                        "Export",
                         textPrimary,
                         textSecondary,
                         accent,
@@ -217,9 +217,9 @@ public final class GboardHabitsUi {
                 addActionRow(
                         activity,
                         c4,
-                        "Nhập dữ liệu đã học",
-                        "Khôi phục từ Downloads (.json) hoặc dán JSON",
-                        "Nhập",
+                        "Import learned data",
+                        "Restore from Downloads (.json) or paste JSON",
+                        "Import",
                         textPrimary,
                         textSecondary,
                         accent,
@@ -236,9 +236,9 @@ public final class GboardHabitsUi {
                 addActionRow(
                         activity,
                         c4,
-                        "Xoá dữ liệu học thói quen",
-                        "Đặt lại toàn bộ từ vựng, N-gram và cặp tự sửa về 0",
-                        "Đặt lại",
+                        "Clear learned habit data",
+                        "Reset all vocabulary, N-grams, and auto-correction pairs to 0",
+                        "Reset",
                         danger,
                         textSecondary,
                         danger,
@@ -248,7 +248,7 @@ public final class GboardHabitsUi {
                             public void run() {
                                 HabitLearner.clearAll(activity);
                                 renderRef[0].run();
-                                Toast.makeText(activity, "Đã đặt lại toàn bộ dữ liệu thói quen về 0", Toast.LENGTH_SHORT).show();
+                                Toast.makeText(activity, "All habit data has been reset to 0", Toast.LENGTH_SHORT).show();
                             }
                         });
                 body.addView(c4);
@@ -338,13 +338,13 @@ public final class GboardHabitsUi {
         header.setPadding(dp(activity, 20), dp(activity, 14), dp(activity, 14), dp(activity, 10));
 
         TextView title = new TextView(activity);
-        title.setText("Xuất dữ liệu đã học");
+        title.setText("Export learned data");
         title.setTextColor(textPrimary);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         header.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView closeBtn = buildPill(activity, "Đóng", textPrimary, subtleBg, 12, 6);
+        TextView closeBtn = buildPill(activity, "Close", textPrimary, subtleBg, 12, 6);
         closeBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -364,7 +364,7 @@ public final class GboardHabitsUi {
         TextView summary = new TextView(activity);
         summary.setText(String.format(
                 Locale.US,
-                "Sẵn sàng xuất %d từ vựng, %d cụm N-gram, %d cặp tự sửa (%d câu) — %.1f KB.\nFile mặc định: Downloads/%s",
+                "Ready to export %d words, %d N-gram phrases, %d auto-correction pairs (%d sentences) — %.1f KB.\nDefault file: Downloads/%s",
                 s.totalWords, s.ngramCount, s.correctionCount, s.sentencesAnalyzed,
                 byteLen / 1024f, EXPORT_FILE_NAME));
         summary.setTextColor(textSecondary);
@@ -373,7 +373,7 @@ public final class GboardHabitsUi {
         body.addView(summary);
 
         TextView preview = new TextView(activity);
-        String previewText = json.length() > 3000 ? json.substring(0, 3000) + "\n... (đã rút gọn xem trước)" : json;
+        String previewText = json.length() > 3000 ? json.substring(0, 3000) + "\n... (preview truncated)" : json;
         preview.setText(previewText);
         preview.setTextColor(textPrimary);
         preview.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
@@ -395,16 +395,16 @@ public final class GboardHabitsUi {
         footer.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         footer.setPadding(dp(activity, 16), dp(activity, 10), dp(activity, 16), dp(activity, 12));
 
-        TextView copyBtn = buildPill(activity, "Sao chép JSON", textPrimary, subtleBg, 14, 9);
+        TextView copyBtn = buildPill(activity, "Copy JSON", textPrimary, subtleBg, 14, 9);
         copyBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 ClipboardManager cm = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
                 if (cm != null) {
                     cm.setPrimaryClip(ClipData.newPlainText("simpleApp Gboard Habits", json));
-                    Toast.makeText(activity, "Đã sao chép JSON vào clipboard", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(activity, "JSON copied to clipboard", Toast.LENGTH_SHORT).show();
                 } else {
-                    Toast.makeText(activity, "Không truy cập được clipboard", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(activity, "Could not access clipboard", Toast.LENGTH_SHORT).show();
                 }
             }
         });
@@ -413,15 +413,15 @@ public final class GboardHabitsUi {
         cLp.rightMargin = dp(activity, 10);
         footer.addView(copyBtn, cLp);
 
-        TextView saveBtn = buildPill(activity, "Lưu Downloads", Color.WHITE, accent, 14, 9);
+        TextView saveBtn = buildPill(activity, "Save to Downloads", Color.WHITE, accent, 14, 9);
         saveBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 String savedPath = saveExportToDownloads(activity, json);
                 if (savedPath != null) {
-                    Toast.makeText(activity, "Đã lưu: " + savedPath, Toast.LENGTH_LONG).show();
+                    Toast.makeText(activity, "Saved: " + savedPath, Toast.LENGTH_LONG).show();
                 } else {
-                    Toast.makeText(activity, "Không thể lưu file, hãy dùng nút Sao chép JSON", Toast.LENGTH_LONG).show();
+                    Toast.makeText(activity, "Could not save file; please use Copy JSON instead", Toast.LENGTH_LONG).show();
                 }
             }
         });
@@ -461,13 +461,13 @@ public final class GboardHabitsUi {
         header.setPadding(dp(activity, 20), dp(activity, 14), dp(activity, 14), dp(activity, 10));
 
         TextView title = new TextView(activity);
-        title.setText("Nhập dữ liệu đã học");
+        title.setText("Import learned data");
         title.setTextColor(textPrimary);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         header.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView closeBtn = buildPill(activity, "Đóng", textPrimary, subtleBg, 12, 6);
+        TextView closeBtn = buildPill(activity, "Close", textPrimary, subtleBg, 12, 6);
         closeBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -485,7 +485,7 @@ public final class GboardHabitsUi {
         body.setPadding(dp(activity, 16), dp(activity, 12), dp(activity, 16), dp(activity, 12));
 
         final EditText jsonInput = new EditText(activity);
-        jsonInput.setHint("Dán nội dung JSON đã xuất hoặc bấm \"Đọc từ Downloads\"...");
+        jsonInput.setHint("Paste exported JSON content or tap \"Load from Downloads\"...");
         jsonInput.setTextColor(textPrimary);
         jsonInput.setHintTextColor(textSecondary);
         jsonInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
@@ -504,16 +504,16 @@ public final class GboardHabitsUi {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         qLp.bottomMargin = dp(activity, 10);
 
-        TextView loadFileBtn = buildPill(activity, "Đọc từ Downloads", accent, subtleBg, 12, 7);
+        TextView loadFileBtn = buildPill(activity, "Load from Downloads", accent, subtleBg, 12, 7);
         loadFileBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 String loaded = readExportFromDownloads(activity);
                 if (loaded != null && !loaded.trim().isEmpty()) {
                     jsonInput.setText(loaded);
-                    Toast.makeText(activity, "Đã nạp file " + EXPORT_FILE_NAME, Toast.LENGTH_SHORT).show();
+                    Toast.makeText(activity, "Loaded file " + EXPORT_FILE_NAME, Toast.LENGTH_SHORT).show();
                 } else {
-                    Toast.makeText(activity, "Không tìm thấy " + EXPORT_FILE_NAME + " trong Downloads", Toast.LENGTH_LONG).show();
+                    Toast.makeText(activity, "Could not find " + EXPORT_FILE_NAME + " in Downloads", Toast.LENGTH_LONG).show();
                 }
             }
         });
@@ -522,7 +522,7 @@ public final class GboardHabitsUi {
         lfLp.rightMargin = dp(activity, 8);
         quickRow.addView(loadFileBtn, lfLp);
 
-        TextView pasteBtn = buildPill(activity, "Dán Clipboard", textPrimary, subtleBg, 12, 7);
+        TextView pasteBtn = buildPill(activity, "Paste clipboard", textPrimary, subtleBg, 12, 7);
         pasteBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -532,11 +532,11 @@ public final class GboardHabitsUi {
                     CharSequence clipText = cm.getPrimaryClip().getItemAt(0).coerceToText(activity);
                     if (clipText != null && clipText.length() > 0) {
                         jsonInput.setText(clipText.toString());
-                        Toast.makeText(activity, "Đã dán từ clipboard", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(activity, "Pasted from clipboard", Toast.LENGTH_SHORT).show();
                         return;
                     }
                 }
-                Toast.makeText(activity, "Clipboard trống", Toast.LENGTH_SHORT).show();
+                Toast.makeText(activity, "Clipboard is empty", Toast.LENGTH_SHORT).show();
             }
         });
         quickRow.addView(pasteBtn);
@@ -557,14 +557,14 @@ public final class GboardHabitsUi {
         LinearLayout mergeTexts = new LinearLayout(activity);
         mergeTexts.setOrientation(LinearLayout.VERTICAL);
         TextView mTitle = new TextView(activity);
-        mTitle.setText("Gộp với dữ liệu hiện tại");
+        mTitle.setText("Merge with existing data");
         mTitle.setTextColor(textPrimary);
         mTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
         mTitle.setTypeface(Typeface.DEFAULT_BOLD);
         mergeTexts.addView(mTitle);
 
         TextView mSub = new TextView(activity);
-        mSub.setText("Bật để cộng dồn; tắt để ghi đè toàn bộ dữ liệu cũ");
+        mSub.setText("Enable to merge; disable to replace all existing data");
         mSub.setTextColor(textSecondary);
         mSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
         mergeTexts.addView(mSub);
@@ -588,7 +588,7 @@ public final class GboardHabitsUi {
         footer.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         footer.setPadding(dp(activity, 16), dp(activity, 10), dp(activity, 16), dp(activity, 12));
 
-        TextView cancelBtn = buildPill(activity, "Huỷ", textPrimary, subtleBg, 14, 9);
+        TextView cancelBtn = buildPill(activity, "Cancel", textPrimary, subtleBg, 14, 9);
         cancelBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -600,7 +600,7 @@ public final class GboardHabitsUi {
         cnLp.rightMargin = dp(activity, 10);
         footer.addView(cancelBtn, cnLp);
 
-        TextView importBtn = buildPill(activity, "Nhập dữ liệu", Color.WHITE, accent, 14, 9);
+        TextView importBtn = buildPill(activity, "Import data", Color.WHITE, accent, 14, 9);
         importBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -609,7 +609,7 @@ public final class GboardHabitsUi {
                         activity, raw, mergeSwitch.isChecked());
                 if (res == null) {
                     Toast.makeText(activity,
-                            "Dữ liệu JSON không hợp lệ hoặc không đúng định dạng simpleApp",
+                            "Invalid JSON data or unsupported simpleApp format",
                             Toast.LENGTH_LONG).show();
                     return;
                 }
@@ -619,7 +619,7 @@ public final class GboardHabitsUi {
                         activity,
                         String.format(
                                 Locale.US,
-                                "Đã nhập %d từ, %d cụm N-gram, %d cặp tự sửa",
+                                "Imported %d words, %d N-gram phrases, %d auto-correction pairs",
                                 res.wordsImported, res.ngramsImported, res.correctionsImported),
                         Toast.LENGTH_LONG).show();
             }
@@ -745,7 +745,7 @@ public final class GboardHabitsUi {
                 int shown = 0;
                 for (final HabitLearner.WordStat item : items) {
                     if (!q.isEmpty() && !item.word.toLowerCase(Locale.ROOT).contains(q)) continue;
-                    addDeletableDetailRow(activity, container, item.word, item.count + " lần", new Runnable() {
+                    addDeletableDetailRow(activity, container, item.word, item.count + "x", new Runnable() {
                         @Override
                         public void run() {
                             HabitLearner.deleteWord(activity, item.word);
@@ -755,13 +755,13 @@ public final class GboardHabitsUi {
                     });
                     if (++shown >= 200) break;
                 }
-                if (shown == 0) addEmptyHint(activity, container, "Không có dữ liệu phù hợp.");
+                if (shown == 0) addEmptyHint(activity, container, "No matching entries.");
             }
         });
     }
 
     private static void showNgramListDialog(final Activity activity, final Runnable onChanged) {
-        showSearchableListDialog(activity, "Cụm từ ngữ cảnh (N-gram)", new ListProvider() {
+        showSearchableListDialog(activity, "Context phrases (N-gram)", new ListProvider() {
             @Override
             public void populate(LinearLayout container, String query, final Runnable refresh) {
                 List<HabitLearner.NgramStat> items = HabitLearner.listNgrams(activity);
@@ -769,7 +769,7 @@ public final class GboardHabitsUi {
                 int shown = 0;
                 for (final HabitLearner.NgramStat item : items) {
                     if (!q.isEmpty() && !item.pair.toLowerCase(Locale.ROOT).contains(q)) continue;
-                    addDeletableDetailRow(activity, container, item.pair, item.count + " lần", new Runnable() {
+                    addDeletableDetailRow(activity, container, item.pair, item.count + "x", new Runnable() {
                         @Override
                         public void run() {
                             HabitLearner.deleteNgram(activity, item.pair);
@@ -779,13 +779,13 @@ public final class GboardHabitsUi {
                     });
                     if (++shown >= 200) break;
                 }
-                if (shown == 0) addEmptyHint(activity, container, "Chưa có cụm ngữ cảnh nào.");
+                if (shown == 0) addEmptyHint(activity, container, "No context phrases yet.");
             }
         });
     }
 
     private static void showCorrectionListDialog(final Activity activity, final Runnable onChanged) {
-        showSearchableListDialog(activity, "Cặp lỗi tự sửa đã ghi nhớ", new ListProvider() {
+        showSearchableListDialog(activity, "Learned auto-correction pairs", new ListProvider() {
             @Override
             public void populate(LinearLayout container, String query, final Runnable refresh) {
                 List<HabitLearner.CorrectionRule> items = HabitLearner.listCorrections(activity);
@@ -794,7 +794,7 @@ public final class GboardHabitsUi {
                 for (final HabitLearner.CorrectionRule item : items) {
                     String label = item.typo + " → " + item.correction;
                     if (!q.isEmpty() && !label.toLowerCase(Locale.ROOT).contains(q)) continue;
-                    addDeletableDetailRow(activity, container, label, "Tự sửa", new Runnable() {
+                    addDeletableDetailRow(activity, container, label, "Auto-fix", new Runnable() {
                         @Override
                         public void run() {
                             HabitLearner.deleteCorrection(activity, item.typo);
@@ -806,7 +806,7 @@ public final class GboardHabitsUi {
                 }
                 if (shown == 0) {
                     addEmptyHint(activity, container,
-                            "Chưa có cặp lỗi tự sửa nào. Khi bạn xoá một từ gõ sai rồi gõ lại từ đúng, quy tắc sẽ tự được ghi nhớ tại đây.");
+                            "No auto-correction pairs yet. When you delete a mistyped word and retype the correct one, the rule is saved here automatically.");
                 }
             }
         });
@@ -850,7 +850,7 @@ public final class GboardHabitsUi {
         title.setTypeface(Typeface.DEFAULT_BOLD);
         header.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView closeBtn = buildPill(activity, "Đóng", textPrimary, subtleBg, 12, 6);
+        TextView closeBtn = buildPill(activity, "Close", textPrimary, subtleBg, 12, 6);
         closeBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -861,7 +861,7 @@ public final class GboardHabitsUi {
         root.addView(header);
 
         final EditText search = new EditText(activity);
-        search.setHint("Tìm kiếm...");
+        search.setHint("Search...");
         search.setTextColor(textPrimary);
         search.setHintTextColor(textSecondary);
         search.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
@@ -944,7 +944,7 @@ public final class GboardHabitsUi {
         col.addView(t2);
         row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView del = buildPill(activity, "Xoá", danger, subtleBg, 12, 6);
+        TextView del = buildPill(activity, "Delete", danger, subtleBg, 12, 6);
         del.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {

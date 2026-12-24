@@ -21,16 +21,11 @@ import java.util.Map;
 public final class GboardSettings {
     private static volatile Context sAppContext;
     private static final String PREFS_NAME = "simpleapp_gboard_prefs";
-    private static final String KEY_TRACKERS_DISABLED = "trackers_disabled";
     private static final String KEY_SHORTCUTS_ENABLED = "text_shortcuts_enabled";
     private static final String KEY_SHORTCUTS_AUTO_EXPAND = "text_shortcuts_auto_expand";
     private static final String KEY_SHORTCUTS_JSON = "text_shortcuts_json";
     private static final String KEY_DEFAULTS_SEEDED = "text_shortcuts_seeded_v1";
     private static final String KEY_HABIT_LEARNING_ENABLED = "habit_learning_enabled";
-    private static final String KEY_CLIPBOARD_KEEP_ENABLED = "clipboard_keep_enabled";
-    private static final String KEY_CLIPBOARD_MAX_COUNT = "clipboard_max_count";
-    private static final String KEY_SWIPE_DOWN_HIDE_ENABLED = "swipe_down_hide_enabled";
-    public static final int DEFAULT_CLIPBOARD_MAX_COUNT = 10;
 
     public static final class ShortcutEntry {
         public final String shortcut;
@@ -100,22 +95,6 @@ public final class GboardSettings {
         return c.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
     }
 
-    public static boolean isTrackersDisabled() {
-        return isTrackersDisabled(null);
-    }
-
-    public static boolean isTrackersDisabled(@Nullable Context ctx) {
-        SharedPreferences sp = getPrefs(ctx);
-        return sp == null || sp.getBoolean(KEY_TRACKERS_DISABLED, true);
-    }
-
-    public static void setTrackersDisabled(@Nullable Context ctx, boolean disabled) {
-        SharedPreferences sp = getPrefs(ctx);
-        if (sp != null) {
-            sp.edit().putBoolean(KEY_TRACKERS_DISABLED, disabled).apply();
-        }
-    }
-
     public static boolean isTextShortcutsEnabled(@Nullable Context ctx) {
         SharedPreferences sp = getPrefs(ctx);
         return sp == null || sp.getBoolean(KEY_SHORTCUTS_ENABLED, true);
@@ -152,49 +131,6 @@ public final class GboardSettings {
         if (sp != null) {
             sp.edit().putBoolean(KEY_HABIT_LEARNING_ENABLED, enabled).apply();
         }
-    }
-
-    public static boolean isClipboardKeepEnabled(@Nullable Context ctx) {
-        SharedPreferences sp = getPrefs(ctx);
-        return sp == null || sp.getBoolean(KEY_CLIPBOARD_KEEP_ENABLED, true);
-    }
-
-    public static void setClipboardKeepEnabled(@Nullable Context ctx, boolean enabled) {
-        SharedPreferences sp = getPrefs(ctx);
-        if (sp != null) {
-            sp.edit().putBoolean(KEY_CLIPBOARD_KEEP_ENABLED, enabled).apply();
-        }
-    }
-
-    public static int getClipboardMaxCount(@Nullable Context ctx) {
-        SharedPreferences sp = getPrefs(ctx);
-        int raw = sp == null ? DEFAULT_CLIPBOARD_MAX_COUNT : sp.getInt(KEY_CLIPBOARD_MAX_COUNT, DEFAULT_CLIPBOARD_MAX_COUNT);
-        return sanitizeClipboardMaxCount(raw);
-    }
-
-    public static void setClipboardMaxCount(@Nullable Context ctx, int count) {
-        SharedPreferences sp = getPrefs(ctx);
-        if (sp != null) {
-            sp.edit().putInt(KEY_CLIPBOARD_MAX_COUNT, sanitizeClipboardMaxCount(count)).apply();
-        }
-    }
-
-    public static boolean isSwipeDownHideEnabled(@Nullable Context ctx) {
-        SharedPreferences sp = getPrefs(ctx);
-        return sp == null || sp.getBoolean(KEY_SWIPE_DOWN_HIDE_ENABLED, true);
-    }
-
-    public static void setSwipeDownHideEnabled(@Nullable Context ctx, boolean enabled) {
-        SharedPreferences sp = getPrefs(ctx);
-        if (sp != null) {
-            sp.edit().putBoolean(KEY_SWIPE_DOWN_HIDE_ENABLED, enabled).apply();
-        }
-    }
-
-    public static int sanitizeClipboardMaxCount(int count) {
-        if (count <= 0) return DEFAULT_CLIPBOARD_MAX_COUNT;
-        if (count > 100) return 100;
-        return count;
     }
 
     @NonNull

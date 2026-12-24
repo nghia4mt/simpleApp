@@ -215,22 +215,6 @@ public class GboardExtensionTest {
     }
 
     @Test
-    public void testClipboardRetentionKeepsLatest10AndPrimary() {
-        assertEquals(10, GboardSettings.DEFAULT_CLIPBOARD_MAX_COUNT);
-        assertEquals(10, GboardSettings.sanitizeClipboardMaxCount(0));
-        assertEquals(10, GboardSettings.sanitizeClipboardMaxCount(-5));
-        assertEquals(100, GboardSettings.sanitizeClipboardMaxCount(500));
-        assertEquals(20, GboardSettings.sanitizeClipboardMaxCount(20));
-
-        // First 10 rows are always kept regardless of age (no 1-hour expiry)
-        assertTrue(app.morphe.extension.gboard.clipboard.ClipboardHistoryRuntime.shouldKeepUnpinnedRow(0, 10, 1L, 999L));
-        assertTrue(app.morphe.extension.gboard.clipboard.ClipboardHistoryRuntime.shouldKeepUnpinnedRow(9, 10, 1L, 999L));
-        // 11th row is pruned unless it matches primaryTimestamp
-        assertFalse(app.morphe.extension.gboard.clipboard.ClipboardHistoryRuntime.shouldKeepUnpinnedRow(10, 10, 1L, 999L));
-        assertTrue(app.morphe.extension.gboard.clipboard.ClipboardHistoryRuntime.shouldKeepUnpinnedRow(10, 10, 999L, 999L));
-    }
-
-    @Test
     public void testHabitExportImportOverwriteRoundTrip() {
         long t = 300_000L;
         HabitLearner.recordCommittedWordAt(null, "xin", " ", true, t);
@@ -292,33 +276,5 @@ public class GboardExtensionTest {
         assertNull(HabitLearner.importFromJson(null, "not json", false));
         assertNull(HabitLearner.importFromJson(null, "{\"foo\": 123}", false));
         assertEquals(4, HabitLearner.getStats(null).totalWords);
-    }
-
-    @Test
-    public void testSwipeDownHideGestureDetection() {
-        float density = 3.0f;
-        // Valid fast downward swipe (100dp down, 10dp sideways in 150ms)
-        assertTrue(app.morphe.extension.gboard.gestures.SwipeDownHideRuntime.shouldTriggerSwipeDown(
-                10f * density, 100f * density, 150L, density, false));
-
-        // Too short (40dp < 80dp)
-        assertFalse(app.morphe.extension.gboard.gestures.SwipeDownHideRuntime.shouldTriggerSwipeDown(
-                0f, 40f * density, 120L, density, false));
-
-        // Too slow / duration too long (500ms > 380ms)
-        assertFalse(app.morphe.extension.gboard.gestures.SwipeDownHideRuntime.shouldTriggerSwipeDown(
-                0f, 120f * density, 500L, density, false));
-
-        // Horizontal/diagonal glide typing (80dp right, 100dp down)
-        assertFalse(app.morphe.extension.gboard.gestures.SwipeDownHideRuntime.shouldTriggerSwipeDown(
-                80f * density, 100f * density, 150L, density, false));
-
-        // Upward swipe
-        assertFalse(app.morphe.extension.gboard.gestures.SwipeDownHideRuntime.shouldTriggerSwipeDown(
-                0f, -120f * density, 150L, density, false));
-
-        // Multi-touch disqualified
-        assertFalse(app.morphe.extension.gboard.gestures.SwipeDownHideRuntime.shouldTriggerSwipeDown(
-                0f, 120f * density, 150L, density, true));
     }
 }
