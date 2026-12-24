@@ -83,10 +83,10 @@ public final class MessengerSettingsUi {
         List<Runnable> refreshers = new ArrayList<>();
 
         if (SettingsStatus.hideChatAds()) {
-            LinearLayout adsCard = section(activity, p, container, "Quảng cáo", density);
+            LinearLayout adsCard = section(activity, p, container, "Ads", density);
             addToggle(activity, p, adsCard, refreshers, "🛑",
-                    "Ẩn quảng cáo trong phòng chat",
-                    "Ẩn banner quảng cáo, khuyến mãi trong chat & danh sách tin nhắn",
+                    "Hide ads in chats",
+                    "Hide ad banners and promotions in chats & the inbox",
                     Settings.HIDE_CHAT_ADS);
         }
 
@@ -94,53 +94,53 @@ public final class MessengerSettingsUi {
                 || SettingsStatus.hideTypingIndicator() || SettingsStatus.allowScreenshots()
                 || SettingsStatus.appearOffline() || SettingsStatus.hidePeopleYouMayKnow()
                 || SettingsStatus.hideMetaAiButton()) {
-            LinearLayout privacyCard = section(activity, p, container, "Quyền riêng tư", density);
+            LinearLayout privacyCard = section(activity, p, container, "Privacy", density);
             if (SettingsStatus.hideReadReceipts()) {
                 addToggle(activity, p, privacyCard, refreshers, "👁️",
-                        "Ẩn trạng thái đã xem",
-                        "Không gửi “Đã xem” khi mở cuộc trò chuyện",
+                        "Hide read receipts",
+                        "Don't send \"Seen\" when opening conversations",
                         Settings.HIDE_READ_RECEIPTS);
             }
             if (SettingsStatus.markReadButton()) {
                 addToggle(activity, p, privacyCard, refreshers, "✓",
-                        "Nút bật đã xem",
-                        "Hiện nút đánh dấu đã xem trên thanh tiêu đề phòng chat",
+                        "Mark as read button",
+                        "Show a mark as read button in the chat top bar",
                         Settings.MARK_READ_BUTTON);
             }
             if (SettingsStatus.hideTypingIndicator()) {
                 addToggle(activity, p, privacyCard, refreshers, "⌨️",
-                        "Ẩn trạng thái đang nhập",
-                        "Không hiển thị “đang nhập...” (chat thường & mã hóa đầu cuối)",
+                        "Hide typing indicator",
+                        "Hide \"typing...\" status (standard & end-to-end encrypted chats)",
                         Settings.HIDE_TYPING_INDICATOR);
             }
             if (SettingsStatus.allowScreenshots()) {
                 addToggle(activity, p, privacyCard, refreshers, "📸",
-                        "Cho phép chụp màn hình",
-                        "Bỏ chặn chụp màn hình & quay video trong chat bí mật, tin nhắn tự xoá",
+                        "Allow screenshots",
+                        "Allow screenshots & screen recording in secret chats and disappearing messages",
                         Settings.ALLOW_SCREENSHOTS);
             }
             if (SettingsStatus.appearOffline()) {
                 addToggle(activity, p, privacyCard, refreshers, "🕵️",
-                        "Ẩn trạng thái hoạt động",
-                        "Luôn hiển thị “không hoạt động” với người khác",
+                        "Appear offline",
+                        "Always appear offline to others",
                         Settings.APPEAR_OFFLINE);
             }
             if (SettingsStatus.hidePeopleYouMayKnow()) {
                 addToggle(activity, p, privacyCard, refreshers, "🚫",
-                        "Ẩn Gợi ý kết bạn (People You May Know)",
-                        "Không hiển thị thẻ gợi ý kết bạn trong Messenger",
+                        "Hide People You May Know",
+                        "Hide friend suggestion cards in Messenger",
                         Settings.HIDE_PEOPLE_YOU_MAY_KNOW);
             }
             if (SettingsStatus.hideMetaAiButton()) {
                 addToggle(activity, p, privacyCard, refreshers, "🤖",
-                        "Ẩn nút Meta AI",
-                        "Không hiển thị nút Meta AI cạnh ô tìm kiếm ở đầu mục Đoạn chat",
+                        "Hide Meta AI button",
+                        "Don't show the Meta AI button next to the search box at the top of the Chats tab",
                         Settings.HIDE_META_AI_BUTTON);
             }
         }
 
         TextView tip = new TextView(activity);
-        tip.setText("Mẹo: Nhấn giữ logo Messenger ở đầu mục Đoạn chat để mở lại cài đặt này.");
+        tip.setText("Tip: Long-press the Messenger logo at the top of Chats to reopen these settings.");
         tip.setTextSize(12);
         tip.setTextColor(p.textSecondary);
         tip.setPadding(0, Math.round(8 * density), 0, 0);
@@ -154,7 +154,7 @@ public final class MessengerSettingsUi {
 
         AlertDialog dialog = new AlertDialog.Builder(activity)
                 .setView(root)
-                .setPositiveButton("Đóng", null)
+                .setPositiveButton("Close", null)
                 .create();
         dialog.show();
         if (dialog.getWindow() != null) {
@@ -175,7 +175,7 @@ public final class MessengerSettingsUi {
         header.addView(title);
 
         TextView subtitle = new TextView(context);
-        subtitle.setText("Chạm công tắc để bật/tắt tính năng");
+        subtitle.setText("Tap a switch to toggle a feature");
         subtitle.setTextSize(13);
         subtitle.setTextColor(p.textSecondary);
         subtitle.setPadding(0, Math.round(2 * density), 0, 0);

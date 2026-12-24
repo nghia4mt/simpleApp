@@ -51,9 +51,9 @@ public final class MarkReadButton {
     private static final String GROUP_HOME = "HomebaseRepository";
     private static final int MOST_LAYERS = 3;
 
-    private static final String LABEL_VI = "Đánh dấu đã xem";
-    private static final String TOAST_DONE_VI = "Đã gửi trạng thái đã xem";
-    private static final String TOAST_NOTHING_VI = "Chưa có tin mới cần đánh dấu đã xem";
+    private static final String LABEL = "Mark as read";
+    private static final String TOAST_DONE = "Marked as read";
+    private static final String TOAST_NOTHING = "No new messages to mark as read";
 
     static final class Tag {
         final WeakReference<Object> session;
@@ -291,7 +291,7 @@ public final class MarkReadButton {
     }
 
     public static String label() {
-        return LABEL_VI;
+        return LABEL;
     }
 
     /**
@@ -306,7 +306,7 @@ public final class MarkReadButton {
             boolean sent = markRead((Tag) tag);
             Context context = view != null ? view.getContext() : Utils.getContext();
             if (context != null) {
-                Toast.makeText(context, sent ? TOAST_DONE_VI : TOAST_NOTHING_VI, Toast.LENGTH_SHORT).show();
+                Toast.makeText(context, sent ? TOAST_DONE : TOAST_NOTHING, Toast.LENGTH_SHORT).show();
             }
         } catch (Throwable error) {
             Logger.printException(() -> "MarkReadButton: failed to mark chat as read", error);

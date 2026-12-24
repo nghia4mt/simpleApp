@@ -394,4 +394,9 @@ public class MessengerExtensionTest {
         }
         assertTrue(MessengerHooks.skipSeenBroadcast());
     }
+
+    @Test
+    public void markReadButtonUsesEnglishLabel() {
+        assertEquals("Mark as read", MarkReadButton.label());
+    }
 }
