@@ -7,6 +7,7 @@ import android.os.Build;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -35,10 +36,19 @@ public final class GboardSettings {
             "text_shortcuts_auto_expand",
             "habit_learning_enabled",
     };
+    /**
+     * Files written by the removed habit learner (device-protected or normal filesDir).
+     * Purged once from existing installs without touching any other app files.
+     */
+    static final String[] LEGACY_HABIT_FILE_NAMES = {
+            "simpleapp_gboard_habits.json",
+            "simpleapp_gboard_habits.json.bak",
+    };
     private static final String KEY_SHORTCUTS_ENABLED = "text_shortcuts_enabled";
     private static final String KEY_SHORTCUTS_JSON = "text_shortcuts_json";
     private static final String KEY_DEFAULTS_SEEDED = "text_shortcuts_seeded_v1";
     private static volatile boolean sLegacyPrefsPurged;
+    private static volatile boolean sLegacyHabitFilesPurged;
 
     public static final class ShortcutEntry {
         public final String shortcut;
@@ -124,6 +134,47 @@ public final class GboardSettings {
         if (sp != null) {
             purgeLegacyPrefsOnce(sp);
         }
+    }
+
+    /**
+     * Deletes leftover habit learner JSON data files from both device-protected and normal
+     * app storage. Idempotent and safe to call from any thread; runs at most once per process.
+     */
+    public static void purgeLegacyHabitFiles(@Nullable Context ctx) {
+        if (ctx == null || sLegacyHabitFilesPurged) return;
+        sLegacyHabitFilesPurged = true;
+        try {
+            Context app = ctx.getApplicationContext();
+            Context base = app != null ? app : ctx;
+            deleteLegacyHabitFiles(base.getFilesDir());
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                try {
+                    Context dp = base.createDeviceProtectedStorageContext();
+                    if (dp != null) {
+                        deleteLegacyHabitFiles(dp.getFilesDir());
+                    }
+                } catch (Throwable ignored) {}
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    /**
+     * Removes only the known habit learner data files inside {@code dir}.
+     *
+     * @return true when at least one legacy habit file was deleted.
+     */
+    static boolean deleteLegacyHabitFiles(@Nullable File dir) {
+        if (dir == null) return false;
+        boolean deleted = false;
+        for (String name : LEGACY_HABIT_FILE_NAMES) {
+            try {
+                File file = new File(dir, name);
+                if (file.isFile() && file.delete()) {
+                    deleted = true;
+                }
+            } catch (Throwable ignored) {}
+        }
+        return deleted;
     }
 
     private static void purgeLegacyPrefsOnce(@NonNull SharedPreferences sp) {

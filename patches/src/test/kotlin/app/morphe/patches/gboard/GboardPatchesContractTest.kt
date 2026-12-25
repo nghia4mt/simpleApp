@@ -123,7 +123,22 @@ class GboardPatchesContractTest {
                         text.contains(key),
                     )
                 }
+                assertFalse(
+                    "Removed habit data filename must only appear in the GboardSettings purge list: " +
+                        "simpleapp_gboard_habits in ${file.name}",
+                    text.contains("simpleapp_gboard_habits"),
+                )
             }
+
+        val settingsSource = File(sourceRoot, "settings/GboardSettings.java").readText()
+        assertTrue(
+            "GboardSettings must purge the removed habit data file",
+            settingsSource.contains("simpleapp_gboard_habits.json"),
+        )
+        assertTrue(
+            "GboardSettings must purge the removed habit backup file",
+            settingsSource.contains("simpleapp_gboard_habits.json.bak"),
+        )
 
         val removedRuntimeTokens = listOf(
             "HabitLearner",

@@ -5,9 +5,14 @@ import android.content.ContextWrapper;
 import android.content.SharedPreferences;
 
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
+import java.io.File;
 import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -20,11 +25,23 @@ import static org.junit.Assert.assertTrue;
 
 public class GboardSettingsLegacyPrefsTest {
 
+    @Rule
+    public TemporaryFolder tempFolder = new TemporaryFolder();
+
     @Before
     public void resetOneTimePurgeFlag() throws Exception {
-        Field flag = GboardSettings.class.getDeclaredField("sLegacyPrefsPurged");
+        resetStaticBoolean("sLegacyPrefsPurged");
+        resetStaticBoolean("sLegacyHabitFilesPurged");
+    }
+
+    private static void resetStaticBoolean(String name) throws Exception {
+        Field flag = GboardSettings.class.getDeclaredField(name);
         flag.setAccessible(true);
         flag.setBoolean(null, false);
+    }
+
+    private static void writeFile(File file) throws Exception {
+        Files.write(file.toPath(), "{}".getBytes(StandardCharsets.UTF_8));
     }
 
     @Test
@@ -91,12 +108,79 @@ public class GboardSettingsLegacyPrefsTest {
         assertTrue(prefs.contains("trackers_disabled"));
     }
 
+    @Test
+    public void testLegacyHabitFileNamesCoverRemovedHabitLearnerFiles() {
+        Set<String> names = new HashSet<>(Arrays.asList(GboardSettings.LEGACY_HABIT_FILE_NAMES));
+        assertEquals(
+                new HashSet<>(Arrays.asList(
+                        "simpleapp_gboard_habits.json",
+                        "simpleapp_gboard_habits.json.bak")),
+                names);
+    }
+
+    @Test
+    public void testDeleteLegacyHabitFilesRemovesOnlyHabitData() throws Exception {
+        File dir = tempFolder.newFolder("files");
+        File main = new File(dir, "simpleapp_gboard_habits.json");
+        File bak = new File(dir, "simpleapp_gboard_habits.json.bak");
+        File other = new File(dir, "other.json");
+        File exported = new File(dir, "simpleApp-gboard-habits.json");
+        writeFile(main);
+        writeFile(bak);
+        writeFile(other);
+        writeFile(exported);
+
+        assertTrue(GboardSettings.deleteLegacyHabitFiles(dir));
+        assertFalse(main.exists());
+        assertFalse(bak.exists());
+        assertTrue(other.exists());
+        assertTrue("User-exported file must not be touched", exported.exists());
+
+        assertFalse("Second delete must be a safe no-op", GboardSettings.deleteLegacyHabitFiles(dir));
+        assertFalse(GboardSettings.deleteLegacyHabitFiles(null));
+    }
+
+    @Test
+    public void testPurgeLegacyHabitFilesRunsOnceThroughContext() throws Exception {
+        FakeSharedPreferences prefs = new FakeSharedPreferences();
+        prefs.putBoolean("text_shortcuts_enabled", false);
+        prefs.putString("text_shortcuts_json", "[{\"s\":\"ko\",\"p\":\"không\"}]");
+        File dir = tempFolder.newFolder("ctxfiles");
+        File main = new File(dir, "simpleapp_gboard_habits.json");
+        File bak = new File(dir, "simpleapp_gboard_habits.json.bak");
+        File other = new File(dir, "keep.json");
+        writeFile(main);
+        writeFile(bak);
+        writeFile(other);
+        Context context = new FakeContext(prefs, dir);
+
+        GboardSettings.purgeLegacyHabitFiles(context);
+
+        assertFalse(main.exists());
+        assertFalse(bak.exists());
+        assertTrue(other.exists());
+        assertFalse(prefs.getBoolean("text_shortcuts_enabled", true));
+        assertEquals("[{\"s\":\"ko\",\"p\":\"không\"}]",
+                prefs.getString("text_shortcuts_json", "[]"));
+
+        // Re-created file is not touched after the one-time purge already ran.
+        writeFile(main);
+        GboardSettings.purgeLegacyHabitFiles(context);
+        assertTrue(main.exists());
+    }
+
     private static final class FakeContext extends ContextWrapper {
         private final SharedPreferences prefs;
+        private final File filesDir;
 
         FakeContext(SharedPreferences prefs) {
+            this(prefs, null);
+        }
+
+        FakeContext(SharedPreferences prefs, File filesDir) {
             super(null);
             this.prefs = prefs;
+            this.filesDir = filesDir;
         }
 
         @Override
@@ -112,6 +196,11 @@ public class GboardSettingsLegacyPrefsTest {
         @Override
         public SharedPreferences getSharedPreferences(String name, int mode) {
             return prefs;
+        }
+
+        @Override
+        public File getFilesDir() {
+            return filesDir;
         }
     }
 

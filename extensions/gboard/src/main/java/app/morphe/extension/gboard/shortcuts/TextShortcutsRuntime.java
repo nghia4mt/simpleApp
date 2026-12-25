@@ -37,6 +37,7 @@ public final class TextShortcutsRuntime {
         if (service != null) {
             activeServiceRef = new WeakReference<>(service);
             GboardSettings.purgeLegacyPreferences(service);
+            GboardSettings.purgeLegacyHabitFiles(service);
         }
     }
 
