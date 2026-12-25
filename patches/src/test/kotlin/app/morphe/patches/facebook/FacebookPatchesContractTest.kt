@@ -21,6 +21,8 @@ class FacebookPatchesContractTest {
         val compat = AppCompatibilities.facebook().single()
         assertEquals("com.facebook.katana", compat.packageName)
         assertTrue(!compat.signatures.isNullOrEmpty())
+        assertEquals("591.1.0.61.56", AppCompatibilities.FACEBOOK_TARGET_VERSION)
+        assertEquals(708120120, AppCompatibilities.FACEBOOK_TARGET_VERSION_CODE)
         assertTrue(compat.targets.any { it.version == AppCompatibilities.FACEBOOK_TARGET_VERSION })
         assertTrue(compat.targets.any { it.version == AppCompatibilities.FACEBOOK_PREVIOUS_VERSION })
     }

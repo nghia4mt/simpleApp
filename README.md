@@ -12,7 +12,7 @@ Minimal personal [Morphe](https://morphe.software/) patch bundle for **TikTok** 
   - **Versions**: `18.8.3.1022711984-release-arm64-v8a` (version code `176125038`), `18.8.4.1022711984-release-arm64-v8a` (version code `176125094`, experimental)
 - **Facebook**
   - **Package**: `com.facebook.katana`
-  - **Version**: `590.1.0.55.111` (and `589.0.0.103.55`, `.apkm`, Android 11+)
+  - **Version**: `591.1.0.61.56` (`arm64-v8a` `708120120`, `.apkm`/`.xapk`, Android 11+; and `590.1.0.55.111`)
 - **Messenger (Minimal)**
   - **Package**: `com.facebook.orca` (keeps default manufacturer package name)
   - **Version**: `591.1.0.72.94` (build `348119572`, `arm64-v8a` `.apk`, Android 9+)

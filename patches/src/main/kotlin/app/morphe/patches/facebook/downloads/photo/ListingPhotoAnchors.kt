@@ -17,6 +17,8 @@ import com.android.tools.smali.dexlib2.iface.Method
 
 /** React Native's image manager on Fresco Vito, a kept name: it draws every photo on a Marketplace listing. */
 internal const val VITO_IMAGE_MANAGER = "Lcom/facebook/fresco/vito/rn/ReactVitoImageManager;"
+internal const val VITO_IMAGE_MANAGER_REACT_VIEWS = "Lcom/facebook/react/views/image/vito/ReactVitoImageManager;"
+private val VITO_IMAGE_MANAGERS = listOf(VITO_IMAGE_MANAGER, VITO_IMAGE_MANAGER_REACT_VIEWS)
 internal const val LISTING_PHOTO = "$EXTENSION_PACKAGE/download/ListingPhoto;"
 internal const val LISTING_SOURCE = "$LISTING_PHOTO->source(Landroid/view/View;Ljava/lang/Object;)V"
 internal const val LISTING_ROOT = "$LISTING_PHOTO->root(Landroid/view/MotionEvent;)V"
@@ -50,15 +52,16 @@ private fun isTypedSetter(method: Method): Boolean {
  * instruction, which would skip the call. Nothing changes until the step runs.
  */
 internal fun BytecodePatchContext.listingPhotoSave(): () -> Unit {
-    val manager = classDefByOrNull(VITO_IMAGE_MANAGER)
-        ?: throw PatchException("$PHOTO_PATCH: found no React Native image manager ($VITO_IMAGE_MANAGER)")
+    val manager = VITO_IMAGE_MANAGERS.firstNotNullOfOrNull { classDefByOrNull(it) }
+        ?: throw PatchException("$PHOTO_PATCH: found no React Native image manager (${VITO_IMAGE_MANAGERS.joinToString(" or ")})")
+    val managerType = manager.type
     val setters = manager.methods.filter(::isTypedSetter)
     if (setters.isEmpty()) {
-        throw PatchException("$PHOTO_PATCH: found no setSource or setSrc on $VITO_IMAGE_MANAGER taking its own view and a ReadableArray")
+        throw PatchException("$PHOTO_PATCH: found no setSource or setSrc on $managerType taking its own view and a ReadableArray")
     }
     for ((name, same) in setters.groupBy { it.name }) {
         if (same.size > 1) {
-            throw PatchException("$PHOTO_PATCH: expected one typed $name on $VITO_IMAGE_MANAGER, found ${same.size}")
+            throw PatchException("$PHOTO_PATCH: expected one typed $name on $managerType, found ${same.size}")
         }
     }
     for (setter in setters) {
@@ -69,11 +72,11 @@ internal fun BytecodePatchContext.listingPhotoSave(): () -> Unit {
             throw PatchException("$PHOTO_PATCH: the image manager's view $viewType extends ${view.superclass}, not an ImageView")
         }
         if (0 in branchTargets(setter.implementation!!.instructions.toList())) {
-            throw PatchException("$PHOTO_PATCH: $VITO_IMAGE_MANAGER->${setter.name} jumps back to its first instruction")
+            throw PatchException("$PHOTO_PATCH: $managerType->${setter.name} jumps back to its first instruction")
         }
     }
     return {
-        val mutable = mutableClassDefBy(VITO_IMAGE_MANAGER)
+        val mutable = mutableClassDefBy(managerType)
         for (setter in setters) {
             mutable.findMutableMethodOf(setter).addInstructions(0, "invoke-static/range { p1 .. p2 }, $LISTING_SOURCE")
         }
