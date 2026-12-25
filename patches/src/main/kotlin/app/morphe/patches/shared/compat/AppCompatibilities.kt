@@ -98,13 +98,12 @@ internal object AppCompatibilities {
     const val FACEBOOK_SIGNER_SHA256 = "e3f9e1e0cf99d0e56a055ba65e241b3399f7cea524326b0cdd6ec1327ed0fdc1"
     const val META_ROTATED_SIGNER_SHA256 = "911d604446084ca7f4760b775bfc160fa8702441240a7258645d7a72c4312d27"
 
-    const val FACEBOOK_TARGET_VERSION = "590.1.0.55.111"
-    const val FACEBOOK_TARGET_VERSION_CODE = 708024990
-    const val FACEBOOK_V7A_TARGET_VERSION_CODE = 708024989
+    const val FACEBOOK_TARGET_VERSION = "591.1.0.61.56"
+    const val FACEBOOK_TARGET_VERSION_CODE = 708120120
 
-    const val FACEBOOK_PREVIOUS_VERSION = "589.0.0.103.55"
-    const val FACEBOOK_PREVIOUS_VERSION_CODE = 707827137
-    const val FACEBOOK_V7A_PREVIOUS_VERSION_CODE = 707827136
+    const val FACEBOOK_PREVIOUS_VERSION = "590.1.0.55.111"
+    const val FACEBOOK_PREVIOUS_VERSION_CODE = 708024990
+    const val FACEBOOK_V7A_PREVIOUS_VERSION_CODE = 708024989
 
     const val FACEBOOK_TARGET_MIN_SDK = 30
 
@@ -120,7 +119,6 @@ internal object AppCompatibilities {
                     version = FACEBOOK_TARGET_VERSION,
                     versionCodes = mapOf(
                         SupportedAbi.ARM64_V8A to FACEBOOK_TARGET_VERSION_CODE,
-                        SupportedAbi.ARMEABI_V7A to FACEBOOK_V7A_TARGET_VERSION_CODE,
                     ),
                     minSdk = FACEBOOK_TARGET_MIN_SDK,
                 ),

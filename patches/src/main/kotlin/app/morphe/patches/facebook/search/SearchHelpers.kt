@@ -12,12 +12,13 @@ internal const val COPY_OF = IMMUTABLE_COPY
 
 private const val STRING = "Ljava/lang/String;"
 private val PAGE_TAIL = listOf(IMMUTABLE_LIST, IMMUTABLE_LIST, IMMUTABLE_LIST, STRING, STRING, STRING, STRING, "Z", "Z")
+private val PAGE_TAIL_591 = listOf(IMMUTABLE_LIST, IMMUTABLE_LIST, IMMUTABLE_LIST, STRING, STRING, STRING, STRING, STRING, "Z")
 
 internal fun isPageConstructor(constructor: MethodReference): Boolean {
     val parameters = constructor.parameterTypes.map { it.toString() }
     val tail = parameters.drop(1)
     return constructor.name == "<init>" && constructor.returnType == "V" && parameters.firstOrNull()?.startsWith("L") == true &&
-        (tail == PAGE_TAIL || tail == PAGE_TAIL.dropLast(1))
+        (tail == PAGE_TAIL || tail == PAGE_TAIL.dropLast(1) || tail == PAGE_TAIL_591)
 }
 
 internal fun branchTarget(code: List<Instruction>, index: Int): Int? {

@@ -274,24 +274,61 @@ internal fun laidOutParts(holder: ClassDef, check: MethodReference, tree: ClassD
         .singleOrNull { it.definingClass == holder.type && it.type == COMPONENT_TREE } ?: return null
 
     val tests = code.indices.filter { code[it].opcode == Opcode.INVOKE_STATIC && isTreeLayoutTest(code[it].reference()) }
-    if (tests.size != 2) return null
-    val test = code[tests[0]].reference() as MethodReference
-    if (code[tests[1]].reference() != test) return null
-    val layoutType = test.parameterTypes[1].toString()
-    // Each call is (tree, layout, width, height): the layout comes off the tree, the specs off the holder.
-    val reads = tests.map { at ->
-        val call = code[at] as FiveRegisterInstruction
-        listOf(call.registerD, call.registerE, call.registerF).map { fieldInto(code, at, it) ?: return null }
+    if (tests.size == 2) {
+        val test = code[tests[0]].reference() as MethodReference
+        if (code[tests[1]].reference() != test) return null
+        val layoutType = test.parameterTypes[1].toString()
+        // Each call is (tree, layout, width, height): the layout comes off the tree, the specs off the holder.
+        val reads = tests.map { at ->
+            val call = code[at] as FiveRegisterInstruction
+            listOf(call.registerD, call.registerE, call.registerF).map { fieldInto(code, at, it) ?: return null }
+        }
+        val layouts = reads.map { it[0] }
+        if (layouts.any { it.definingClass != COMPONENT_TREE || it.type != layoutType } || layouts[0] == layouts[1]) return null
+        val (width, height) = reads[0].drop(1)
+        if (reads[1].drop(1) != listOf(width, height) || width == height) return null
+        if (listOf(width, height).any { it.definingClass != holder.type || it.type != "I" }) return null
+
+        val fits = layoutFits(tree, test) ?: return null
+        return LaidOutParts(holder.type, treeField, width, height, layouts, fits)
     }
-    val layouts = reads.map { it[0] }
+
+    // 591+: the holder delegates to ComponentTree->(II)Z, which reads the two layouts and calls the static test twice.
+    if (tests.isNotEmpty()) return null
+    val treeCallAt = code.indices.singleOrNull {
+        code[it].opcode == Opcode.INVOKE_VIRTUAL && isTreeSpecsCheck(code[it].reference())
+    } ?: return null
+    val treeCall = code[treeCallAt] as FiveRegisterInstruction
+    val width = fieldInto(code, treeCallAt, treeCall.registerD) ?: return null
+    val height = fieldInto(code, treeCallAt, treeCall.registerE) ?: return null
+    if (width == height || listOf(width, height).any { it.definingClass != holder.type || it.type != "I" }) return null
+
+    val treeCheckRef = code[treeCallAt].reference() as MethodReference
+    val treeCheckMethod = tree.methods.singleOrNull {
+        it.name == treeCheckRef.name && !AccessFlags.STATIC.isSet(it.accessFlags) &&
+            it.returnType == "Z" && it.parameterTypes.map(CharSequence::toString) == listOf("I", "I")
+    } ?: return null
+    val treeCheckCode = treeCheckMethod.code()
+    val delegatedTests = treeCheckCode.indices.filter {
+        treeCheckCode[it].opcode == Opcode.INVOKE_STATIC && isTreeLayoutTest(treeCheckCode[it].reference())
+    }
+    if (delegatedTests.size != 2) return null
+    val test = treeCheckCode[delegatedTests[0]].reference() as MethodReference
+    if (treeCheckCode[delegatedTests[1]].reference() != test) return null
+    val layoutType = test.parameterTypes[1].toString()
+    val layouts = delegatedTests.map { at ->
+        val call = treeCheckCode[at] as FiveRegisterInstruction
+        fieldInto(treeCheckCode, at, call.registerD) ?: return null
+    }
     if (layouts.any { it.definingClass != COMPONENT_TREE || it.type != layoutType } || layouts[0] == layouts[1]) return null
-    val (width, height) = reads[0].drop(1)
-    if (reads[1].drop(1) != listOf(width, height) || width == height) return null
-    if (listOf(width, height).any { it.definingClass != holder.type || it.type != "I" }) return null
 
     val fits = layoutFits(tree, test) ?: return null
     return LaidOutParts(holder.type, treeField, width, height, layouts, fits)
 }
+
+/** Whether [ref] is an instance ComponentTree method shaped (int, int) boolean. */
+private fun isTreeSpecsCheck(ref: Any?): Boolean = ref is MethodReference && ref.definingClass == COMPONENT_TREE &&
+    ref.returnType == "Z" && ref.parameterTypes.size == 2 && ref.parameterTypes[0] == "I" && ref.parameterTypes[1] == "I"
 
 /** Whether [ref] is a static ComponentTree method shaped (tree, layout, int, int) boolean. */
 private fun isTreeLayoutTest(ref: Any?): Boolean = ref is MethodReference && ref.definingClass == COMPONENT_TREE &&
