@@ -54,6 +54,25 @@ public class GboardExtensionTest {
     }
 
     @Test
+    public void testRemovedPatchesExtensionClassesAreNotBundled() {
+        String[] removedClasses = {
+                "app.morphe.extension.gboard.clipboard.ClipboardHistoryRuntime",
+                "app.morphe.extension.gboard.gestures.SwipeDownHideRuntime",
+                "app.morphe.extension.gboard.privacy.GboardTrackerBlocker",
+        };
+        for (String className : removedClasses) {
+            boolean present;
+            try {
+                Class.forName(className);
+                present = true;
+            } catch (ClassNotFoundException expected) {
+                present = false;
+            }
+            assertFalse("Removed Gboard extension class must not be bundled: " + className, present);
+        }
+    }
+
+    @Test
     public void testHabit25sDelayPreventsLearningDeletedTypo() {
         long t0 = 10_000L;
         HabitLearner.recordCommittedWordAt(null, "khogn", " ", true, t0);

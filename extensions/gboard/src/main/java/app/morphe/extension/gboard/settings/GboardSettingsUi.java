@@ -32,7 +32,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * In-app settings overlay for Gboard patches (tracker blocker + text shortcuts manager).
+ * In-app settings overlay for the Gboard Text shortcuts patch (shortcuts and habits manager).
  * Uses custom fixed-header / scrollable-body / fixed-footer Dialogs so Gboard's Material 3
  * AlertDialog theme overrides cannot clip buttons or overlap content.
  */
