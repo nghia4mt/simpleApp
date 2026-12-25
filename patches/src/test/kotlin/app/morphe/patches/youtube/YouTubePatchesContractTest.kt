@@ -18,6 +18,8 @@ class YouTubePatchesContractTest {
         assertEquals("com.google.android.youtube", compat.packageName)
         assertTrue(!compat.signatures.isNullOrEmpty())
         assertTrue(compat.targets.isNotEmpty())
+        assertTrue(compat.targets.any { it.version == "21.50.524" })
+        assertTrue(compat.targets.any { it.version == "21.51.370" })
     }
 
     @Test
