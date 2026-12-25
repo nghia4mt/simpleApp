@@ -20,6 +20,12 @@ import com.android.tools.smali.dexlib2.iface.ClassDef
  * methods (#402). A retarget swaps these for methods the new compile's patches call by name.
  */
 internal val TARGET_BUILD_ANCHORS = listOf(
+    "LX/03Vc;->LIZJ()Lcom/ss/android/ugc/aweme/ILoginService;",
+    "LX/03QV;->LJIIIIZZ(IILjava/lang/String;Ljava/lang/String;)V",
+    "LX/1YvN;->LJIIIIZZ(IILjava/lang/String;Ljava/lang/String;)V",
+)
+
+internal val TARGET_BUILD_ANCHORS_LEGACY_4821 = listOf(
     TOKEN_RESULT,
     "LX/08bB;->LJIIIIZZ(IILjava/lang/String;Ljava/lang/String;)V",
     "LX/07dj;->LIZJ()Lcom/ss/android/ugc/aweme/ILoginService;",
@@ -56,8 +62,12 @@ internal fun checkTargetBuild(version: String?, anchors: List<String>, lookup: (
 /** Runs first under the shared extension, so the wrong compile stops before any patch touches it. */
 internal val targetBuildPatch = patch {
     execute {
-        checkTargetBuild(packageMetadata.versionName, TARGET_BUILD_ANCHORS) {
-            classDefByOrNull(it)
+        val lookup: (String) -> ClassDef? = { classDefByOrNull(it) }
+        if (missingTargetAnchors(TARGET_BUILD_ANCHORS, lookup).isEmpty() ||
+            missingTargetAnchors(TARGET_BUILD_ANCHORS_LEGACY_4821, lookup).isEmpty()
+        ) {
+            return@execute
         }
+        checkTargetBuild(packageMetadata.versionName, TARGET_BUILD_ANCHORS, lookup)
     }
 }

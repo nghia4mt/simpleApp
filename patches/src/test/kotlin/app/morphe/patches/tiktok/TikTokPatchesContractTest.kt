@@ -14,6 +14,8 @@ class TikTokPatchesContractTest {
         val compat = AppCompatibilities.tiktok().single()
         assertEquals(AppCompatibilities.TIKTOK_PACKAGE, compat.packageName)
         assertTrue(!compat.signatures.isNullOrEmpty())
+        assertTrue(AppCompatibilities.TIKTOK_4833_VERSION_CODE in AppCompatibilities.TIKTOK_VERSION_CODES)
+        assertTrue(compat.targets.any { it.version == "48.3.3" })
         assertTrue(compat.targets.any { it.version == "48.2.1" })
         assertTrue(compat in AppCompatibilities.declared())
     }
