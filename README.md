@@ -6,7 +6,7 @@ Minimal personal [Morphe](https://morphe.software/) patch bundle for **TikTok** 
 
 - **TikTok**
   - **Package**: `com.zhiliaoapp.musically` (Global TikTok only)
-  - **Version**: `48.2.1` (version code `2024802010`, `nodpi`, `arm64-v8a + armeabi-v7a` plain `.apk`)
+  - **Versions**: `48.3.3` (version code `2024803030`), `48.2.1` (version code `2024802010`, `nodpi`, `arm64-v8a + armeabi-v7a` plain `.apk`)
 - **Gboard**
   - **Package**: `com.google.android.inputmethod.latin`
   - **Versions**: `18.8.3.1022711984-release-arm64-v8a` (version code `176125038`), `18.8.4.1022711984-release-arm64-v8a` (version code `176125094`, experimental)
