@@ -35,7 +35,9 @@ public class GboardSettingsLegacyPrefsTest {
                         "trackers_disabled",
                         "clipboard_keep_enabled",
                         "clipboard_max_count",
-                        "swipe_down_hide_enabled")),
+                        "swipe_down_hide_enabled",
+                        "text_shortcuts_auto_expand",
+                        "habit_learning_enabled")),
                 keys);
     }
 
@@ -43,8 +45,6 @@ public class GboardSettingsLegacyPrefsTest {
     public void testRemoveLegacyPrefsKeepsActiveTextShortcutSettings() {
         FakeSharedPreferences prefs = new FakeSharedPreferences();
         prefs.putBoolean("text_shortcuts_enabled", false);
-        prefs.putBoolean("text_shortcuts_auto_expand", false);
-        prefs.putBoolean("habit_learning_enabled", false);
         prefs.putString("text_shortcuts_json", "[{\"s\":\"ko\",\"p\":\"không\"}]");
         prefs.putBoolean("text_shortcuts_seeded_v1", true);
 
@@ -52,6 +52,8 @@ public class GboardSettingsLegacyPrefsTest {
         prefs.putBoolean("clipboard_keep_enabled", false);
         prefs.putInt("clipboard_max_count", 30);
         prefs.putBoolean("swipe_down_hide_enabled", false);
+        prefs.putBoolean("text_shortcuts_auto_expand", false);
+        prefs.putBoolean("habit_learning_enabled", false);
 
         assertTrue(GboardSettings.removeLegacyPrefs(prefs));
 
@@ -59,8 +61,6 @@ public class GboardSettingsLegacyPrefsTest {
             assertFalse("Legacy key must be removed: " + legacyKey, prefs.contains(legacyKey));
         }
         assertFalse(prefs.getBoolean("text_shortcuts_enabled", true));
-        assertFalse(prefs.getBoolean("text_shortcuts_auto_expand", true));
-        assertFalse(prefs.getBoolean("habit_learning_enabled", true));
         assertEquals("[{\"s\":\"ko\",\"p\":\"không\"}]",
                 prefs.getString("text_shortcuts_json", "[]"));
         assertTrue(prefs.getBoolean("text_shortcuts_seeded_v1", false));
@@ -73,12 +73,16 @@ public class GboardSettingsLegacyPrefsTest {
     public void testPurgeLegacyPreferencesRunsOnceThroughContext() {
         FakeSharedPreferences prefs = new FakeSharedPreferences();
         prefs.putBoolean("trackers_disabled", true);
+        prefs.putBoolean("text_shortcuts_auto_expand", false);
+        prefs.putBoolean("habit_learning_enabled", false);
         prefs.putBoolean("text_shortcuts_enabled", false);
         Context context = new FakeContext(prefs);
 
         GboardSettings.purgeLegacyPreferences(context);
 
         assertFalse(prefs.contains("trackers_disabled"));
+        assertFalse(prefs.contains("text_shortcuts_auto_expand"));
+        assertFalse(prefs.contains("habit_learning_enabled"));
         assertFalse(prefs.getBoolean("text_shortcuts_enabled", true));
 
         // Re-added legacy key is not touched after the one-time purge already ran.

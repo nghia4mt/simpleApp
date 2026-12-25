@@ -22,8 +22,9 @@ public final class GboardSettings {
     private static volatile Context sAppContext;
     private static final String PREFS_NAME = "simpleapp_gboard_prefs";
     /**
-     * Preference keys written by Gboard patches that have been removed
-     * (tracker blocker, keep recent clipboard, swipe down to hide keyboard).
+     * Preference keys written by Gboard settings/patches that have been removed
+     * (tracker blocker, keep recent clipboard, swipe down to hide keyboard,
+     * auto-expand toggle, habit learning).
      * Purged once from existing installs so no leftover settings remain on device.
      */
     static final String[] LEGACY_REMOVED_PREF_KEYS = {
@@ -31,12 +32,12 @@ public final class GboardSettings {
             "clipboard_keep_enabled",
             "clipboard_max_count",
             "swipe_down_hide_enabled",
+            "text_shortcuts_auto_expand",
+            "habit_learning_enabled",
     };
     private static final String KEY_SHORTCUTS_ENABLED = "text_shortcuts_enabled";
-    private static final String KEY_SHORTCUTS_AUTO_EXPAND = "text_shortcuts_auto_expand";
     private static final String KEY_SHORTCUTS_JSON = "text_shortcuts_json";
     private static final String KEY_DEFAULTS_SEEDED = "text_shortcuts_seeded_v1";
-    private static final String KEY_HABIT_LEARNING_ENABLED = "habit_learning_enabled";
     private static volatile boolean sLegacyPrefsPurged;
 
     public static final class ShortcutEntry {
@@ -51,14 +52,12 @@ public final class GboardSettings {
 
     public static final class Snapshot {
         public final boolean enabled;
-        public final boolean autoExpand;
         public final Map<String, String> exactMap;
         public final Map<String, String> lowerMap;
         public final int maxShortcutLength;
 
-        Snapshot(boolean enabled, boolean autoExpand, Map<String, String> exactMap) {
+        Snapshot(boolean enabled, Map<String, String> exactMap) {
             this.enabled = enabled;
-            this.autoExpand = autoExpand;
             this.exactMap = Collections.unmodifiableMap(exactMap);
             LinkedHashMap<String, String> lower = new LinkedHashMap<>();
             int maxLen = 0;
@@ -168,31 +167,6 @@ public final class GboardSettings {
         cachedSnapshot = null;
     }
 
-    public static boolean isAutoExpandOnSpace(@Nullable Context ctx) {
-        SharedPreferences sp = getPrefs(ctx);
-        return sp == null || sp.getBoolean(KEY_SHORTCUTS_AUTO_EXPAND, true);
-    }
-
-    public static void setAutoExpandOnSpace(@Nullable Context ctx, boolean autoExpand) {
-        SharedPreferences sp = getPrefs(ctx);
-        if (sp != null) {
-            sp.edit().putBoolean(KEY_SHORTCUTS_AUTO_EXPAND, autoExpand).apply();
-        }
-        cachedSnapshot = null;
-    }
-
-    public static boolean isHabitLearningEnabled(@Nullable Context ctx) {
-        SharedPreferences sp = getPrefs(ctx);
-        return sp == null || sp.getBoolean(KEY_HABIT_LEARNING_ENABLED, true);
-    }
-
-    public static void setHabitLearningEnabled(@Nullable Context ctx, boolean enabled) {
-        SharedPreferences sp = getPrefs(ctx);
-        if (sp != null) {
-            sp.edit().putBoolean(KEY_HABIT_LEARNING_ENABLED, enabled).apply();
-        }
-    }
-
     @NonNull
     public static List<ShortcutEntry> defaultEntries() {
         List<ShortcutEntry> list = new ArrayList<>();
@@ -248,7 +222,6 @@ public final class GboardSettings {
             return snap;
         }
         boolean enabled = isTextShortcutsEnabled(ctx);
-        boolean autoExpand = isAutoExpandOnSpace(ctx);
         List<ShortcutEntry> entries = loadEntries(ctx);
         LinkedHashMap<String, String> map = new LinkedHashMap<>();
         for (ShortcutEntry entry : entries) {
@@ -256,7 +229,7 @@ public final class GboardSettings {
                 map.put(entry.shortcut.trim(), entry.phrase);
             }
         }
-        Snapshot built = new Snapshot(enabled, autoExpand, map);
+        Snapshot built = new Snapshot(enabled, map);
         cachedSnapshot = built;
         return built;
     }

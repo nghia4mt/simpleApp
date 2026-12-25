@@ -43,7 +43,7 @@ Minimal personal [Morphe](https://morphe.software/) patch bundle for **TikTok** 
 ### Gboard
 
 - **Shortcuts**:
-  - `Text shortcuts` (customizable text shortcuts with Space/punctuation auto-expansion, Backspace undo, on-device habit learning, and an in-app `simpleApp Setting` overlay in Gboard Settings)
+  - `Text shortcuts` (customizable text shortcuts with automatic Space/punctuation expansion, Backspace undo, and an in-app `simpleApp Setting` overlay in Gboard Settings)
 - **Compatibility**:
   - Internal `sharedExtensionPatch` & `signatureBypassPatch` (automatically applied dependencies that load the Gboard extension, attach the in-app settings overlay, and bypass Gboard's internal APK signing certificate check for repackaged/non-root builds)
 

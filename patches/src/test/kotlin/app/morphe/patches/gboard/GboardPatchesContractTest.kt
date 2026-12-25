@@ -67,8 +67,8 @@ class GboardPatchesContractTest {
             .map { it.name }
             .toSet()
         assertEquals(
-            "Gboard extension must only contain the Text shortcuts packages (habits, settings, shortcuts)",
-            setOf("habits", "settings", "shortcuts"),
+            "Gboard extension must only contain the Text shortcuts packages (settings, shortcuts)",
+            setOf("settings", "shortcuts"),
             packages,
         )
     }
@@ -87,6 +87,12 @@ class GboardPatchesContractTest {
             "Lưu clipboard không tự xoá",
             "Vuốt xuống để ẩn bàn phím",
             "Chặn trình theo dõi",
+            "Auto-expand on Space",
+            "Habit learning",
+            "Learned habit data",
+            "Habit data",
+            "PERSONAL LEARNING OVERVIEW",
+            "Clear learned habit data",
         )
         sourceFiles.forEach { file ->
             val text = file.readText()
@@ -103,6 +109,8 @@ class GboardPatchesContractTest {
             "clipboard_keep_enabled",
             "clipboard_max_count",
             "swipe_down_hide_enabled",
+            "text_shortcuts_auto_expand",
+            "habit_learning_enabled",
         )
         sourceFiles
             .filter { it.name != "GboardSettings.java" }
@@ -117,11 +125,29 @@ class GboardPatchesContractTest {
                 }
             }
 
+        val removedRuntimeTokens = listOf(
+            "HabitLearner",
+            "GboardHabitsUi",
+            "isHabitLearningEnabled",
+            "setHabitLearningEnabled",
+            "isAutoExpandOnSpace",
+            "setAutoExpandOnSpace",
+        )
+        sourceFiles.forEach { file ->
+            val text = file.readText()
+            removedRuntimeTokens.forEach { token ->
+                assertFalse(
+                    "Removed Gboard runtime/setting token must not remain: $token in ${file.name}",
+                    text.contains(token),
+                )
+            }
+        }
+
         val settingsUi = File(
             sourceRoot,
             "settings/GboardSettingsUi.java",
         ).readText()
-        listOf("clipboard", "swipe", "tracker").forEach { token ->
+        listOf("clipboard", "swipe", "tracker", "habit").forEach { token ->
             assertFalse(
                 "Removed patch settings entry must not remain in GboardSettingsUi.java: $token",
                 settingsUi.contains(token, ignoreCase = true),
