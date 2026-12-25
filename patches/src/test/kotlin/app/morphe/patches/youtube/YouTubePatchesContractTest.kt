@@ -5,6 +5,8 @@ import app.morphe.patches.youtube.interaction.downloads.downloadsPatch
 import app.morphe.patches.youtube.layout.hide.endscreencards.hideEndScreenCardsPatch
 import app.morphe.patches.youtube.layout.hide.shorts.hideShortsComponentsPatch
 import app.morphe.patches.youtube.layout.sponsorblock.sponsorBlockPatch
+import app.morphe.patches.youtube.misc.fix.padding.fixPagePaddingPatch
+import app.morphe.patches.youtube.misc.settings.settingsPatch
 import app.morphe.util.BundleVerifier
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -28,6 +30,18 @@ class YouTubePatchesContractTest {
         assertEquals("Hide Shorts components", hideShortsComponentsPatch.name)
         assertEquals("Downloads", downloadsPatch.name)
         assertEquals("Hide end screen cards", hideEndScreenCardsPatch.name)
+    }
+
+    @Test
+    fun `downloads settings chain includes fixPagePaddingPatch`() {
+        assertTrue(
+            "settingsPatch must include fixPagePaddingPatch",
+            fixPagePaddingPatch in settingsPatch.dependencies
+        )
+        assertTrue(
+            "downloadsPatch must depend on downloadsResourcePatch which depends on settingsPatch",
+            downloadsPatch.dependencies.any { settingsPatch in it.dependencies }
+        )
     }
 
     @Test
