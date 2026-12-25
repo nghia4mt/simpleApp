@@ -241,11 +241,11 @@ public class TikTokPreferenceFragment extends AbstractPreferenceFragment {
                 case DOWNLOADS: return DownloadsPreferenceCategory.isAvailable();
                 case PRIVACY: return PrivacyPreferenceCategory.isAvailable();
                 case INTERFACE: return InterfacePreferenceCategory.isAvailable();
+                case FEED_FILTER: return FeedFilterPreferenceCategory.isAvailable();
                 // Pause simpleApp lives here, so the page is there whatever the bundle carries.
                 case DIAGNOSTICS:
                 case BACKUP:
                     return true;
-                case FEED_FILTER:
                 case FEED_NAVIGATION:
                 case SCREEN_TIME:
                 case COMMENTS:

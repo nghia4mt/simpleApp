@@ -98,7 +98,11 @@ public final class FeedItemsFilter {
      */
     private static final List<IFilter> FOR_YOU_FILTERS = forYouFilters();
     private static volatile List<IFilter> RANGE_FILTERS = createRangeFilters();
-    private static final List<IFilter> AD_ONLY_FILTERS = List.of(ADS_FILTER);
+    private static final List<IFilter> AD_ONLY_FILTERS = List.of(
+        ADS_FILTER,
+        new ContentMarkerFilters.PaidPartnershipFilter(),
+        new AdvancedFeedRules.PromotionalMusicFilter()
+    );
     /**
      * A profile's rules: ads, and the subscriber-only posts a creator's grid is where they
      * mostly sit (#219). The feed's other preferences stay off profiles (#35).
@@ -321,8 +325,35 @@ public final class FeedItemsFilter {
     }
 
     /**
-     * Home tab only, ads only: the {@code Remove feed ads} patch hooks just this route into
-     * {@code FeedItemList.getItems()}, so no other feed rule runs and the reader's own posts
+     * Main-feed response boundary for {@code Remove feed ads}: marks the list as main feed and
+     * removes ads immediately on return from {@code fetchFeedList}.
+     */
+    public static void filterAds(FeedItemList feedItemList) {
+        markMainFeed(feedItemList);
+        filterAdsOnRead(feedItemList);
+    }
+
+    /**
+     * Cold-start golden cache boundary for {@code Remove feed ads}: drops ads from a restored
+     * cached {@link FeedItemList} and signals empty so TikTok falls back cleanly.
+     */
+    public static FeedItemList filterCachedAdsFeedList(FeedItemList feedItemList) {
+        if (feedItemList == null || feedItemList.items == null) return null;
+        markMainFeed(feedItemList);
+        filterAdsOnRead(feedItemList);
+        return feedItemList.items.isEmpty() ? null : feedItemList;
+    }
+
+    /**
+     * Cold-start offline cache boundary for {@code Remove feed ads}.
+     */
+    public static FeedItemList filterOfflineAdsFeedList(FeedItemList feedItemList) {
+        return filterCachedAdsFeedList(feedItemList);
+    }
+
+    /**
+     * Home tab only, ads only: the {@code Remove feed ads} patch hooks this route into
+     * {@code FeedItemList.getItems()}, so no unrelated feed rule runs and the reader's own posts
      * are spared by {@link #filterAwemeList}. Profile, opened and null lists are left alone;
      * those keep their own routes. Fails open like {@link #filterOnRead} because this runs
      * inside TikTok's model getter.
@@ -335,13 +366,17 @@ public final class FeedItemsFilter {
                 return;
             }
             List items = feedItemList.items;
-            List kept = filterAdOnlyAwemeList("FeedItemList:homeAds", items);
-            if (kept == items) return;
-            try {
-                items.clear();
-                items.addAll(kept);
-            } catch (RuntimeException immutable) {
-                feedItemList.items = new ArrayList(kept);
+            synchronized (LIST_LOCKS[System.identityHashCode(items) & (LIST_LOCKS.length - 1)]) {
+                List current = feedItemList.items;
+                if (current == null || current.isEmpty()) return;
+                List kept = filterAdOnlyAwemeList("FeedItemList:homeAds", current);
+                if (kept == current) return;
+                try {
+                    current.clear();
+                    current.addAll(kept);
+                } catch (RuntimeException immutable) {
+                    feedItemList.items = new ArrayList(kept);
+                }
             }
         } catch (Throwable ex) {
             HookStatus.threw("main feed", "FeedItemList.getItems (ads only)", ex);
@@ -460,6 +495,63 @@ public final class FeedItemsFilter {
         filterFollowFeedListSafely(followFeedList, false, FilterPhase.LATE_FOLLOW);
     }
 
+    /** Ad-only Following feed response filter for {@code Remove feed ads}. */
+    public static void filterFollowAds(FollowFeedList followFeedList) {
+        filterFollowAdsSafely(followFeedList, "FollowFeedList:responseAds");
+    }
+
+    /** Ad-only Following feed late/read filter for {@code Remove feed ads}. */
+    public static void filterFollowAdsLate(FollowFeedList followFeedList) {
+        filterFollowAdsSafely(followFeedList, "FollowFeedList:lateAds");
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static void filterFollowAdsSafely(FollowFeedList followFeedList, String source) {
+        try {
+            List followItems = followItems(followFeedList);
+            if (followItems == null || followItems.isEmpty()) return;
+            List<IFilter> active = getActiveFilters(AD_ONLY_FILTERS);
+            if (active.isEmpty()) return;
+            synchronized (LIST_LOCKS[System.identityHashCode(followItems) & (LIST_LOCKS.length - 1)]) {
+                List current = followItems(followFeedList);
+                if (current == null || current.isEmpty()) return;
+                FeedFilterCounters.sawList(source, current.size());
+                ArrayList kept = null;
+                int removed = 0;
+                String lastReason = null;
+                OwnPosts own = new OwnPosts();
+                for (int index = 0; index < current.size(); index++) {
+                    Object entry = current.get(index);
+                    Aweme item = (entry instanceof FollowFeed) ? ((FollowFeed) entry).aweme : null;
+                    String reason = item == null ? null : getFilterReason(active, item);
+                    if (reason != null && own.owns(item)) reason = null;
+                    if (reason == null) {
+                        if (kept != null) kept.add(entry);
+                        continue;
+                    }
+                    if (kept == null) {
+                        kept = new ArrayList(current.size());
+                        kept.addAll(current.subList(0, index));
+                    }
+                    removed++;
+                    lastReason = reason;
+                }
+                own.report();
+                FeedFilterCounters.removedItems(source, removed, lastReason);
+                if (kept == null) return;
+                try {
+                    current.clear();
+                    current.addAll(kept);
+                } catch (RuntimeException immutable) {
+                    replaceOwnerList(followFeedList, kept);
+                }
+            }
+        } catch (Throwable ex) {
+            HookStatus.threw(FOLLOW_FEED_HOOK_FAMILY, source, ex);
+            Logger.printException(() -> "Could not filter ads from the Following feed", ex);
+        }
+    }
+
     /**
      * These run inside TikTok's own FollowFeedList.getItems and its response path, so anything
      * that escapes here escapes into TikTok. Issue #12 was exactly that: a NoSuchFieldError, which
@@ -513,6 +605,11 @@ public final class FeedItemsFilter {
 
     public static List filterProfileAds(List items) {
         return filterAwemeList("ProfileAwemeList", items, PROFILE_FILTERS);
+    }
+
+    /** Ad-only profile grid filter for {@code Remove feed ads}. */
+    public static List filterProfileAdsOnly(List items) {
+        return filterAdOnlyAwemeList("ProfileAwemeList", items);
     }
 
     /**
@@ -854,8 +951,17 @@ public final class FeedItemsFilter {
      *
      * Called on the parsed response before anything reads its items.
      */
-    @SuppressWarnings({"rawtypes", "unchecked"})
     public static void filterSearchAds(Object searchResult) {
+        filterSearchResults(searchResult, true);
+    }
+
+    /** Ad-only search grid filter for {@code Remove feed ads}. */
+    public static void filterSearchAdsOnly(Object searchResult) {
+        filterSearchResults(searchResult, false);
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static void filterSearchResults(Object searchResult, boolean allowShop) {
         if (searchResult == null) return;
 
         Object raw = Reflect.readField(searchResult, "mItems");
@@ -867,7 +973,7 @@ public final class FeedItemsFilter {
         // that got through needs, whether or not any switch is on.
         for (Object card : items) FeedFilterCounters.sawKind(SEARCH_SOURCE, searchCardKind(card));
         boolean ads = ADS_FILTER.getEnabled();
-        boolean shop = Settings.HIDE_SEARCH_SHOP.get();
+        boolean shop = allowShop && Settings.HIDE_SEARCH_SHOP.get();
         if (!ads && !shop) {
             FeedCapture.noRules(SEARCH_SOURCE);
             return;
@@ -1047,7 +1153,9 @@ public final class FeedItemsFilter {
         if (hasSearchAdShape(card)) return true;
 
         Object aweme = Reflect.readField(card, "aweme");
-        return aweme instanceof Aweme && getFilterReason(AD_ONLY_FILTERS, (Aweme) aweme) != null;
+        if (!(aweme instanceof Aweme)) return false;
+        List<IFilter> active = getActiveFilters(AD_ONLY_FILTERS);
+        return !active.isEmpty() && getFilterReason(active, (Aweme) aweme) != null;
     }
 
     /** True when the card carries one of the bought advert shapes or is a precise ad. */
@@ -1081,7 +1189,7 @@ public final class FeedItemsFilter {
      * is built rather than at any one delivery point.
      */
     public static void filterFriendsFeed(Object response) {
-        filterFriendsList(response, "friendFeedData", "FriendsFeedResponse", false);
+        filterFriendsList(response, "friendFeedData", "FriendsFeedResponse", false, false);
     }
 
     /**
@@ -1090,19 +1198,30 @@ public final class FeedItemsFilter {
      * real named {@code aweme} field, the same as a Friends card.
      */
     public static void filterRepostFeed(Object response) {
-        filterFriendsList(response, "repostFeedData", "RepostFeedResponse", true);
+        filterFriendsList(response, "repostFeedData", "RepostFeedResponse", true, false);
+    }
+
+    /** Ad-only Friends tab filter for {@code Remove feed ads}. */
+    public static void filterFriendsAds(Object response) {
+        filterFriendsList(response, "friendFeedData", "FriendsFeedResponse", false, true);
+    }
+
+    /** Ad-only Friends Reposts filter for {@code Remove feed ads}. */
+    public static void filterRepostAds(Object response) {
+        filterFriendsList(response, "repostFeedData", "RepostFeedResponse", true, true);
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
-    private static void filterFriendsList(Object response, String listField, String source, boolean repostList) {
+    private static void filterFriendsList(
+            Object response, String listField, String source, boolean repostList, boolean adsOnly) {
         try {
             if (response == null) return;
 
             Object raw = Reflect.readField(response, listField);
 
-            List<IFilter> activeFilters = getActiveFilters(CONTENT_FILTERS);
-            boolean hideLive = Settings.HIDE_LIVE.get();
-            boolean mutualsOnly = Settings.FRIENDS_MUTUALS_ONLY.get();
+            List<IFilter> activeFilters = getActiveFilters(adsOnly ? AD_ONLY_FILTERS : CONTENT_FILTERS);
+            boolean hideLive = !adsOnly && Settings.HIDE_LIVE.get();
+            boolean mutualsOnly = !adsOnly && Settings.FRIENDS_MUTUALS_ONLY.get();
             if (activeFilters.isEmpty() && !hideLive && !mutualsOnly) {
                 FeedCapture.noRules(source);
                 return;
@@ -1119,12 +1238,17 @@ public final class FeedItemsFilter {
                 if (mutualsOnly) capture.addRule(FriendsMutuals.REASON);
             }
             String ownId = mutualsOnly ? SignedInUser.id() : null;
+            OwnPosts own = adsOnly ? new OwnPosts() : null;
             ArrayList kept = new ArrayList(items.size());
             Map<String, Integer> reasonCounts = BaseSettings.DEBUG.get() ? new HashMap<>() : null;
             for (Object entry : items) {
                 String reason = mutualsOnly && !FriendsMutuals.fromMutual(entry, ownId, repostList)
                         ? FriendsMutuals.REASON
-                        : friendsFeedReason(entry, activeFilters, hideLive);
+                        : friendsFeedReason(entry, activeFilters, hideLive, adsOnly);
+                if (reason != null && own != null) {
+                    Aweme video = friendsEntryAweme(entry);
+                    if (video != null && own.owns(video)) reason = null;
+                }
                 if (capture != null) {
                     Aweme video = friendsEntryAweme(entry);
                     String kind = video != null ? "video"
@@ -1144,6 +1268,7 @@ public final class FeedItemsFilter {
                     }
                 }
             }
+            if (own != null) own.report();
             if (kept.size() == items.size()) {
                 if (capture != null) capture.finish(items.size());
                 return;
@@ -1178,13 +1303,13 @@ public final class FeedItemsFilter {
     }
 
     /** Why a Friends tab entry is dropped, or null to keep it. */
-    private static String friendsFeedReason(Object entry, List<IFilter> activeFilters, boolean hideLive) {
+    private static String friendsFeedReason(Object entry, List<IFilter> activeFilters, boolean hideLive, boolean adsOnly) {
         if (entry == null) return null;
         Object room = Reflect.readField(entry, "roomStruct");
         if (hideLive && room != null && !CreatorExceptions.keepsLiveCard(room)) return "LiveFilter";
         // A Friends card for a LIVE carries its room and no video, so the Shop switch looks at
         // the room itself for a LIVE that is selling (#46).
-        if (room != null && Settings.HIDE_SHOP.get() && ShopFilter.roomSells(room)) return "ShopFilter";
+        if (!adsOnly && room != null && Settings.HIDE_SHOP.get() && ShopFilter.roomSells(room)) return "ShopFilter";
 
         Aweme aweme = friendsEntryAweme(entry);
         if (aweme == null) return null;
@@ -1293,6 +1418,20 @@ public final class FeedItemsFilter {
                 + initialSize + " -> " + resultSize + " (removed=" + removedFinal + ")");
         }
         return kept;
+    }
+
+    /** Ad-only insertion filter for {@code BaseListFragmentPanel} on {@code homepage_hot}. */
+    @SuppressWarnings("rawtypes")
+    public static List filterInsertedFeedAds(
+        BaseListFragmentPanel panel,
+        int insertionPosition,
+        String source,
+        List items
+    ) {
+        if (items == null || items.isEmpty()) return items;
+        if (panel == null || !"homepage_hot".equals(panel.getEventType())) return items;
+        String route = FINAL_INSERT_SOURCE + (source == null ? "unknown" : source);
+        return filterAdOnlyAwemeList(route, items);
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
@@ -1441,6 +1580,37 @@ public final class FeedItemsFilter {
     static final String CACHE_RESULT_SOURCE = "CachedItem:cache-result";
     static final String PLAY_LAG_SOURCE = "CachedItem:play-lag";
     static final String REACH_BOTTOM_SOURCE = "CachedItem:reach-bottom";
+
+    /** The older cache chain's callback (ads only). */
+    public static boolean shouldKeepAdOnlyChainedCache(Aweme item) {
+        return keepCachedAdOnly(CACHE_CHAIN_SOURCE, item);
+    }
+
+    /** The rebuilt cache stack's result normalizer (ads only). */
+    public static boolean shouldKeepAdOnlyNormalizedCache(Aweme item) {
+        return keepCachedAdOnly(CACHE_RESULT_SOURCE, item);
+    }
+
+    /** The cached video TikTok inserts when playback lags (ads only). */
+    public static boolean shouldKeepAdOnlyPlayLagCache(Aweme item) {
+        return keepCachedAdOnly(PLAY_LAG_SOURCE, item);
+    }
+
+    /** The cached video TikTok delivers when the feed reaches its bottom (ads only). */
+    public static boolean shouldKeepAdOnlyReachBottomCache(Aweme item) {
+        return keepCachedAdOnly(REACH_BOTTOM_SOURCE, item);
+    }
+
+    private static boolean keepCachedAdOnly(String source, Aweme item) {
+        FeedFilterCounters.sawList(source, item == null ? 0 : 1);
+        if (item == null) return true;
+        List<IFilter> active = getActiveFilters(AD_ONLY_FILTERS);
+        String reason = active.isEmpty() ? null : getFilterReason(active, item);
+        FeedCapture.single(source, item, reason);
+        if (reason == null) return true;
+        FeedFilterCounters.removed(source, 1, reason);
+        return false;
+    }
 
     /** The older cache chain's callback, on builds that still have it. */
     public static boolean shouldKeepChainedCache(Aweme item) {
