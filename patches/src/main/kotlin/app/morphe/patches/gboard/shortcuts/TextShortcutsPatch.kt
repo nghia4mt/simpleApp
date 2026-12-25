@@ -39,7 +39,7 @@ private object LatinImeHandleEventFingerprint : Fingerprint(
 val textShortcutsPatch = bytecodePatch(
     name = "Text shortcuts",
     description = "Adds customizable text shortcuts with Space/punctuation " +
-        "auto-expansion, Backspace undo, on-device habit learning, and an in-app editor in Gboard Settings. Adapted from GBrams.",
+        "auto-expansion, Backspace undo, and an in-app editor in Gboard Settings. Adapted from GBrams.",
 ) {
     dependsOn(sharedExtensionPatch)
 

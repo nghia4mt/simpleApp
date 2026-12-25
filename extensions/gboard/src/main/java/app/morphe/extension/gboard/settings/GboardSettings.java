@@ -7,6 +7,7 @@ import android.os.Build;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -14,18 +15,40 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Persistent settings and text shortcut storage for Gboard patches.
+ * Persistent settings and text shortcut storage for the Gboard Text shortcuts patch.
  * Mirrors to device-protected storage on Android 7.0+ so shortcuts remain available
  * before first unlock on Direct Boot devices.
  */
 public final class GboardSettings {
     private static volatile Context sAppContext;
     private static final String PREFS_NAME = "simpleapp_gboard_prefs";
+    /**
+     * Preference keys written by Gboard settings/patches that have been removed
+     * (tracker blocker, keep recent clipboard, swipe down to hide keyboard,
+     * auto-expand toggle, habit learning).
+     * Purged once from existing installs so no leftover settings remain on device.
+     */
+    static final String[] LEGACY_REMOVED_PREF_KEYS = {
+            "trackers_disabled",
+            "clipboard_keep_enabled",
+            "clipboard_max_count",
+            "swipe_down_hide_enabled",
+            "text_shortcuts_auto_expand",
+            "habit_learning_enabled",
+    };
+    /**
+     * Files written by the removed habit learner (device-protected or normal filesDir).
+     * Purged once from existing installs without touching any other app files.
+     */
+    static final String[] LEGACY_HABIT_FILE_NAMES = {
+            "simpleapp_gboard_habits.json",
+            "simpleapp_gboard_habits.json.bak",
+    };
     private static final String KEY_SHORTCUTS_ENABLED = "text_shortcuts_enabled";
-    private static final String KEY_SHORTCUTS_AUTO_EXPAND = "text_shortcuts_auto_expand";
     private static final String KEY_SHORTCUTS_JSON = "text_shortcuts_json";
     private static final String KEY_DEFAULTS_SEEDED = "text_shortcuts_seeded_v1";
-    private static final String KEY_HABIT_LEARNING_ENABLED = "habit_learning_enabled";
+    private static volatile boolean sLegacyPrefsPurged;
+    private static volatile boolean sLegacyHabitFilesPurged;
 
     public static final class ShortcutEntry {
         public final String shortcut;
@@ -39,14 +62,12 @@ public final class GboardSettings {
 
     public static final class Snapshot {
         public final boolean enabled;
-        public final boolean autoExpand;
         public final Map<String, String> exactMap;
         public final Map<String, String> lowerMap;
         public final int maxShortcutLength;
 
-        Snapshot(boolean enabled, boolean autoExpand, Map<String, String> exactMap) {
+        Snapshot(boolean enabled, Map<String, String> exactMap) {
             this.enabled = enabled;
-            this.autoExpand = autoExpand;
             this.exactMap = Collections.unmodifiableMap(exactMap);
             LinkedHashMap<String, String> lower = new LinkedHashMap<>();
             int maxLen = 0;
@@ -81,7 +102,7 @@ public final class GboardSettings {
     }
 
     @Nullable
-    private static SharedPreferences getPrefs(@Nullable Context ctx) {
+    private static SharedPreferences openPrefs(@Nullable Context ctx) {
         Context c = resolveContext(ctx);
         if (c == null) return null;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -95,6 +116,95 @@ public final class GboardSettings {
         return c.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
     }
 
+    @Nullable
+    private static SharedPreferences getPrefs(@Nullable Context ctx) {
+        SharedPreferences sp = openPrefs(ctx);
+        if (sp != null) {
+            purgeLegacyPrefsOnce(sp);
+        }
+        return sp;
+    }
+
+    /**
+     * Removes preference values persisted by Gboard patches that are no longer bundled.
+     * Safe to call from any thread; runs the deletion at most once per process.
+     */
+    public static void purgeLegacyPreferences(@Nullable Context ctx) {
+        SharedPreferences sp = openPrefs(ctx);
+        if (sp != null) {
+            purgeLegacyPrefsOnce(sp);
+        }
+    }
+
+    /**
+     * Deletes leftover habit learner JSON data files from both device-protected and normal
+     * app storage. Idempotent and safe to call from any thread; runs at most once per process.
+     */
+    public static void purgeLegacyHabitFiles(@Nullable Context ctx) {
+        if (ctx == null || sLegacyHabitFilesPurged) return;
+        sLegacyHabitFilesPurged = true;
+        try {
+            Context app = ctx.getApplicationContext();
+            Context base = app != null ? app : ctx;
+            deleteLegacyHabitFiles(base.getFilesDir());
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                try {
+                    Context dp = base.createDeviceProtectedStorageContext();
+                    if (dp != null) {
+                        deleteLegacyHabitFiles(dp.getFilesDir());
+                    }
+                } catch (Throwable ignored) {}
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    /**
+     * Removes only the known habit learner data files inside {@code dir}.
+     *
+     * @return true when at least one legacy habit file was deleted.
+     */
+    static boolean deleteLegacyHabitFiles(@Nullable File dir) {
+        if (dir == null) return false;
+        boolean deleted = false;
+        for (String name : LEGACY_HABIT_FILE_NAMES) {
+            try {
+                File file = new File(dir, name);
+                if (file.isFile() && file.delete()) {
+                    deleted = true;
+                }
+            } catch (Throwable ignored) {}
+        }
+        return deleted;
+    }
+
+    private static void purgeLegacyPrefsOnce(@NonNull SharedPreferences sp) {
+        if (sLegacyPrefsPurged) return;
+        sLegacyPrefsPurged = true;
+        removeLegacyPrefs(sp);
+    }
+
+    /**
+     * Deletes any leftover removed-patch keys while leaving active Text shortcuts settings intact.
+     *
+     * @return true when at least one legacy key was removed.
+     */
+    static boolean removeLegacyPrefs(@NonNull SharedPreferences sp) {
+        SharedPreferences.Editor editor = null;
+        for (String key : LEGACY_REMOVED_PREF_KEYS) {
+            if (sp.contains(key)) {
+                if (editor == null) {
+                    editor = sp.edit();
+                }
+                editor.remove(key);
+            }
+        }
+        if (editor == null) {
+            return false;
+        }
+        editor.apply();
+        return true;
+    }
+
     public static boolean isTextShortcutsEnabled(@Nullable Context ctx) {
         SharedPreferences sp = getPrefs(ctx);
         return sp == null || sp.getBoolean(KEY_SHORTCUTS_ENABLED, true);
@@ -106,31 +216,6 @@ public final class GboardSettings {
             sp.edit().putBoolean(KEY_SHORTCUTS_ENABLED, enabled).apply();
         }
         cachedSnapshot = null;
-    }
-
-    public static boolean isAutoExpandOnSpace(@Nullable Context ctx) {
-        SharedPreferences sp = getPrefs(ctx);
-        return sp == null || sp.getBoolean(KEY_SHORTCUTS_AUTO_EXPAND, true);
-    }
-
-    public static void setAutoExpandOnSpace(@Nullable Context ctx, boolean autoExpand) {
-        SharedPreferences sp = getPrefs(ctx);
-        if (sp != null) {
-            sp.edit().putBoolean(KEY_SHORTCUTS_AUTO_EXPAND, autoExpand).apply();
-        }
-        cachedSnapshot = null;
-    }
-
-    public static boolean isHabitLearningEnabled(@Nullable Context ctx) {
-        SharedPreferences sp = getPrefs(ctx);
-        return sp == null || sp.getBoolean(KEY_HABIT_LEARNING_ENABLED, true);
-    }
-
-    public static void setHabitLearningEnabled(@Nullable Context ctx, boolean enabled) {
-        SharedPreferences sp = getPrefs(ctx);
-        if (sp != null) {
-            sp.edit().putBoolean(KEY_HABIT_LEARNING_ENABLED, enabled).apply();
-        }
     }
 
     @NonNull
@@ -188,7 +273,6 @@ public final class GboardSettings {
             return snap;
         }
         boolean enabled = isTextShortcutsEnabled(ctx);
-        boolean autoExpand = isAutoExpandOnSpace(ctx);
         List<ShortcutEntry> entries = loadEntries(ctx);
         LinkedHashMap<String, String> map = new LinkedHashMap<>();
         for (ShortcutEntry entry : entries) {
@@ -196,7 +280,7 @@ public final class GboardSettings {
                 map.put(entry.shortcut.trim(), entry.phrase);
             }
         }
-        Snapshot built = new Snapshot(enabled, autoExpand, map);
+        Snapshot built = new Snapshot(enabled, map);
         cachedSnapshot = built;
         return built;
     }

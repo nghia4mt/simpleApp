@@ -32,7 +32,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * In-app settings overlay for the Gboard Text shortcuts patch (shortcuts and habits manager).
+ * In-app settings overlay for the Gboard Text shortcuts patch (shortcuts manager).
  * Uses custom fixed-header / scrollable-body / fixed-footer Dialogs so Gboard's Material 3
  * AlertDialog theme overrides cannot clip buttons or overlap content.
  */
@@ -185,7 +185,7 @@ public final class GboardSettingsUi {
                 p,
                 switchesCard,
                 "Enable text shortcuts",
-                "Automatically replace abbreviations (e.g. omw → on my way)",
+                "Automatically replace abbreviations on Space or punctuation (e.g. omw → on my way)",
                 GboardSettings.isTextShortcutsEnabled(activity),
                 new CompoundButton.OnCheckedChangeListener() {
                     @Override
@@ -193,65 +193,6 @@ public final class GboardSettingsUi {
                         GboardSettings.setTextShortcutsEnabled(activity, isChecked);
                     }
                 });
-
-        switchesCard.addView(divider(activity, p.border));
-
-        addSwitchRow(
-                activity,
-                p,
-                switchesCard,
-                "Auto-expand on Space / punctuation",
-                "Press Backspace immediately after expanding to revert to the original shortcut",
-                GboardSettings.isAutoExpandOnSpace(activity),
-                new CompoundButton.OnCheckedChangeListener() {
-                    @Override
-                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-                        GboardSettings.setAutoExpandOnSpace(activity, isChecked);
-                    }
-                });
-
-        switchesCard.addView(divider(activity, p.border));
-
-        addSwitchRow(
-                activity,
-                p,
-                switchesCard,
-                "Habit learning & auto-correction",
-                "Remember vocabulary, N-grams, and delete-retype pairs locally (25s delay avoids learning typos)",
-                GboardSettings.isHabitLearningEnabled(activity),
-                new CompoundButton.OnCheckedChangeListener() {
-                    @Override
-                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-                        GboardSettings.setHabitLearningEnabled(activity, isChecked);
-                    }
-                });
-
-        switchesCard.addView(divider(activity, p.border));
-
-        LinearLayout habitsRow = new LinearLayout(activity);
-        habitsRow.setOrientation(LinearLayout.HORIZONTAL);
-        habitsRow.setGravity(Gravity.CENTER_VERTICAL);
-        habitsRow.setPadding(0, dp(activity, 12), 0, dp(activity, 12));
-
-        TextView habitsTitle = new TextView(activity);
-        habitsTitle.setText("Learned habit data");
-        habitsTitle.setTextColor(p.textPrimary);
-        habitsTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
-        habitsTitle.setTypeface(Typeface.DEFAULT_BOLD);
-        habitsRow.addView(habitsTitle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        TextView habitsAction = buildPillButton(activity, "View details ›", p.accent, p.subtleBtnBg, 12, 6);
-        habitsRow.addView(habitsAction);
-
-        View.OnClickListener openHabits = new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                GboardHabitsUi.showHabitsOverviewDialog(activity);
-            }
-        };
-        habitsRow.setOnClickListener(openHabits);
-        habitsAction.setOnClickListener(openHabits);
-        switchesCard.addView(habitsRow);
 
         body.addView(switchesCard, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));

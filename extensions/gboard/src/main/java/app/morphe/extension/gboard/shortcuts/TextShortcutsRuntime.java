@@ -12,12 +12,10 @@ import androidx.annotation.Nullable;
 import java.lang.ref.WeakReference;
 import java.util.Locale;
 
-import app.morphe.extension.gboard.habits.HabitLearner;
 import app.morphe.extension.gboard.settings.GboardSettings;
 
 /**
- * Runtime engine for Vietnamese/general text shortcuts (e.g. "ko" -> "không")
- * and local typing habit learning (vocabulary, N-grams, delete-retype auto-corrections).
+ * Runtime engine for Vietnamese/general text shortcuts (e.g. "ko" -> "không").
  * Adapted from GBrams / GboardPatches.
  */
 public final class TextShortcutsRuntime {
@@ -31,26 +29,23 @@ public final class TextShortcutsRuntime {
     private static volatile String lastExpandedText;
     private static volatile String lastOriginalShortcut;
     private static volatile long lastExpansionTimeMs;
-    private static volatile boolean lastExpansionWasLearnedCorrection;
     private static volatile String suppressedTokenAfterUndo;
-    private static volatile String lastCommittedToken;
 
     private TextShortcutsRuntime() {}
 
     public static void onServiceCreated(@Nullable InputMethodService service) {
         if (service != null) {
             activeServiceRef = new WeakReference<>(service);
-            HabitLearner.ensureLoaded(service);
+            GboardSettings.purgeLegacyPreferences(service);
+            GboardSettings.purgeLegacyHabitFiles(service);
         }
     }
 
     public static void onStartInputView(@Nullable InputMethodService service, @Nullable EditorInfo editorInfo) {
         if (service != null) {
             activeServiceRef = new WeakReference<>(service);
-            HabitLearner.onSessionBoundary(service);
         }
         passwordFieldActive = isPasswordEditor(editorInfo);
-        lastCommittedToken = null;
         suppressedTokenAfterUndo = null;
         clearUndoState();
     }
@@ -62,24 +57,11 @@ public final class TextShortcutsRuntime {
                 return false;
             }
             GboardSettings.Snapshot snapshot = GboardSettings.getSnapshot(service);
-            boolean habitEnabled = GboardSettings.isHabitLearningEnabled(service);
 
             if (keyCode == KeyEvent.KEYCODE_DEL || keyCode == KEYCODE_DELETE) {
                 InputConnection ic = service.getCurrentInputConnection();
-                if (ic != null) {
-                    if (maybeUndoLastExpansion(service, ic)) {
-                        return true;
-                    }
-                    if (habitEnabled) {
-                        CharSequence before = ic.getTextBeforeCursor(36, 0);
-                        String trailing = extractTrailingToken(before);
-                        if (trailing != null && trailing.length() >= 2) {
-                            HabitLearner.onWordDeleted(trailing);
-                        } else if (lastCommittedToken != null) {
-                            HabitLearner.onWordDeleted(lastCommittedToken);
-                            lastCommittedToken = null;
-                        }
-                    }
+                if (ic != null && maybeUndoLastExpansion(ic)) {
+                    return true;
                 }
                 suppressedTokenAfterUndo = null;
                 clearUndoState();
@@ -99,48 +81,17 @@ public final class TextShortcutsRuntime {
                     if (token != null && shouldSuppressAfterUndo(token)) {
                         suppressedTokenAfterUndo = null;
                         clearUndoState();
-                        if (habitEnabled) {
-                            HabitLearner.recordCommittedWord(service, token, trigger, true);
-                        }
-                        lastCommittedToken = token;
                         return false;
                     }
                     suppressedTokenAfterUndo = null;
 
-                    // 1. Text shortcuts take top priority when enabled.
-                    if (snapshot.enabled && snapshot.autoExpand && !snapshot.exactMap.isEmpty() && token != null) {
+                    // Text shortcuts always auto-expand on Space/punctuation when enabled.
+                    if (snapshot.enabled && !snapshot.exactMap.isEmpty() && token != null) {
                         String phrase = lookupPhrase(snapshot, token);
                         if (phrase != null) {
-                            replaceBeforeCursor(ic, token, phrase, trigger, false);
-                            if (habitEnabled) {
-                                HabitLearner.recordCommittedWord(service, phrase, trigger, true);
-                            }
-                            lastCommittedToken = phrase;
+                            replaceBeforeCursor(ic, token, phrase, trigger);
                             return true;
                         }
-                    }
-
-                    // 2. Learned delete-retype auto-correction (e.g. "khogn" -> "không").
-                    if (habitEnabled && token != null) {
-                        String learned = HabitLearner.lookupLearnedCorrection(service, token);
-                        if (learned != null) {
-                            replaceBeforeCursor(ic, token, learned, trigger, true);
-                            HabitLearner.recordCommittedWord(service, learned, trigger, true);
-                            lastCommittedToken = learned;
-                            return true;
-                        }
-
-                        // 3. Habit vocabulary auto-match (unaccented -> accented or 1-char typo).
-                        String habitWord = HabitLearner.lookupHabitWord(service, token, lastCommittedToken);
-                        if (habitWord != null) {
-                            replaceBeforeCursor(ic, token, habitWord, trigger, true);
-                            HabitLearner.recordCommittedWord(service, habitWord, trigger, true);
-                            lastCommittedToken = habitWord;
-                            return true;
-                        }
-
-                        HabitLearner.recordCommittedWord(service, token, trigger, true);
-                        lastCommittedToken = token;
                     }
                 }
             }
@@ -206,8 +157,7 @@ public final class TextShortcutsRuntime {
             InputConnection ic,
             String originalToken,
             String replacement,
-            String trigger,
-            boolean fromLearnedCorrection) {
+            String trigger) {
         String expanded = replacement + trigger;
         ic.beginBatchEdit();
         try {
@@ -220,7 +170,6 @@ public final class TextShortcutsRuntime {
         lastExpandedText = expanded;
         lastOriginalShortcut = originalToken;
         lastExpansionTimeMs = SystemClock.uptimeMillis();
-        lastExpansionWasLearnedCorrection = fromLearnedCorrection;
     }
 
     @Nullable
@@ -264,11 +213,10 @@ public final class TextShortcutsRuntime {
         return base;
     }
 
-    private static boolean maybeUndoLastExpansion(InputMethodService service, InputConnection ic) {
+    private static boolean maybeUndoLastExpansion(InputConnection ic) {
         String expanded = lastExpandedText;
         String original = lastOriginalShortcut;
         long timeMs = lastExpansionTimeMs;
-        boolean wasLearned = lastExpansionWasLearnedCorrection;
         clearUndoState();
 
         if (expanded == null || original == null) {
@@ -290,9 +238,6 @@ public final class TextShortcutsRuntime {
             ic.endBatchEdit();
         }
         suppressedTokenAfterUndo = original;
-        if (wasLearned) {
-            HabitLearner.deleteCorrection(service, original);
-        }
         return true;
     }
 
@@ -334,7 +279,6 @@ public final class TextShortcutsRuntime {
         lastExpandedText = null;
         lastOriginalShortcut = null;
         lastExpansionTimeMs = 0L;
-        lastExpansionWasLearnedCorrection = false;
     }
 
     private static boolean isPasswordEditor(@Nullable EditorInfo ei) {
