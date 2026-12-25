@@ -100,7 +100,7 @@ group = "app.morphe"
 patches {
     about {
         name = "simpleApp"
-        description = "Personal minimal patches for TikTok 48.2.1, Gboard 18.8.3.1022711984-release-arm64-v8a, Facebook 590.1.0.55.111 / 589.0.0.103.55, Messenger 590.0.0.61.199 & YouTube 20.26.46 / 21.23.492 / 21.28.208 / 21.35.448 / 21.46.524 / 21.47.485 / 21.49.128 (anti-tracker, ad-free, downloads, text shortcuts, Messenger privacy, YouTube minimal)"
+        description = "Personal minimal patches for TikTok 48.2.1, Gboard 18.8.3.1022711984-release-arm64-v8a / 18.8.4.1022711984-release-arm64-v8a, Facebook 590.1.0.55.111 / 589.0.0.103.55, Messenger 590.0.0.61.199 & YouTube 20.26.46 / 21.23.492 / 21.28.208 / 21.35.448 / 21.46.524 / 21.47.485 / 21.49.128 / 21.50.524 / 21.51.370 (anti-tracker, ad-free, downloads, text shortcuts, Messenger privacy, YouTube minimal)"
         source = "https://github.com/nghia4mt/simpleApp"
         author = "nghia4mt"
         contact = ""

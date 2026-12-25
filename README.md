@@ -9,7 +9,7 @@ Minimal personal [Morphe](https://morphe.software/) patch bundle for **TikTok** 
   - **Version**: `48.2.1` (version code `2024802010`, `nodpi`, `arm64-v8a + armeabi-v7a` plain `.apk`)
 - **Gboard**
   - **Package**: `com.google.android.inputmethod.latin`
-  - **Version**: `18.8.3.1022711984-release-arm64-v8a` (version code `176125038`)
+  - **Versions**: `18.8.3.1022711984-release-arm64-v8a` (version code `176125038`), `18.8.4.1022711984-release-arm64-v8a` (version code `176125094`, experimental)
 - **Facebook**
   - **Package**: `com.facebook.katana`
   - **Version**: `590.1.0.55.111` (and `589.0.0.103.55`, `.apkm`, Android 11+)
@@ -18,7 +18,7 @@ Minimal personal [Morphe](https://morphe.software/) patch bundle for **TikTok** 
   - **Version**: `590.0.0.61.199` (builds `348023504`, `348023523`, `348023594`, `348023597`, `arm64-v8a` `.apk`, Android 9+)
 - **YouTube (Minimal)**
   - **Package**: `com.google.android.youtube` (keeps original Google package name; no GmsCore/MicroG rename)
-  - **Versions**: `20.26.46`, `21.23.492`, `21.28.208`, `21.35.448`, `21.46.524`, `21.47.485`, `21.49.128`
+  - **Versions**: `20.26.46`, `21.23.492`, `21.28.208`, `21.35.448`, `21.46.524`, `21.47.485`, `21.49.128`, `21.50.524`, `21.51.370`
 
 ## Included Features
 
