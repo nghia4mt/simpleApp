@@ -24,6 +24,7 @@ public class AdsFilter implements IFilter {
 
     @Override
     public boolean getFiltered(Aweme item) {
+        if (item == null) return false;
         return item.isAd()
                 || item.isSoftAd()
                 || item.getAwemeRawAd() != null
@@ -31,8 +32,25 @@ public class AdsFilter implements IFilter {
                 || item.isWithPromotionalMusic()
                 || isPseudoAd(item)
                 || isLemon8PromoCard(item)
+                || hasSponsoredLiveRoom(item)
                 || hasCreatorCommissionDisclosure(item)
                 || ContentMarkerFilters.hasPaidPartnershipMarker(item);
+    }
+
+    /**
+     * Branded or sponsored LIVE rooms carry TikTok's {@code bcToggleInfo.toggleText}
+     * ("Paid partnership", "Promotional content", "Sponsored") when served into the feed.
+     */
+    static boolean hasSponsoredLiveRoom(Aweme item) {
+        if (item == null) return false;
+        for (Object room : LiveFilter.rooms(item)) {
+            Object toggle = Reflect.property(room, "getBcToggleInfo", "bcToggleInfo");
+            if (Reflect.string(toggle, "getToggleText", "toggleText") != null) {
+                FeedFilterCounters.sawKind(AD_SIGNALS_SOURCE, "sponsored live");
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -165,6 +183,7 @@ public class AdsFilter implements IFilter {
         String extras = anchorsExtras(item);
         result = 31 * result + (extras == null ? 0 : extras.hashCode());
         result = 31 * result + (hasLocalAllianceDisclosure(item) ? 1 : 0);
+        result = 31 * result + (hasSponsoredLiveRoom(item) ? 1 : 0);
         result = 31 * result + (ContentMarkerFilters.hasPaidPartnershipMarker(item) ? 1 : 0);
         return result;
     }

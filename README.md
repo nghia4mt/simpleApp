@@ -34,7 +34,7 @@ Minimal personal [Morphe](https://morphe.software/) patch bundle for **TikTok** 
   - `Disable the long press repost` (stops a long press on Like from triggering TikTok's repost option; enabled by default)
   - `Double-tap controls` (lets a double tap on a video do nothing or perform a custom action instead of liking; defaults to `Do nothing`)
 - **Feed**:
-  - `Remove feed ads` (takes sponsored videos — "Được tài trợ" — out of the home feed, plus creator commission posts, paid partnerships, and branded content; enabled by default, toggle in simpleApp settings > Feed filter)
+  - `Remove feed ads` (takes sponsored videos — "Được tài trợ" — out of For You, Following, Friends, Search, Profile pagers, Drama, TopView preload, mid-roll splices, and cached feeds, plus creator commission posts, paid partnerships, branded content, and sponsored LIVEs; enabled by default, toggle in simpleApp settings > Feed filter)
 - **Downloads**:
   - `Downloads` (watermark-free video/photo saves; enabled by default)
 - **Settings UI**:

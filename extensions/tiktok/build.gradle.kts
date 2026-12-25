@@ -3,6 +3,9 @@ dependencies {
     compileOnly(project(":extensions:tiktok:stub"))
     compileOnly(libs.annotation)
     implementation(libs.jump3r)
+    testImplementation(project(":extensions:shared:library"))
+    testImplementation(project(":extensions:tiktok:stub"))
+    testImplementation("junit:junit:4.13.2")
 }
 
 extension {
@@ -19,6 +22,10 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
+    }
+
+    testOptions {
+        unitTests.isReturnDefaultValues = true
     }
 
     // The payload is injected into TikTok, whose own floor is API 23. javac compiles against a
