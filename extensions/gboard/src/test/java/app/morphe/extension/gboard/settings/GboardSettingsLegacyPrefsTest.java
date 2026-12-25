@@ -1,0 +1,267 @@
+package app.morphe.extension.gboard.settings;
+
+import android.content.Context;
+import android.content.ContextWrapper;
+import android.content.SharedPreferences;
+
+import org.junit.Before;
+import org.junit.Test;
+
+import java.lang.reflect.Field;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+public class GboardSettingsLegacyPrefsTest {
+
+    @Before
+    public void resetOneTimePurgeFlag() throws Exception {
+        Field flag = GboardSettings.class.getDeclaredField("sLegacyPrefsPurged");
+        flag.setAccessible(true);
+        flag.setBoolean(null, false);
+    }
+
+    @Test
+    public void testLegacyKeysCoverAllRemovedPatchSettings() {
+        Set<String> keys = new HashSet<>(Arrays.asList(GboardSettings.LEGACY_REMOVED_PREF_KEYS));
+        assertEquals(
+                new HashSet<>(Arrays.asList(
+                        "trackers_disabled",
+                        "clipboard_keep_enabled",
+                        "clipboard_max_count",
+                        "swipe_down_hide_enabled")),
+                keys);
+    }
+
+    @Test
+    public void testRemoveLegacyPrefsKeepsActiveTextShortcutSettings() {
+        FakeSharedPreferences prefs = new FakeSharedPreferences();
+        prefs.putBoolean("text_shortcuts_enabled", false);
+        prefs.putBoolean("text_shortcuts_auto_expand", false);
+        prefs.putBoolean("habit_learning_enabled", false);
+        prefs.putString("text_shortcuts_json", "[{\"s\":\"ko\",\"p\":\"không\"}]");
+        prefs.putBoolean("text_shortcuts_seeded_v1", true);
+
+        prefs.putBoolean("trackers_disabled", false);
+        prefs.putBoolean("clipboard_keep_enabled", false);
+        prefs.putInt("clipboard_max_count", 30);
+        prefs.putBoolean("swipe_down_hide_enabled", false);
+
+        assertTrue(GboardSettings.removeLegacyPrefs(prefs));
+
+        for (String legacyKey : GboardSettings.LEGACY_REMOVED_PREF_KEYS) {
+            assertFalse("Legacy key must be removed: " + legacyKey, prefs.contains(legacyKey));
+        }
+        assertFalse(prefs.getBoolean("text_shortcuts_enabled", true));
+        assertFalse(prefs.getBoolean("text_shortcuts_auto_expand", true));
+        assertFalse(prefs.getBoolean("habit_learning_enabled", true));
+        assertEquals("[{\"s\":\"ko\",\"p\":\"không\"}]",
+                prefs.getString("text_shortcuts_json", "[]"));
+        assertTrue(prefs.getBoolean("text_shortcuts_seeded_v1", false));
+
+        // Second run is a no-op once legacy keys are gone.
+        assertFalse(GboardSettings.removeLegacyPrefs(prefs));
+    }
+
+    @Test
+    public void testPurgeLegacyPreferencesRunsOnceThroughContext() {
+        FakeSharedPreferences prefs = new FakeSharedPreferences();
+        prefs.putBoolean("trackers_disabled", true);
+        prefs.putBoolean("text_shortcuts_enabled", false);
+        Context context = new FakeContext(prefs);
+
+        GboardSettings.purgeLegacyPreferences(context);
+
+        assertFalse(prefs.contains("trackers_disabled"));
+        assertFalse(prefs.getBoolean("text_shortcuts_enabled", true));
+
+        // Re-added legacy key is not touched after the one-time purge already ran.
+        prefs.putBoolean("trackers_disabled", true);
+        GboardSettings.purgeLegacyPreferences(context);
+        assertTrue(prefs.contains("trackers_disabled"));
+    }
+
+    private static final class FakeContext extends ContextWrapper {
+        private final SharedPreferences prefs;
+
+        FakeContext(SharedPreferences prefs) {
+            super(null);
+            this.prefs = prefs;
+        }
+
+        @Override
+        public Context getApplicationContext() {
+            return this;
+        }
+
+        @Override
+        public Context createDeviceProtectedStorageContext() {
+            return this;
+        }
+
+        @Override
+        public SharedPreferences getSharedPreferences(String name, int mode) {
+            return prefs;
+        }
+    }
+
+    private static final class FakeSharedPreferences implements SharedPreferences {
+        private final Map<String, Object> values = new HashMap<>();
+
+        void putBoolean(String key, boolean value) {
+            values.put(key, value);
+        }
+
+        void putInt(String key, int value) {
+            values.put(key, value);
+        }
+
+        void putString(String key, String value) {
+            values.put(key, value);
+        }
+
+        @Override
+        public Map<String, ?> getAll() {
+            return new HashMap<>(values);
+        }
+
+        @Override
+        public String getString(String key, String defValue) {
+            Object value = values.get(key);
+            return value instanceof String ? (String) value : defValue;
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public Set<String> getStringSet(String key, Set<String> defValues) {
+            Object value = values.get(key);
+            return value instanceof Set ? (Set<String>) value : defValues;
+        }
+
+        @Override
+        public int getInt(String key, int defValue) {
+            Object value = values.get(key);
+            return value instanceof Integer ? (Integer) value : defValue;
+        }
+
+        @Override
+        public long getLong(String key, long defValue) {
+            Object value = values.get(key);
+            return value instanceof Long ? (Long) value : defValue;
+        }
+
+        @Override
+        public float getFloat(String key, float defValue) {
+            Object value = values.get(key);
+            return value instanceof Float ? (Float) value : defValue;
+        }
+
+        @Override
+        public boolean getBoolean(String key, boolean defValue) {
+            Object value = values.get(key);
+            return value instanceof Boolean ? (Boolean) value : defValue;
+        }
+
+        @Override
+        public boolean contains(String key) {
+            return values.containsKey(key);
+        }
+
+        @Override
+        public Editor edit() {
+            return new FakeEditor();
+        }
+
+        @Override
+        public void registerOnSharedPreferenceChangeListener(
+                OnSharedPreferenceChangeListener listener) {}
+
+        @Override
+        public void unregisterOnSharedPreferenceChangeListener(
+                OnSharedPreferenceChangeListener listener) {}
+
+        private final class FakeEditor implements Editor {
+            private final Map<String, Object> pending = new HashMap<>();
+            private final Set<String> removals = new HashSet<>();
+            private boolean clear;
+
+            @Override
+            public Editor putString(String key, String value) {
+                pending.put(key, value);
+                removals.remove(key);
+                return this;
+            }
+
+            @Override
+            public Editor putStringSet(String key, Set<String> values) {
+                pending.put(key, values);
+                removals.remove(key);
+                return this;
+            }
+
+            @Override
+            public Editor putInt(String key, int value) {
+                pending.put(key, value);
+                removals.remove(key);
+                return this;
+            }
+
+            @Override
+            public Editor putLong(String key, long value) {
+                pending.put(key, value);
+                removals.remove(key);
+                return this;
+            }
+
+            @Override
+            public Editor putFloat(String key, float value) {
+                pending.put(key, value);
+                removals.remove(key);
+                return this;
+            }
+
+            @Override
+            public Editor putBoolean(String key, boolean value) {
+                pending.put(key, value);
+                removals.remove(key);
+                return this;
+            }
+
+            @Override
+            public Editor remove(String key) {
+                pending.remove(key);
+                removals.add(key);
+                return this;
+            }
+
+            @Override
+            public Editor clear() {
+                clear = true;
+                return this;
+            }
+
+            @Override
+            public boolean commit() {
+                apply();
+                return true;
+            }
+
+            @Override
+            public void apply() {
+                if (clear) {
+                    values.clear();
+                }
+                for (String key : removals) {
+                    values.remove(key);
+                }
+                values.putAll(pending);
+            }
+        }
+    }
+}

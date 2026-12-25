@@ -14,18 +14,30 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Persistent settings and text shortcut storage for Gboard patches.
+ * Persistent settings and text shortcut storage for the Gboard Text shortcuts patch.
  * Mirrors to device-protected storage on Android 7.0+ so shortcuts remain available
  * before first unlock on Direct Boot devices.
  */
 public final class GboardSettings {
     private static volatile Context sAppContext;
     private static final String PREFS_NAME = "simpleapp_gboard_prefs";
+    /**
+     * Preference keys written by Gboard patches that have been removed
+     * (tracker blocker, keep recent clipboard, swipe down to hide keyboard).
+     * Purged once from existing installs so no leftover settings remain on device.
+     */
+    static final String[] LEGACY_REMOVED_PREF_KEYS = {
+            "trackers_disabled",
+            "clipboard_keep_enabled",
+            "clipboard_max_count",
+            "swipe_down_hide_enabled",
+    };
     private static final String KEY_SHORTCUTS_ENABLED = "text_shortcuts_enabled";
     private static final String KEY_SHORTCUTS_AUTO_EXPAND = "text_shortcuts_auto_expand";
     private static final String KEY_SHORTCUTS_JSON = "text_shortcuts_json";
     private static final String KEY_DEFAULTS_SEEDED = "text_shortcuts_seeded_v1";
     private static final String KEY_HABIT_LEARNING_ENABLED = "habit_learning_enabled";
+    private static volatile boolean sLegacyPrefsPurged;
 
     public static final class ShortcutEntry {
         public final String shortcut;
@@ -81,7 +93,7 @@ public final class GboardSettings {
     }
 
     @Nullable
-    private static SharedPreferences getPrefs(@Nullable Context ctx) {
+    private static SharedPreferences openPrefs(@Nullable Context ctx) {
         Context c = resolveContext(ctx);
         if (c == null) return null;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -93,6 +105,54 @@ public final class GboardSettings {
             } catch (Throwable ignored) {}
         }
         return c.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+    }
+
+    @Nullable
+    private static SharedPreferences getPrefs(@Nullable Context ctx) {
+        SharedPreferences sp = openPrefs(ctx);
+        if (sp != null) {
+            purgeLegacyPrefsOnce(sp);
+        }
+        return sp;
+    }
+
+    /**
+     * Removes preference values persisted by Gboard patches that are no longer bundled.
+     * Safe to call from any thread; runs the deletion at most once per process.
+     */
+    public static void purgeLegacyPreferences(@Nullable Context ctx) {
+        SharedPreferences sp = openPrefs(ctx);
+        if (sp != null) {
+            purgeLegacyPrefsOnce(sp);
+        }
+    }
+
+    private static void purgeLegacyPrefsOnce(@NonNull SharedPreferences sp) {
+        if (sLegacyPrefsPurged) return;
+        sLegacyPrefsPurged = true;
+        removeLegacyPrefs(sp);
+    }
+
+    /**
+     * Deletes any leftover removed-patch keys while leaving active Text shortcuts settings intact.
+     *
+     * @return true when at least one legacy key was removed.
+     */
+    static boolean removeLegacyPrefs(@NonNull SharedPreferences sp) {
+        SharedPreferences.Editor editor = null;
+        for (String key : LEGACY_REMOVED_PREF_KEYS) {
+            if (sp.contains(key)) {
+                if (editor == null) {
+                    editor = sp.edit();
+                }
+                editor.remove(key);
+            }
+        }
+        if (editor == null) {
+            return false;
+        }
+        editor.apply();
+        return true;
     }
 
     public static boolean isTextShortcutsEnabled(@Nullable Context ctx) {

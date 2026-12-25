@@ -59,6 +59,90 @@ class GboardPatchesContractTest {
         )
     }
 
+    @Test
+    fun `gboard extension source keeps only Text shortcuts packages`() {
+        val sourceRoot = gboardExtensionMainSource()
+        val packages = sourceRoot.listFiles { file -> file.isDirectory }
+            .orEmpty()
+            .map { it.name }
+            .toSet()
+        assertEquals(
+            "Gboard extension must only contain the Text shortcuts packages (habits, settings, shortcuts)",
+            setOf("habits", "settings", "shortcuts"),
+            packages,
+        )
+    }
+
+    @Test
+    fun `gboard extension source has no leftover removed patch settings`() {
+        val sourceRoot = gboardExtensionMainSource()
+        val sourceFiles = sourceRoot.walkTopDown()
+            .filter { it.isFile && it.extension == "java" }
+            .toList()
+
+        val removedUiLabels = listOf(
+            "Keep recent clipboard",
+            "Swipe down to hide",
+            "Disable Google & Gboard trackers",
+            "Lưu clipboard không tự xoá",
+            "Vuốt xuống để ẩn bàn phím",
+            "Chặn trình theo dõi",
+        )
+        sourceFiles.forEach { file ->
+            val text = file.readText()
+            removedUiLabels.forEach { label ->
+                assertFalse(
+                    "Removed patch UI label must not remain in ${file.name}: $label",
+                    text.contains(label),
+                )
+            }
+        }
+
+        val legacyKeys = listOf(
+            "trackers_disabled",
+            "clipboard_keep_enabled",
+            "clipboard_max_count",
+            "swipe_down_hide_enabled",
+        )
+        sourceFiles
+            .filter { it.name != "GboardSettings.java" }
+            .forEach { file ->
+                val text = file.readText()
+                legacyKeys.forEach { key ->
+                    assertFalse(
+                        "Removed patch preference key must only appear in the GboardSettings purge list: " +
+                            "$key in ${file.name}",
+                        text.contains(key),
+                    )
+                }
+            }
+
+        val settingsUi = File(
+            sourceRoot,
+            "settings/GboardSettingsUi.java",
+        ).readText()
+        listOf("clipboard", "swipe", "tracker").forEach { token ->
+            assertFalse(
+                "Removed patch settings entry must not remain in GboardSettingsUi.java: $token",
+                settingsUi.contains(token, ignoreCase = true),
+            )
+        }
+    }
+
+    private fun gboardExtensionMainSource(): File {
+        var dir = File(System.getProperty("user.dir")!!).absoluteFile
+        while (!File(dir, "settings.gradle.kts").isFile) {
+            dir = dir.parentFile
+                ?: error("Could not locate repository root from ${System.getProperty("user.dir")}")
+        }
+        val sourceRoot = File(
+            dir,
+            "extensions/gboard/src/main/java/app/morphe/extension/gboard",
+        )
+        require(sourceRoot.isDirectory) { "Gboard extension source directory is missing: $sourceRoot" }
+        return sourceRoot
+    }
+
     private fun compiledGboardPatchClasses(): Set<String> {
         val packageUrls = GboardPatchesContractTest::class.java.classLoader
             .getResources("app/morphe/patches/gboard")
