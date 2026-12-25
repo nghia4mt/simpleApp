@@ -139,11 +139,11 @@ internal object AppCompatibilities {
     private const val MESSENGER_COLOR = 0x0084FF
 
     const val MESSENGER_PACKAGE = "com.facebook.orca"
-    const val MESSENGER_TARGET_VERSION = "590.0.0.61.199"
+    const val MESSENGER_TARGET_VERSION = "591.1.0.72.94"
     const val MESSENGER_TARGET_MIN_SDK = 28
 
-    /** Stock arm64-v8a build version codes for Messenger 590.0.0.61.199. */
-    val MESSENGER_TARGET_VERSION_CODES = listOf(348023504, 348023523, 348023594, 348023597)
+    /** Stock arm64-v8a build version codes for Messenger 591.1.0.72.94. */
+    val MESSENGER_TARGET_VERSION_CODES = listOf(348119572)
 
     fun messenger(): Array<Compatibility> = arrayOf(
         Compatibility(

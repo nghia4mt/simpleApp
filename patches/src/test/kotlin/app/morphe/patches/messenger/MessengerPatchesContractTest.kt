@@ -21,6 +21,8 @@ class MessengerPatchesContractTest {
         val compat = AppCompatibilities.messenger().single()
         assertEquals("com.facebook.orca", compat.packageName)
         assertTrue(!compat.signatures.isNullOrEmpty())
+        assertEquals("591.1.0.72.94", AppCompatibilities.MESSENGER_TARGET_VERSION)
+        assertTrue(348119572 in AppCompatibilities.MESSENGER_TARGET_VERSION_CODES)
         assertTrue(compat.targets.any { it.version == AppCompatibilities.MESSENGER_TARGET_VERSION })
         assertTrue(compat in AppCompatibilities.declared())
     }
