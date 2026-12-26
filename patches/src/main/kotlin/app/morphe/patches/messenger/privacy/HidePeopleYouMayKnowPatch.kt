@@ -37,12 +37,14 @@ private const val PYMK_SWITCH_HOOK = "$HOOKS_CLASS->hidePeopleYouMayKnow()Z"
 
 /**
  * Only these packages may host People You May Know (PYMK) eligibility logic. Everything else
- * - most importantly obfuscated `LX/...` classes such as MobileConfig (`LX/5UP;`) or fragment
- * constructors - is never scanned and never mutated, so unrelated startup code stays intact.
+ * is never scanned and never mutated, so unrelated startup code stays intact. Obfuscated
+ * `LX/...` classes are included because in 591.1.0.72.94 PYMK hosts moved there; a class
+ * still needs real PYMK evidence (marker strings or names) before any method is touched.
  */
 private val PYMK_PACKAGE_PREFIXES = listOf(
     "Lcom/facebook/messaging/",
     "Lcom/facebook/contacts/",
+    "LX/",
 )
 
 /** Strings that only appear in People You May Know (friend suggestion) code paths. */

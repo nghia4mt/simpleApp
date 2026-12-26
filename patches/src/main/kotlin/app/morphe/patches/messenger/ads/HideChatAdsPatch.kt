@@ -127,8 +127,8 @@ private fun MutableMethod.injectInboxVisibilitySkip(): Boolean {
         val target = (call as ReferenceInstruction).reference as? MethodReference ?: return@firstOrNull false
         call.opcode == Opcode.INVOKE_VIRTUAL
             && target.returnType == "V"
-            && target.parameterTypes.map { it.toString() } == listOf(eventType)
-            && call.registerCount == 2
+            && target.parameterTypes.firstOrNull()?.toString() == eventType
+            && call.registerCount in 2..3
             && call.registerD == eventReg
     } ?: return false
     val skipped = nameIdx + 1..submit
