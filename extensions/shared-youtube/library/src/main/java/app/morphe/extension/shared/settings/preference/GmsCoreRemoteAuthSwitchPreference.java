@@ -18,7 +18,7 @@ import app.morphe.extension.shared.patches.GmsCoreSupportPatch;
 public class GmsCoreRemoteAuthSwitchPreference extends BooleanSettingPreference {
 
     /**
-     * The installed GmsCore is not MicroG-RE, or is too old.
+     * The installed GmsCore is not Morphe MicroG, or is too old.
      */
     private static final boolean UNAVAILABLE = !GmsCoreSupportPatch.isRemoteAuthSupported();
 

@@ -6,6 +6,8 @@ import app.morphe.patches.youtube.layout.hide.endscreencards.hideEndScreenCardsP
 import app.morphe.patches.youtube.layout.hide.shorts.hideShortsComponentsPatch
 import app.morphe.patches.youtube.layout.sponsorblock.sponsorBlockPatch
 import app.morphe.patches.youtube.misc.fix.padding.fixPagePaddingPatch
+import app.morphe.patches.shared.misc.gms.GMS_CORE_VENDOR_GROUP_ID
+import app.morphe.patches.youtube.misc.gms.gmsCoreSupportPatch
 import app.morphe.patches.youtube.misc.settings.settingsPatch
 import app.morphe.util.BundleVerifier
 import org.junit.Assert.assertEquals
@@ -30,6 +32,19 @@ class YouTubePatchesContractTest {
         assertEquals("Hide Shorts components", hideShortsComponentsPatch.name)
         assertEquals("Downloads", downloadsPatch.name)
         assertEquals("Hide end screen cards", hideEndScreenCardsPatch.name)
+        assertEquals("GmsCore support", gmsCoreSupportPatch.name)
+    }
+
+    @Test
+    fun `gmscore support uses morphe microg 8 package prefix and declares dialog strings`() {
+        assertEquals("app.morphe", GMS_CORE_VENDOR_GROUP_ID)
+
+        val sharedStrings = java.io.File("src/main/resources/addresources/values/shared/strings.xml")
+            .takeIf { it.exists() }
+            ?: java.io.File("patches/src/main/resources/addresources/values/shared/strings.xml")
+        val content = sharedStrings.readText()
+        assertTrue(content.contains("name=\"gms_core_dialog_old_microg_title\""))
+        assertTrue(content.contains("name=\"gms_core_dialog_old_microg_message\""))
     }
 
     @Test

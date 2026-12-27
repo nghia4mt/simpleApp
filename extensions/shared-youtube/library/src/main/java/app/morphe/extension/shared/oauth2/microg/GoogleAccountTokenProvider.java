@@ -27,7 +27,7 @@ import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.patches.GmsCoreSupportPatch;
 
 /**
- * Gets access tokens of other Google apps from MicroG-RE, for the account that is signed in to this app.
+ * Gets access tokens of other Google apps from Morphe MicroG, for the account that is signed in to this app.
  */
 public final class GoogleAccountTokenProvider {
     private static final String ACCOUNT_TYPE = GmsCoreSupportPatch.getGmsCoreVendorGroupId();
