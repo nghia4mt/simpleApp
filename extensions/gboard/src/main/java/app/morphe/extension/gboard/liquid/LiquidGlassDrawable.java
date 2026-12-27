@@ -81,11 +81,11 @@ public final class LiquidGlassDrawable extends Drawable {
                     this.pressedOverlayColor = 0x00000000;
                     break;
                 case ACCENT_KEY:
-                    this.fillTopColor = withAlpha(accentColor, 0x80);
-                    this.fillBottomColor = withAlpha(accentColor, 0x5C);
-                    this.rimColor = 0x66FFFFFF;
-                    this.sheenColor = 0x28FFFFFF;
-                    this.pressedOverlayColor = 0x30FFFFFF;
+                    this.fillTopColor = withAlpha(accentColor, 0xCC);
+                    this.fillBottomColor = withAlpha(accentColor, 0xA8);
+                    this.rimColor = 0x7AFFFFFF;
+                    this.sheenColor = 0x2EFFFFFF;
+                    this.pressedOverlayColor = 0x33FFFFFF;
                     break;
                 case KEY:
                 default:
@@ -113,10 +113,10 @@ public final class LiquidGlassDrawable extends Drawable {
                     this.pressedOverlayColor = 0x00000000;
                     break;
                 case ACCENT_KEY:
-                    this.fillTopColor = withAlpha(accentColor, 0x68);
-                    this.fillBottomColor = withAlpha(accentColor, 0x4A);
-                    this.rimColor = 0xBDFFFFFF;
-                    this.sheenColor = 0x36FFFFFF;
+                    this.fillTopColor = withAlpha(accentColor, 0xD9);
+                    this.fillBottomColor = withAlpha(accentColor, 0xBA);
+                    this.rimColor = 0xCCFFFFFF;
+                    this.sheenColor = 0x3DFFFFFF;
                     this.pressedOverlayColor = 0x26000000;
                     break;
                 case KEY:

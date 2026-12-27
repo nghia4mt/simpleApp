@@ -420,7 +420,8 @@ public final class HonorLiquidGlass {
             if (kind == LiquidGlassDrawable.SurfaceKind.POPUP) {
                 maskColor = dark ? 0xBC101318 : 0xCCF4F5F8;
             } else if (kind == LiquidGlassDrawable.SurfaceKind.ACCENT_KEY) {
-                maskColor = (0x54 << 24) | (accentColor & 0x00FFFFFF);
+                int alpha = dark ? 0xCC : 0xD9;
+                maskColor = (alpha << 24) | (accentColor & 0x00FFFFFF);
             } else if (kind == LiquidGlassDrawable.SurfaceKind.KEY) {
                 maskColor = dark ? 0x3AFFFFFF : 0x26FFFFFF;
             } else {
@@ -464,7 +465,7 @@ public final class HonorLiquidGlass {
             Object blur,
             LiquidGlassDrawable.SurfaceKind kind,
             boolean dark) throws Exception {
-        if (b.blurSetMultiMaskColors == null) {
+        if (b.blurSetMultiMaskColors == null || kind == LiquidGlassDrawable.SurfaceKind.ACCENT_KEY) {
             return;
         }
         if (dark && kind == LiquidGlassDrawable.SurfaceKind.KEY) {
