@@ -173,6 +173,28 @@ public final class Settings extends BaseSettings {
     }
 
     /**
+     * Rewrites Messenger's outgoing {@code PresenceStatus} enum on the Distribution Gateway
+     * presence stream while Appear offline is enabled: {@code ACTIVE} is downgraded to
+     * {@code IDLE}, matching what Messenger reports when backgrounded.
+     */
+    @Nullable
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static Object presenceToOthers(@Nullable Object status) {
+        if (!(status instanceof Enum) || !"ACTIVE".equals(((Enum<?>) status).name())) {
+            return status;
+        }
+        if (!appearOffline()) {
+            return status;
+        }
+        try {
+            return Enum.valueOf((Class) ((Enum<?>) status).getDeclaringClass(), "IDLE");
+        } catch (IllegalArgumentException failure) {
+            Logger.printException(() -> "Settings: PresenceStatus enum has no IDLE constant", failure);
+            return status;
+        }
+    }
+
+    /**
      * Drops presence related topics (active status, {@code /t_p}, orca presence) by returning
      * {@code null} while Appear offline is enabled, so nothing is published to other users.
      */

@@ -415,6 +415,40 @@ public class MessengerExtensionTest {
         assertTrue(MessengerHooks.skipSeenBroadcast());
     }
 
+    enum FakePresenceStatus {
+        OFFLINE, ACTIVE, IDLE, DISABLED
+    }
+
+    enum FakeLopsidedPresenceStatus {
+        ACTIVE, OFFLINE
+    }
+
+    @Test
+    public void presenceToOthersDowngradesActiveToIdleOnlyWhileEnabled() {
+        try {
+            assertTrue(Settings.APPEAR_OFFLINE.get());
+            assertEquals(FakePresenceStatus.IDLE, MessengerHooks.presenceToOthers(FakePresenceStatus.ACTIVE));
+            assertEquals(FakePresenceStatus.IDLE, Settings.presenceToOthers(FakePresenceStatus.ACTIVE));
+            assertEquals(FakePresenceStatus.IDLE, MessengerHooks.presenceToOthers(FakePresenceStatus.IDLE));
+            assertEquals(FakePresenceStatus.OFFLINE, MessengerHooks.presenceToOthers(FakePresenceStatus.OFFLINE));
+            assertEquals(FakePresenceStatus.DISABLED, MessengerHooks.presenceToOthers(FakePresenceStatus.DISABLED));
+            assertNull(MessengerHooks.presenceToOthers(null));
+            assertEquals("not-an-enum", MessengerHooks.presenceToOthers("not-an-enum"));
+            // Enum missing IDLE falls back to original value without throwing.
+            assertEquals(
+                    FakeLopsidedPresenceStatus.ACTIVE,
+                    MessengerHooks.presenceToOthers(FakeLopsidedPresenceStatus.ACTIVE)
+            );
+
+            assertTrue(Settings.APPEAR_OFFLINE.save(false));
+            assertEquals(FakePresenceStatus.ACTIVE, MessengerHooks.presenceToOthers(FakePresenceStatus.ACTIVE));
+            assertEquals(FakePresenceStatus.ACTIVE, Settings.presenceToOthers(FakePresenceStatus.ACTIVE));
+        } finally {
+            Settings.APPEAR_OFFLINE.save(true);
+        }
+        assertEquals(FakePresenceStatus.IDLE, MessengerHooks.presenceToOthers(FakePresenceStatus.ACTIVE));
+    }
+
     @Test
     public void markReadButtonUsesEnglishLabel() {
         assertEquals("Mark as read", MarkReadButton.label());
