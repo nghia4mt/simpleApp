@@ -1,5 +1,7 @@
 package app.morphe.patches.gboard
 
+import app.morphe.patches.gboard.liquid.liquidThemePatch
+import app.morphe.patches.gboard.misc.extension.sharedExtensionPatch
 import app.morphe.patches.gboard.shortcuts.textShortcutsPatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.util.BundleVerifier
@@ -27,10 +29,18 @@ class GboardPatchesContractTest {
             "Text shortcuts description must mention text shortcuts",
             textShortcutsPatch.description.orEmpty().contains("text shortcuts", ignoreCase = true),
         )
+
+        assertEquals("Liquid theme", liquidThemePatch.name)
+        assertTrue("Liquid theme should default to enabled", liquidThemePatch.default)
+        assertTrue(sharedExtensionPatch in liquidThemePatch.dependencies)
+        assertTrue(
+            "Liquid theme description must mention liquid glass",
+            liquidThemePatch.description.orEmpty().contains("liquid glass", ignoreCase = true),
+        )
     }
 
     @Test
-    fun `gboard exposes only the Text shortcuts public patch`() {
+    fun `gboard exposes only Text shortcuts and Liquid theme public patches`() {
         val removedPatchClasses = listOf(
             "app.morphe.patches.gboard.clipboard.ClipboardHistoryPatchKt",
             "app.morphe.patches.gboard.gestures.SwipeDownHidePatchKt",
@@ -42,8 +52,9 @@ class GboardPatchesContractTest {
         }
 
         assertEquals(
-            "Gboard bundle must contain only the Text shortcuts patch plus its two internal dependencies",
+            "Gboard bundle must contain only Text shortcuts and Liquid theme plus internal dependencies",
             setOf(
+                "LiquidThemePatchKt",
                 "SharedExtensionPatchKt",
                 "SignatureBypassPatchKt",
                 "TextShortcutsPatchKt",
@@ -61,15 +72,15 @@ class GboardPatchesContractTest {
     }
 
     @Test
-    fun `gboard extension source keeps only Text shortcuts packages`() {
+    fun `gboard extension source keeps expected feature packages`() {
         val sourceRoot = gboardExtensionMainSource()
         val packages = sourceRoot.listFiles { file -> file.isDirectory }
             .orEmpty()
             .map { it.name }
             .toSet()
         assertEquals(
-            "Gboard extension must only contain the Text shortcuts packages (settings, shortcuts)",
-            setOf("settings", "shortcuts"),
+            "Gboard extension must only contain the expected packages (liquid, settings, shortcuts)",
+            setOf("liquid", "settings", "shortcuts"),
             packages,
         )
     }
