@@ -36,4 +36,8 @@ public final class SettingsStatus {
     public static boolean cleanUpReels() {
         return false;
     }
+
+    public static boolean hideReelsTab() {
+        return false;
+    }
 }
