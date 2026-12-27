@@ -32,4 +32,8 @@ public final class SettingsStatus {
     public static boolean downloadVoiceMessages() {
         return false;
     }
+
+    public static boolean cleanUpReels() {
+        return false;
+    }
 }
