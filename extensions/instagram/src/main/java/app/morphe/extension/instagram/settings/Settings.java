@@ -16,4 +16,16 @@ public final class Settings extends BaseSettings {
 
     public static final BooleanSetting HIDE_HOME_FEED =
             new BooleanSetting("instagram_hide_home_feed", true);
+
+    public static final BooleanSetting DOWNLOAD_REEL =
+            new BooleanSetting("instagram_download_reel", true);
+
+    public static final BooleanSetting DOWNLOAD_STORY =
+            new BooleanSetting("instagram_download_story", true);
+
+    public static final BooleanSetting DOWNLOAD_VIDEO =
+            new BooleanSetting("instagram_download_video", true);
+
+    public static final BooleanSetting DOWNLOAD_VOICE_MESSAGES =
+            new BooleanSetting("instagram_download_voice_messages", true);
 }

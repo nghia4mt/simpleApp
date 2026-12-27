@@ -16,4 +16,20 @@ public final class SettingsStatus {
     public static boolean hideHomeFeed() {
         return false;
     }
+
+    public static boolean downloadReel() {
+        return false;
+    }
+
+    public static boolean downloadStory() {
+        return false;
+    }
+
+    public static boolean downloadVideo() {
+        return false;
+    }
+
+    public static boolean downloadVoiceMessages() {
+        return false;
+    }
 }
