@@ -28,4 +28,16 @@ public final class Settings extends BaseSettings {
 
     public static final BooleanSetting DOWNLOAD_VOICE_MESSAGES =
             new BooleanSetting("instagram_download_voice_messages", true);
+
+    public static final BooleanSetting REELS_HIDE_FOLLOW_BUTTON =
+            new BooleanSetting("instagram_reels_hide_follow_button", true);
+
+    public static final BooleanSetting REELS_HIDE_PROMO_PILLS =
+            new BooleanSetting("instagram_reels_hide_promo_pills", true);
+
+    public static final BooleanSetting REELS_HIDE_CAMERA_BUTTON =
+            new BooleanSetting("instagram_reels_hide_camera_button", true);
+
+    public static final BooleanSetting REELS_HIDE_SOCIAL_OVERLAYS =
+            new BooleanSetting("instagram_reels_hide_social_overlays", true);
 }

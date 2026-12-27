@@ -7,6 +7,7 @@ import app.morphe.patches.instagram.download.video.downloadVideoPatch
 import app.morphe.patches.instagram.download.voice.downloadVoiceMessagesPatch
 import app.morphe.patches.instagram.feed.home.hideHomeFeedPatch
 import app.morphe.patches.instagram.misc.extension.instagramExtensionPatch
+import app.morphe.patches.instagram.reels.cleanup.cleanUpReelsPatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.util.BundleVerifier
 import org.junit.Assert.assertEquals
@@ -51,6 +52,10 @@ class InstagramPatchesContractTest {
         assertEquals("Download voice messages", downloadVoiceMessagesPatch.name)
         assertTrue("Download voice messages should default to enabled", downloadVoiceMessagesPatch.default)
         assertTrue(instagramExtensionPatch in downloadVoiceMessagesPatch.dependencies)
+
+        assertEquals("Clean up Reels", cleanUpReelsPatch.name)
+        assertTrue("Clean up Reels should default to enabled", cleanUpReelsPatch.default)
+        assertTrue(instagramExtensionPatch in cleanUpReelsPatch.dependencies)
     }
 
     @Test

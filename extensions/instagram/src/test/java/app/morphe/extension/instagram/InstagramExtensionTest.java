@@ -143,6 +143,7 @@ public class InstagramExtensionTest {
         assertFalse(SettingsStatus.downloadStory());
         assertFalse(SettingsStatus.downloadVideo());
         assertFalse(SettingsStatus.downloadVoiceMessages());
+        assertFalse(SettingsStatus.cleanUpReels());
     }
 
     @Test
@@ -153,6 +154,10 @@ public class InstagramExtensionTest {
         assertTrue(Settings.DOWNLOAD_STORY.defaultValue);
         assertTrue(Settings.DOWNLOAD_VIDEO.defaultValue);
         assertTrue(Settings.DOWNLOAD_VOICE_MESSAGES.defaultValue);
+        assertTrue(Settings.REELS_HIDE_FOLLOW_BUTTON.defaultValue);
+        assertTrue(Settings.REELS_HIDE_PROMO_PILLS.defaultValue);
+        assertTrue(Settings.REELS_HIDE_CAMERA_BUTTON.defaultValue);
+        assertTrue(Settings.REELS_HIDE_SOCIAL_OVERLAYS.defaultValue);
         assertTrue(InstagramHooks.allowScreenshots());
         assertTrue(InstagramHooks.hideHomeFeed());
         assertTrue(InstagramHooks.downloadReel());
