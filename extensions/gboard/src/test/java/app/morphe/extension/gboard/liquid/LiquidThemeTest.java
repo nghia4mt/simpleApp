@@ -191,9 +191,15 @@ public class LiquidThemeTest {
         assertFalse(key.onStateChange(new int[]{android.R.attr.state_pressed}));
         assertTrue(key.onStateChange(new int[0]));
 
-        LiquidGlassDrawable accentKey = new LiquidGlassDrawable(
-                LiquidGlassDrawable.SurfaceKind.ACCENT_KEY, true, 32f, 2f, 0xFF4C8DF6);
-        assertEquals(0x804C8DF6, accentKey.getFillTopColor());
+        LiquidGlassDrawable darkAccentKey = new LiquidGlassDrawable(
+                LiquidGlassDrawable.SurfaceKind.ACCENT_KEY, true, 30f, 2f, 0xFF3A82F7);
+        assertEquals(0xCC3A82F7, darkAccentKey.getFillTopColor());
+        assertEquals(0xA83A82F7, darkAccentKey.getFillBottomColor());
+
+        LiquidGlassDrawable lightAccentKey = new LiquidGlassDrawable(
+                LiquidGlassDrawable.SurfaceKind.ACCENT_KEY, false, 30f, 2f, 0xFF0A7CFF);
+        assertEquals(0xD90A7CFF, lightAccentKey.getFillTopColor());
+        assertEquals(0xBA0A7CFF, lightAccentKey.getFillBottomColor());
     }
 
     @Test
@@ -347,7 +353,7 @@ public class LiquidThemeTest {
     }
 
     @Test
-    public void accentEnterKeyUsesInsetPillBoundsAndClearsDuplicateChildBackground() {
+    public void accentEnterKeyMatchesRegularKeyBoundsAndRadiusAndClearsDuplicateChildBackground() {
         RecordingBackend backend = new RecordingBackend();
         HonorLiquidGlass.setBackendForTest(backend);
         GboardSettings.setLiquidThemeEnabled(fakeContext, true);
@@ -355,45 +361,59 @@ public class LiquidThemeTest {
         TestView childBgView = new TestView(fakeContext, 120, 120, 0, 0);
         childBgView.setBackground(new ColorDrawable(Color.BLUE));
 
+        SoftKeyView dotKey = new SoftKeyView(fakeContext, 110, 132, 978, 2400, ".");
         SoftKeyView enterKey = new SoftKeyView(fakeContext, 168, 132, 1088, 2400, "Enter");
-        enterKey.setTestPadding(0, 0, 0, 0);
+        enterKey.setTestPadding(18, 10, 22, 14);
         enterKey.addTestChild(childBgView);
 
+        LiquidThemeRuntime.onKeyAttached(dotKey);
         LiquidThemeRuntime.onKeyAttached(enterKey);
 
-        assertEquals(1, backend.viewGlassCalls);
+        assertEquals(2, backend.viewGlassCalls);
+        assertEquals(LiquidGlassDrawable.SurfaceKind.KEY, backend.lastKindByView.get(dotKey));
         assertEquals(LiquidGlassDrawable.SurfaceKind.ACCENT_KEY, backend.lastKindByView.get(enterKey));
-        RectF bounds = backend.lastBoundsByView.get(enterKey);
-        assertNotNull(bounds);
-        // Safe minimum inset (4dp * 3 = 12px) prevents clipping at the right screen edge.
-        assertEquals(12f, bounds.left, 0.5f);
-        assertEquals(12f, bounds.top, 0.5f);
-        assertEquals(156f, bounds.right, 0.5f);
-        assertEquals(120f, bounds.bottom, 0.5f);
-        // Pill radius must be half the smaller inner dimension (108 / 2 = 54px).
-        assertEquals(54f, backend.lastRadiusByView.get(enterKey), 0.5f);
-        // Duplicate child background must be cleared so only one pill renders.
+
+        RectF dotBounds = backend.lastBoundsByView.get(dotKey);
+        RectF enterBounds = backend.lastBoundsByView.get(enterKey);
+        assertNotNull(dotBounds);
+        assertNotNull(enterBounds);
+        assertEquals(0f, enterBounds.left, 0.5f);
+        assertEquals(0f, enterBounds.top, 0.5f);
+        assertEquals(168f, enterBounds.right, 0.5f);
+        assertEquals(132f, enterBounds.bottom, 0.5f);
+        assertEquals(dotBounds.top, enterBounds.top, 0.5f);
+        assertEquals(dotBounds.bottom, enterBounds.bottom, 0.5f);
+        assertEquals(backend.lastRadiusByView.get(dotKey), backend.lastRadiusByView.get(enterKey), 0.5f);
+        // Duplicate child background must be cleared so only one rounded rect renders.
         assertEquals(null, childBgView.getBackground());
     }
 
     @Test
-    public void accentEnterKeyFallbackDrawableUsesInsetsAndPillShape() {
+    public void accentEnterKeyFallbackDrawableMatchesRegularKeyGeometry() {
         // Honor backend unavailable -> software LiquidGlassDrawable fallback.
         GboardSettings.setLiquidThemeEnabled(fakeContext, true);
 
+        SoftKeyView dotKey = new SoftKeyView(fakeContext, 110, 132, 978, 2400, ".");
         SoftKeyView enterKey = new SoftKeyView(fakeContext, 168, 132, 1088, 2400, "Enter");
         enterKey.setTestPadding(18, 10, 22, 14);
+        LiquidThemeRuntime.onKeyAttached(dotKey);
         LiquidThemeRuntime.onKeyAttached(enterKey);
 
-        Drawable bg = enterKey.getBackground();
-        assertTrue(bg instanceof LiquidGlassDrawable);
-        LiquidGlassDrawable glass = (LiquidGlassDrawable) bg;
-        assertEquals(LiquidGlassDrawable.SurfaceKind.ACCENT_KEY, glass.getKind());
-        assertTrue(glass.isPillShape());
-        assertEquals(18, glass.getInsetLeftPx());
-        assertEquals(12, glass.getInsetTopPx());
-        assertEquals(22, glass.getInsetRightPx());
-        assertEquals(14, glass.getInsetBottomPx());
+        Drawable dotBg = dotKey.getBackground();
+        Drawable enterBg = enterKey.getBackground();
+        assertTrue(dotBg instanceof LiquidGlassDrawable);
+        assertTrue(enterBg instanceof LiquidGlassDrawable);
+        LiquidGlassDrawable dotGlass = (LiquidGlassDrawable) dotBg;
+        LiquidGlassDrawable enterGlass = (LiquidGlassDrawable) enterBg;
+
+        assertEquals(LiquidGlassDrawable.SurfaceKind.ACCENT_KEY, enterGlass.getKind());
+        assertFalse(enterGlass.isPillShape());
+        assertEquals(dotGlass.isPillShape(), enterGlass.isPillShape());
+        assertEquals(dotGlass.getCornerRadiusPx(), enterGlass.getCornerRadiusPx(), 0.5f);
+        assertEquals(0, enterGlass.getInsetLeftPx());
+        assertEquals(0, enterGlass.getInsetTopPx());
+        assertEquals(0, enterGlass.getInsetRightPx());
+        assertEquals(0, enterGlass.getInsetBottomPx());
     }
 
     private static final class RecordingBackend implements HonorLiquidGlass.Backend {

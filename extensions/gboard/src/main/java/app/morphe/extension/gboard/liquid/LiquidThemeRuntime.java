@@ -12,12 +12,16 @@ import android.inputmethodservice.InputMethodService;
 import android.os.Build;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
@@ -48,7 +52,7 @@ public final class LiquidThemeRuntime {
     static final float FULLSCREEN_HEIGHT_RATIO = 0.7f;
     private static final float MIN_BODY_WIDTH_RATIO = 0.6f;
     private static final float MIN_BODY_HEIGHT_DP = 80f;
-    private static final float ACCENT_MIN_INSET_DP = 4f;
+    static final float KEY_CORNER_DP = 10f;
 
     private static final String SOFT_KEY_CLASS_SUFFIX = ".SoftKeyView";
 
@@ -180,14 +184,21 @@ public final class LiquidThemeRuntime {
         return night == Configuration.UI_MODE_NIGHT_YES;
     }
 
-    /** Resolves Material You accent on Android 12+ or a clean default blue accent on older OS builds. */
+    /** Resolves Material You accent on Android 12+ or a crisp liquid blue default. */
     public static int resolveAccentColor(@Nullable Context context, boolean dark) {
+        int fallback = dark ? 0xFF3A82F7 : 0xFF0A7CFF;
         if (context != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             try {
-                return resolveAccentColorApi31(context, dark);
+                int systemAccent = resolveAccentColorApi31(context, dark);
+                float[] hsv = new float[3];
+                Color.colorToHSV(systemAccent, hsv);
+                // Avoid washed-out gray/slate accents when the device wallpaper is neutral.
+                if (hsv[1] >= 0.35f) {
+                    return systemAccent;
+                }
             } catch (Throwable ignored) {}
         }
-        return dark ? 0xFF4C8DF6 : 0xFF1A73E8;
+        return fallback;
     }
 
     @RequiresApi(Build.VERSION_CODES.S)
@@ -203,7 +214,7 @@ public final class LiquidThemeRuntime {
             boolean dark) {
         float cornerDp = kind == LiquidGlassDrawable.SurfaceKind.BODY ? 20f
                 : kind == LiquidGlassDrawable.SurfaceKind.POPUP ? 14f
-                : kind == LiquidGlassDrawable.SurfaceKind.ACCENT_KEY ? 16f : 10f;
+                : KEY_CORNER_DP;
         float radiusPx = dpToPx(context, cornerDp);
         float strokePx = Math.max(1f, dpToPx(context, 1f));
         int accent = resolveAccentColor(context, dark);
@@ -300,26 +311,7 @@ public final class LiquidThemeRuntime {
         return displayHeightPx > 0 && heightPx >= displayHeightPx * FULLSCREEN_HEIGHT_RATIO;
     }
 
-    static RectF computeAccentKeyBounds(
-            int width,
-            int height,
-            int padLeft,
-            int padTop,
-            int padRight,
-            int padBottom,
-            int minInsetPx) {
-        int safeMin = Math.max(0, minInsetPx);
-        int left = Math.max(Math.max(0, padLeft), safeMin);
-        int top = Math.max(Math.max(0, padTop), safeMin);
-        int right = width - Math.max(Math.max(0, padRight), safeMin);
-        int bottom = height - Math.max(Math.max(0, padBottom), safeMin);
-        if (right <= left || bottom <= top) {
-            int fallback = Math.max(0, Math.min(safeMin, Math.min(width, height) / 4));
-            left = fallback;
-            top = fallback;
-            right = Math.max(left, width - fallback);
-            bottom = Math.max(top, height - fallback);
-        }
+    private static RectF makeRect(float left, float top, float right, float bottom) {
         RectF rect = new RectF();
         rect.left = left;
         rect.top = top;
@@ -328,16 +320,19 @@ public final class LiquidThemeRuntime {
         return rect;
     }
 
-    static float computeAccentCornerRadius(@Nullable RectF bounds) {
-        if (bounds == null) {
-            return 0f;
-        }
-        float w = bounds.right - bounds.left;
-        float h = bounds.bottom - bounds.top;
-        if (w <= 0f || h <= 0f) {
-            return 0f;
-        }
-        return Math.max(0f, Math.min(w, h) * 0.5f);
+    static RectF computeAccentKeyBounds(
+            int width,
+            int height,
+            int padLeft,
+            int padTop,
+            int padRight,
+            int padBottom,
+            int minInsetPx) {
+        return makeRect(0f, 0f, Math.max(0, width), Math.max(0, height));
+    }
+
+    static float computeAccentCornerRadius(@Nullable Context context, @Nullable RectF bounds) {
+        return dpToPx(context, KEY_CORNER_DP);
     }
 
     static void applyToRoot(View root) {
@@ -592,39 +587,11 @@ public final class LiquidThemeRuntime {
             return;
         }
 
-        RectF bounds = null;
-        float radiusPx;
-        int insetLeft = 0;
-        int insetTop = 0;
-        int insetRight = 0;
-        int insetBottom = 0;
+        float radiusPx = dpToPx(ctx, KEY_CORNER_DP);
+        RectF bounds = (w > 0 && h > 0) ? makeRect(0f, 0f, w, h) : null;
         if (isAccent) {
             stripConflictingChildBackgrounds(keyView);
-            int minInset = Math.round(dpToPx(ctx, ACCENT_MIN_INSET_DP));
-            if (w > 0 && h > 0) {
-                bounds = computeAccentKeyBounds(
-                        w,
-                        h,
-                        viewPaddingLeft(keyView),
-                        viewPaddingTop(keyView),
-                        viewPaddingRight(keyView),
-                        viewPaddingBottom(keyView),
-                        minInset);
-                insetLeft = Math.max(0, Math.round(bounds.left));
-                insetTop = Math.max(0, Math.round(bounds.top));
-                insetRight = Math.max(0, Math.round(w - bounds.right));
-                insetBottom = Math.max(0, Math.round(h - bounds.bottom));
-                radiusPx = computeAccentCornerRadius(bounds);
-            } else {
-                insetLeft = minInset;
-                insetTop = minInset;
-                insetRight = minInset;
-                insetBottom = minInset;
-                radiusPx = dpToPx(ctx, 16f);
-            }
-        } else {
-            radiusPx = dpToPx(ctx, 10f);
-            bounds = (w > 0 && h > 0) ? new RectF(0f, 0f, w, h) : null;
+            centerAccentKeyIcon(keyView);
         }
 
         keyView.setTag(TAG_STYLED, Boolean.TRUE);
@@ -633,23 +600,67 @@ public final class LiquidThemeRuntime {
             boolean applied = HonorLiquidGlass.applyViewGlass(keyView, kind, bounds, radiusPx, dark, accent);
             if (applied) {
                 keyView.setBackground(null);
-                if (isAccent) {
-                    keyView.setElevation(0f);
-                }
                 return;
             }
         }
         applyFallbackDrawable(keyView, kind, dark);
-        if (isAccent) {
-            Drawable bg = keyView.getBackground();
-            if (bg instanceof LiquidGlassDrawable) {
-                LiquidGlassDrawable glass = (LiquidGlassDrawable) bg;
-                glass.setInsets(insetLeft, insetTop, insetRight, insetBottom);
-                glass.setPillShape(true);
+        Drawable bg = keyView.getBackground();
+        if (bg instanceof LiquidGlassDrawable) {
+            LiquidGlassDrawable glass = (LiquidGlassDrawable) bg;
+            glass.setInsets(0, 0, 0, 0);
+            glass.setPillShape(false);
+        }
+        keyView.setElevation(dpToPx(ctx, 1.5f));
+    }
+
+    private static void centerAccentKeyIcon(View keyView) {
+        try {
+            keyView.setPadding(0, 0, 0, 0);
+        } catch (Throwable ignored) {}
+        if (!(keyView instanceof ViewGroup)) {
+            return;
+        }
+        centerAccentKeyChildren((ViewGroup) keyView);
+    }
+
+    private static void centerAccentKeyChildren(ViewGroup group) {
+        try {
+            if (group instanceof LinearLayout) {
+                ((LinearLayout) group).setGravity(Gravity.CENTER);
             }
-            keyView.setElevation(0f);
-        } else {
-            keyView.setElevation(dpToPx(ctx, 1.5f));
+        } catch (Throwable ignored) {}
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (child == null) {
+                continue;
+            }
+            try {
+                child.setPadding(0, 0, 0, 0);
+                child.setTranslationX(0f);
+                child.setTranslationY(0f);
+                ViewGroup.LayoutParams lp = child.getLayoutParams();
+                if (lp instanceof FrameLayout.LayoutParams) {
+                    FrameLayout.LayoutParams flp = (FrameLayout.LayoutParams) lp;
+                    flp.gravity = Gravity.CENTER;
+                    flp.setMargins(0, 0, 0, 0);
+                    child.setLayoutParams(flp);
+                } else if (lp instanceof LinearLayout.LayoutParams) {
+                    LinearLayout.LayoutParams llp = (LinearLayout.LayoutParams) lp;
+                    llp.gravity = Gravity.CENTER;
+                    llp.setMargins(0, 0, 0, 0);
+                    child.setLayoutParams(llp);
+                } else if (lp instanceof ViewGroup.MarginLayoutParams) {
+                    ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) lp;
+                    mlp.setMargins(0, 0, 0, 0);
+                    child.setLayoutParams(mlp);
+                }
+                if (child instanceof ImageView) {
+                    ((ImageView) child).setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+                }
+            } catch (Throwable ignored) {}
+            if (child instanceof ViewGroup) {
+                centerAccentKeyChildren((ViewGroup) child);
+            }
         }
     }
 
