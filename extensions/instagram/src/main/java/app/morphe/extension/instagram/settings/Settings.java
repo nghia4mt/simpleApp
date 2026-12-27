@@ -40,4 +40,7 @@ public final class Settings extends BaseSettings {
 
     public static final BooleanSetting REELS_HIDE_SOCIAL_OVERLAYS =
             new BooleanSetting("instagram_reels_hide_social_overlays", true);
+
+    public static final BooleanSetting HIDE_REELS_TAB =
+            new BooleanSetting("instagram_hide_reels_tab", true);
 }

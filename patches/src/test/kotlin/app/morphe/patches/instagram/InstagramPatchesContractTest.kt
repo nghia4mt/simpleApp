@@ -8,6 +8,7 @@ import app.morphe.patches.instagram.download.voice.downloadVoiceMessagesPatch
 import app.morphe.patches.instagram.feed.home.hideHomeFeedPatch
 import app.morphe.patches.instagram.misc.extension.instagramExtensionPatch
 import app.morphe.patches.instagram.reels.cleanup.cleanUpReelsPatch
+import app.morphe.patches.instagram.reels.tab.hideReelsTabPatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.util.BundleVerifier
 import org.junit.Assert.assertEquals
@@ -56,6 +57,10 @@ class InstagramPatchesContractTest {
         assertEquals("Clean up Reels", cleanUpReelsPatch.name)
         assertTrue("Clean up Reels should default to enabled", cleanUpReelsPatch.default)
         assertTrue(instagramExtensionPatch in cleanUpReelsPatch.dependencies)
+
+        assertEquals("Hide the Reels tab", hideReelsTabPatch.name)
+        assertTrue("Hide the Reels tab should default to enabled", hideReelsTabPatch.default)
+        assertTrue(instagramExtensionPatch in hideReelsTabPatch.dependencies)
     }
 
     @Test
