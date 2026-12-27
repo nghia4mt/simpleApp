@@ -135,4 +135,52 @@ public final class InstagramHooks {
         }
         return hideHomeFeed() ? 0 : hasMore;
     }
+
+    /** Returns true when reel downloading is enabled. */
+    public static boolean downloadReel() {
+        if (!Utils.isContextSet()) {
+            return true;
+        }
+        try {
+            return Settings.DOWNLOAD_REEL.get();
+        } catch (Throwable failure) {
+            return true;
+        }
+    }
+
+    /** Returns true when story downloading is enabled. */
+    public static boolean downloadStory() {
+        if (!Utils.isContextSet()) {
+            return true;
+        }
+        try {
+            return Settings.DOWNLOAD_STORY.get();
+        } catch (Throwable failure) {
+            return true;
+        }
+    }
+
+    /** Returns true when feed video/media downloading is enabled. */
+    public static boolean downloadVideo() {
+        if (!Utils.isContextSet()) {
+            return true;
+        }
+        try {
+            return Settings.DOWNLOAD_VIDEO.get();
+        } catch (Throwable failure) {
+            return true;
+        }
+    }
+
+    /** Returns true when DM voice message downloading is enabled. */
+    public static boolean downloadVoiceMessages() {
+        if (!Utils.isContextSet()) {
+            return true;
+        }
+        try {
+            return Settings.DOWNLOAD_VOICE_MESSAGES.get();
+        } catch (Throwable failure) {
+            return true;
+        }
+    }
 }

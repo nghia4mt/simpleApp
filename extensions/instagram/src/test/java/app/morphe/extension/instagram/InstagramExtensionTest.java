@@ -139,14 +139,26 @@ public class InstagramExtensionTest {
     public void settingsStatusDefaultsAreFalseUntilPatched() {
         assertFalse(SettingsStatus.allowScreenshots());
         assertFalse(SettingsStatus.hideHomeFeed());
+        assertFalse(SettingsStatus.downloadReel());
+        assertFalse(SettingsStatus.downloadStory());
+        assertFalse(SettingsStatus.downloadVideo());
+        assertFalse(SettingsStatus.downloadVoiceMessages());
     }
 
     @Test
     public void defaultSettingsEnableBothPhase1Features() {
         assertTrue(Settings.ALLOW_SCREENSHOTS.defaultValue);
         assertTrue(Settings.HIDE_HOME_FEED.defaultValue);
+        assertTrue(Settings.DOWNLOAD_REEL.defaultValue);
+        assertTrue(Settings.DOWNLOAD_STORY.defaultValue);
+        assertTrue(Settings.DOWNLOAD_VIDEO.defaultValue);
+        assertTrue(Settings.DOWNLOAD_VOICE_MESSAGES.defaultValue);
         assertTrue(InstagramHooks.allowScreenshots());
         assertTrue(InstagramHooks.hideHomeFeed());
+        assertTrue(InstagramHooks.downloadReel());
+        assertTrue(InstagramHooks.downloadStory());
+        assertTrue(InstagramHooks.downloadVideo());
+        assertTrue(InstagramHooks.downloadVoiceMessages());
     }
 
     @Test

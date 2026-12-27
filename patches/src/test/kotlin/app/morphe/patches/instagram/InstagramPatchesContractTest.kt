@@ -1,6 +1,10 @@
 package app.morphe.patches.instagram
 
 import app.morphe.patches.instagram.direct.screenshots.allowScreenshotsPatch
+import app.morphe.patches.instagram.download.reel.downloadReelPatch
+import app.morphe.patches.instagram.download.story.downloadStoryPatch
+import app.morphe.patches.instagram.download.video.downloadVideoPatch
+import app.morphe.patches.instagram.download.voice.downloadVoiceMessagesPatch
 import app.morphe.patches.instagram.feed.home.hideHomeFeedPatch
 import app.morphe.patches.instagram.misc.extension.instagramExtensionPatch
 import app.morphe.patches.shared.compat.AppCompatibilities
@@ -23,7 +27,7 @@ class InstagramPatchesContractTest {
     }
 
     @Test
-    fun `instagram phase 1 patches expose expected metadata and default enabled`() {
+    fun `instagram phase 1 and phase 2 patches expose expected metadata and default enabled`() {
         assertEquals("Allow screenshots", allowScreenshotsPatch.name)
         assertTrue("Allow screenshots should default to enabled", allowScreenshotsPatch.default)
         assertTrue(instagramExtensionPatch in allowScreenshotsPatch.dependencies)
@@ -31,6 +35,22 @@ class InstagramPatchesContractTest {
         assertEquals("Hide the home feed", hideHomeFeedPatch.name)
         assertTrue("Hide the home feed should default to enabled", hideHomeFeedPatch.default)
         assertTrue(instagramExtensionPatch in hideHomeFeedPatch.dependencies)
+
+        assertEquals("Download any reel", downloadReelPatch.name)
+        assertTrue("Download any reel should default to enabled", downloadReelPatch.default)
+        assertTrue(instagramExtensionPatch in downloadReelPatch.dependencies)
+
+        assertEquals("Download any story", downloadStoryPatch.name)
+        assertTrue("Download any story should default to enabled", downloadStoryPatch.default)
+        assertTrue(instagramExtensionPatch in downloadStoryPatch.dependencies)
+
+        assertEquals("Download any video", downloadVideoPatch.name)
+        assertTrue("Download any video should default to enabled", downloadVideoPatch.default)
+        assertTrue(instagramExtensionPatch in downloadVideoPatch.dependencies)
+
+        assertEquals("Download voice messages", downloadVoiceMessagesPatch.name)
+        assertTrue("Download voice messages should default to enabled", downloadVoiceMessagesPatch.default)
+        assertTrue(instagramExtensionPatch in downloadVoiceMessagesPatch.dependencies)
     }
 
     @Test
