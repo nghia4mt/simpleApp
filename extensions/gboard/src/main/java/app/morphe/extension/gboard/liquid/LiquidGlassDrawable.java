@@ -37,6 +37,11 @@ public final class LiquidGlassDrawable extends Drawable {
     private final int pressedOverlayColor;
     private final int rimColor;
     private final int sheenColor;
+    private int insetLeftPx;
+    private int insetTopPx;
+    private int insetRightPx;
+    private int insetBottomPx;
+    private boolean pillShape;
 
     private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint sheenPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -148,6 +153,48 @@ public final class LiquidGlassDrawable extends Drawable {
         return cornerRadiusPx;
     }
 
+    public boolean isPillShape() {
+        return pillShape;
+    }
+
+    public int getInsetLeftPx() {
+        return insetLeftPx;
+    }
+
+    public int getInsetTopPx() {
+        return insetTopPx;
+    }
+
+    public int getInsetRightPx() {
+        return insetRightPx;
+    }
+
+    public int getInsetBottomPx() {
+        return insetBottomPx;
+    }
+
+    public void setInsets(int leftPx, int topPx, int rightPx, int bottomPx) {
+        int l = Math.max(0, leftPx);
+        int t = Math.max(0, topPx);
+        int r = Math.max(0, rightPx);
+        int b = Math.max(0, bottomPx);
+        if (l != insetLeftPx || t != insetTopPx || r != insetRightPx || b != insetBottomPx) {
+            insetLeftPx = l;
+            insetTopPx = t;
+            insetRightPx = r;
+            insetBottomPx = b;
+            lastGradientHeight = -1;
+            invalidateSelf();
+        }
+    }
+
+    public void setPillShape(boolean pill) {
+        if (pillShape != pill) {
+            pillShape = pill;
+            invalidateSelf();
+        }
+    }
+
     public int getFillTopColor() {
         return fillTopColor;
     }
@@ -198,34 +245,48 @@ public final class LiquidGlassDrawable extends Drawable {
             return;
         }
 
-        rectF.set(b);
-        int h = b.height();
-        if (lastGradientHeight != h) {
-            lastGradientHeight = h;
+        float left = b.left + insetLeftPx;
+        float top = b.top + insetTopPx;
+        float right = b.right - insetRightPx;
+        float bottom = b.bottom - insetBottomPx;
+        if (right <= left || bottom <= top) {
+            rectF.set(b);
+        } else {
+            rectF.set(left, top, right, bottom);
+        }
+
+        float h = rectF.height();
+        int hKey = Math.round(h);
+        if (lastGradientHeight != hKey) {
+            lastGradientHeight = hKey;
             fillPaint.setShader(new LinearGradient(
-                    0f, b.top, 0f, b.bottom,
+                    0f, rectF.top, 0f, rectF.bottom,
                     fillTopColor, fillBottomColor,
                     Shader.TileMode.CLAMP));
         }
 
-        canvas.drawRoundRect(rectF, cornerRadiusPx, cornerRadiusPx, fillPaint);
+        float effectiveRadius = pillShape
+                ? Math.min(rectF.width(), rectF.height()) * 0.5f
+                : Math.min(cornerRadiusPx, Math.min(rectF.width(), rectF.height()) * 0.5f);
+
+        canvas.drawRoundRect(rectF, effectiveRadius, effectiveRadius, fillPaint);
 
         if (pressed && pressedOverlayColor != 0) {
-            canvas.drawRoundRect(rectF, cornerRadiusPx, cornerRadiusPx, pressedPaint);
+            canvas.drawRoundRect(rectF, effectiveRadius, effectiveRadius, pressedPaint);
         }
 
         // Subtle upper specular sheen on larger surfaces for beveled glass depth.
-        if (h >= 8) {
+        if (h >= 8f) {
             float halfStroke = strokeWidthPx * 0.5f;
             rimRectF.set(
-                    b.left + halfStroke,
-                    b.top + halfStroke,
-                    b.right - halfStroke,
-                    b.bottom - halfStroke);
-            float insetHeight = Math.min(b.height() * 0.42f, cornerRadiusPx * 1.4f + 6f);
-            float sheenRadius = Math.max(0f, cornerRadiusPx - halfStroke);
+                    rectF.left + halfStroke,
+                    rectF.top + halfStroke,
+                    rectF.right - halfStroke,
+                    rectF.bottom - halfStroke);
+            float insetHeight = Math.min(h * 0.42f, effectiveRadius * 1.4f + 6f);
+            float sheenRadius = Math.max(0f, effectiveRadius - halfStroke);
             int save = canvas.save();
-            canvas.clipRect(b.left, b.top, b.right, b.top + insetHeight);
+            canvas.clipRect(rectF.left, rectF.top, rectF.right, rectF.top + insetHeight);
             canvas.drawRoundRect(rimRectF, sheenRadius, sheenRadius, sheenPaint);
             canvas.restoreToCount(save);
 
