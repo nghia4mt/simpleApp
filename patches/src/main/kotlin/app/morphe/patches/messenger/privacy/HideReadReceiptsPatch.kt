@@ -45,6 +45,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
+import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodImplementation
 
@@ -71,12 +72,19 @@ private const val MARK_READ_ICON = "ENVELOPE_OPEN"
 private const val QR_BUTTON =
     "Lcom/facebook/messaging/payments/plugins/core/qrscannerbutton/ThreadViewTitleBarQRScannerButtonImplementation;"
 private const val QR_BUTTON_TAG = "thread_view_title_bar_qr_scanner_button"
+private const val CALL_REQUEST_BUTTON =
+    "Lcom/facebook/messaging/rtc/plugins/threadviewbutton/callrequest/implementation/BICCallRequestButton;"
+private const val CALL_REQUEST_BUTTON_TAG = "call_request_button"
+private val MARK_TEMPLATES = listOf(
+    QR_BUTTON to QR_BUTTON_TAG,
+    CALL_REQUEST_BUTTON to CALL_REQUEST_BUTTON_TAG,
+)
 private const val THREAD_SCHEME = "Lcom/facebook/messaging/threadview/scheme/interfaces/ThreadViewColorScheme;"
 private const val MIG_SCHEME = "Lcom/facebook/mig/scheme/interfaces/MigColorScheme;"
 private const val LIST_BUILD = "Lcom/google/common/collect/ImmutableList\$Builder;->build()$IMMUTABLE_LIST"
 private const val LIST_COPY = "$IMMUTABLE_LIST->copyOf(Ljava/util/Collection;)$IMMUTABLE_LIST"
 private const val LIST_BUILDER = "Lcom/google/common/collect/ImmutableList\$Builder;"
-private val FACTORY_RETURNS = setOf("Ljava/util/List;", IMMUTABLE_LIST)
+private val FACTORY_RETURNS = setOf("Ljava/lang/Object;", "Ljava/lang/Iterable;", "Ljava/util/Collection;", "Ljava/util/List;", IMMUTABLE_LIST)
 
 private fun Method.isChatSeenBroadcast(): Boolean =
     AccessFlags.STATIC.isSet(accessFlags)
@@ -105,6 +113,7 @@ private data class MarkReadRecipe(
     val sessionReg: Int,
     val threadReg: Int,
     val migReg: Int,
+    val heldChat: List<String>,
     val scratch: List<Int>,
     val click: Method,
     val listenerTarget: String,
@@ -122,18 +131,36 @@ private data class MarkReadRecipe(
     val spec: String,
 )
 
+private fun Method.markHeldChat(): List<String>? {
+    if (AccessFlags.STATIC.isSet(accessFlags)) return null
+    val reads = code()
+        .filter { it.opcode == Opcode.IGET_OBJECT }
+        .mapNotNull { it.ref() as? FieldReference }
+        .distinctBy { "${it.definingClass}->${it.name}:${it.type}" }
+    val chatTypes = listOf(FB_USER_SESSION, THREAD_KEY_TYPE, MIG_SCHEME)
+    fun on(holder: FieldReference) = chatTypes.map { type ->
+        reads.filter { it.definingClass == holder.type && it.type == type }
+    }
+    val holder = reads.filter { it.definingClass == definingClass && on(it).all { fields -> fields.size == 1 } }
+        .singleOrNull() ?: return null
+    return listOf("${holder.definingClass}->${holder.name}:${holder.type}") +
+        on(holder).map { field -> field.single().let { "${it.definingClass}->${it.name}:${it.type}" } }
+}
+
 private fun BytecodePatchContext.hookMarkReadButton(classes: List<ClassDef>): Boolean {
     val byType = classes.associateBy { it.type }
-    val qrClass = byType[QR_BUTTON] ?: return false
+    val template = MARK_TEMPLATES.firstNotNullOfOrNull { (templateType, templateTag) ->
+        val templateClass = byType[templateType] ?: return@firstNotNullOfOrNull null
+        val bar = classes.asSequence()
+            .flatMap { it.methods.asSequence() }
+            .firstOrNull { method ->
+                templateTag in method.stringLiterals() &&
+                    method.code().any { (it.ref() as? FieldReference)?.definingClass == THREAD_SCHEME }
+            } ?: return@firstNotNullOfOrNull null
+        Triple(templateClass, templateTag, bar)
+    } ?: return false
 
-    // Locate the older top bar method referencing the QR button tag.
-    val olderBar = classes.asSequence()
-        .flatMap { it.methods.asSequence() }
-        .firstOrNull { method ->
-            QR_BUTTON_TAG in method.stringLiterals()
-                && method.code().any { (it.ref() as? FieldReference)?.definingClass == THREAD_SCHEME }
-        } ?: return false
-
+    val (templateClass, templateTag, olderBar) = template
     val barCode = olderBar.code()
     var builder: String? = null
     var builderScheme: String? = null
@@ -158,7 +185,7 @@ private fun BytecodePatchContext.hookMarkReadButton(classes: List<ClassDef>): Bo
                 val cand = ref?.toString()
                 if (cand != null && cand.startsWith("L")) builder = cand
             }
-            insn.opcode == Opcode.IGET_OBJECT && ref is FieldReference && ref.definingClass == QR_BUTTON && ref.type != THREAD_SCHEME -> {
+            insn.opcode == Opcode.IGET_OBJECT && ref is FieldReference && ref.definingClass == templateClass.type && ref.type != THREAD_SCHEME && ref.type != "Landroid/content/Context;" -> {
                 iconRead = ref
             }
             insn.opcode == Opcode.INVOKE_STATIC && ref is MethodReference && ref.parameterTypes.size == 1 && iconRead != null && iconProvider == null -> {
@@ -176,7 +203,7 @@ private fun BytecodePatchContext.hookMarkReadButton(classes: List<ClassDef>): Bo
                 val value = (insn as TwoRegisterInstruction).registerA
                 when {
                     ref.type == MIG_SCHEME -> builderScheme = ref.toString()
-                    ref.type == STRING && strings[value] == QR_BUTTON_TAG -> tagField = ref.toString()
+                    ref.type == STRING && strings[value] == templateTag -> tagField = ref.toString()
                     value == listenerRegister -> listenerField = ref.toString()
                 }
             }
@@ -207,13 +234,20 @@ private fun BytecodePatchContext.hookMarkReadButton(classes: List<ClassDef>): Bo
     val lc = listenerCase ?: return false
     val sp = spec ?: return false
 
-    val iconSource = qrClass.methods.filter { it.name == "<init>" }.flatMap { ctor ->
+    // 591 plugins may have no constructor of their own; fall back to the static factory that constructs it.
+    val iconCreators = templateClass.methods.filter { it.name == "<init>" }.ifEmpty {
+        classes.asSequence().flatMap { it.methods.asSequence() }.filter { m ->
+            m.code().any { it.opcode == Opcode.NEW_INSTANCE && (it.ref() as? TypeReference)?.type == templateClass.type }
+        }.toList()
+    }
+    val iconSource = iconCreators.flatMap { ctor ->
         val ic = ctor.code()
         (2 until ic.size).mapNotNull { k ->
             val store = ic[k].ref() as? FieldReference
             val src = ic[k - 2].ref() as? MethodReference
             if (ic[k].opcode == Opcode.IPUT_OBJECT
                 && store?.name == ir.name
+                && store.definingClass == templateClass.type
                 && ic[k - 1].opcode == Opcode.MOVE_RESULT_OBJECT
                 && ic[k - 2].opcode == Opcode.INVOKE_STATIC
                 && src != null
@@ -224,9 +258,9 @@ private fun BytecodePatchContext.hookMarkReadButton(classes: List<ClassDef>): Bo
     }.distinct().singleOrNull() ?: return false
 
     val providerType = iconCast ?: ip.substringAfter(")")
-    val setterMethod = classes.asSequence()
+    val setterCandidates = classes.asSequence()
         .flatMap { it.methods.asSequence() }
-        .firstOrNull { m ->
+        .filter { m ->
             AccessFlags.PUBLIC.isSet(m.accessFlags)
                 && AccessFlags.STATIC.isSet(m.accessFlags)
                 && m.returnType == "V"
@@ -239,7 +273,14 @@ private fun BytecodePatchContext.hookMarkReadButton(classes: List<ClassDef>): Bo
                 Opcode.IPUT,
                 Opcode.RETURN_VOID,
             )
-        } ?: return false
+        }.toList()
+    if (setterCandidates.isEmpty()) return false
+    val setterSteps = setterCandidates.map { m ->
+        val sc = m.code()
+        "${sc[0].ref()}|${sc[2].ref()}"
+    }
+    if (setterSteps.distinct().size != 1) return false
+    val setterMethod = setterCandidates.minBy { it.hookId() }
     val iconType = setterMethod.parameterTypes[0].toString()
     val iconEnumField = byType[iconType]?.methods?.singleOrNull { it.name == "<clinit>" }?.code()?.let { ic ->
         ic.indices.filter { (ic[it].ref() as? StringReference)?.string == MARK_READ_ICON }.flatMap { k ->
@@ -294,9 +335,26 @@ private fun BytecodePatchContext.hookMarkReadButton(classes: List<ClassDef>): Bo
     fun paramReg(type: String): Int? = paramTypes.indices.singleOrNull { paramTypes[it] == type }?.let { idx ->
         factoryMethod.parameterRegister(self + idx)
     }
-    val sessionReg = paramReg(FB_USER_SESSION) ?: return false
-    val threadReg = paramReg(THREAD_KEY_TYPE) ?: return false
-    val migReg = paramReg(MIG_SCHEME) ?: return false
+    val chatTypes = listOf(FB_USER_SESSION, THREAD_KEY_TYPE, MIG_SCHEME)
+    val directParams = chatTypes.map { paramReg(it) }
+    val heldChat = if (directParams.all { it == null } && chatTypes.none { it in paramTypes }) {
+        factoryMethod.markHeldChat() ?: return false
+    } else {
+        emptyList()
+    }
+    val sessionReg: Int
+    val threadReg: Int
+    val migReg: Int
+    if (heldChat.isEmpty()) {
+        sessionReg = directParams[0] ?: return false
+        threadReg = directParams[1] ?: return false
+        migReg = directParams[2] ?: return false
+    } else {
+        val receiverReg = factoryMethod.parameterRegister(0)
+        sessionReg = receiverReg
+        threadReg = receiverReg
+        migReg = receiverReg
+    }
     val locals = factoryMethod.localRegisterCount()
     if (locals < 3) return false
     val outRegs = returnSites.map { it.second }.toSet()
@@ -317,6 +375,7 @@ private fun BytecodePatchContext.hookMarkReadButton(classes: List<ClassDef>): Bo
         sessionReg = sessionReg,
         threadReg = threadReg,
         migReg = migReg,
+        heldChat = heldChat,
         scratch = scratch,
         click = clickMethod,
         listenerTarget = listenerTarget,
@@ -403,12 +462,23 @@ private fun BytecodePatchContext.hookMarkReadButton(classes: List<ClassDef>): Bo
     val (a, bReg, c) = recipe.scratch
     mutableFactory.addInstructions(
         0,
-        """
-        move-object/from16 v$a, v${recipe.sessionReg}
-        move-object/from16 v$bReg, v${recipe.threadReg}
-        move-object/from16 v$c, v${recipe.migReg}
-        invoke-static {v$a, v$bReg, v$c}, $MARK_READ_ENTER
-        """.trimIndent(),
+        if (recipe.heldChat.isEmpty()) {
+            """
+            move-object/from16 v$a, v${recipe.sessionReg}
+            move-object/from16 v$bReg, v${recipe.threadReg}
+            move-object/from16 v$c, v${recipe.migReg}
+            invoke-static {v$a, v$bReg, v$c}, $MARK_READ_ENTER
+            """.trimIndent()
+        } else {
+            """
+            move-object/from16 v$a, v${recipe.sessionReg}
+            iget-object v$a, v$a, ${recipe.heldChat[0]}
+            iget-object v$bReg, v$a, ${recipe.heldChat[2]}
+            iget-object v$c, v$a, ${recipe.heldChat[3]}
+            iget-object v$a, v$a, ${recipe.heldChat[1]}
+            invoke-static {v$a, v$bReg, v$c}, $MARK_READ_ENTER
+            """.trimIndent()
+        },
     )
 
     // Hook shared top bar click listener.
