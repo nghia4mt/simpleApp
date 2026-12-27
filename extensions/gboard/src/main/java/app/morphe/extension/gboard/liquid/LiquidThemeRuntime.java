@@ -38,6 +38,8 @@ public final class LiquidThemeRuntime {
     private static final int TAG_WINDOW_DONE = 0x53414C02;
     private static final int TAG_STYLED = 0x53414C03;
     private static final int TAG_REFRESH_QUEUED = 0x53414C04;
+    private static final int TAG_WINDOW_CLEARED = 0x53414C05;
+    private static final int TAG_APPLIED_SIG = 0x53414C06;
 
     private static final String SOFT_KEY_CLASS_SUFFIX = ".SoftKeyView";
 
@@ -71,21 +73,38 @@ public final class LiquidThemeRuntime {
             applyToRoot(root);
             if (root.getTag(TAG_ROOT_HOOKED) == null) {
                 root.setTag(TAG_ROOT_HOOKED, Boolean.TRUE);
-                root.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
+                root.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
                     @Override
-                    public void onGlobalLayout() {
+                    public void onViewAttachedToWindow(View v) {}
+
+                    @Override
+                    public void onViewDetachedFromWindow(View v) {
                         try {
-                            if (!root.isAttachedToWindow()) {
-                                return;
-                            }
-                            if (!GboardSettings.isLiquidThemeEnabled(root.getContext())) {
-                                clearRootGlass(root);
-                                return;
-                            }
-                            applyToRoot(root);
+                            clearWindowBlurIfNeeded(v, true);
+                            v.setTag(TAG_APPLIED_SIG, null);
+                            v.setTag(TAG_WINDOW_CLEARED, null);
+                            v.setTag(TAG_REFRESH_QUEUED, null);
                         } catch (Throwable ignored) {}
                     }
                 });
+                ViewTreeObserver vto = root.getViewTreeObserver();
+                if (vto != null) {
+                    vto.addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
+                        @Override
+                        public void onGlobalLayout() {
+                            try {
+                                if (!root.isAttachedToWindow()) {
+                                    return;
+                                }
+                                if (!GboardSettings.isLiquidThemeEnabled(root.getContext())) {
+                                    clearRootGlass(root);
+                                    return;
+                                }
+                                applyToRoot(root);
+                            } catch (Throwable ignored) {}
+                        }
+                    });
+                }
             }
         } catch (Throwable ignored) {}
     }
@@ -120,7 +139,7 @@ public final class LiquidThemeRuntime {
             if (keyView.getTag(TAG_STYLED) == null && !(keyView.getBackground() instanceof LiquidGlassDrawable)) {
                 return false;
             }
-            if (HonorLiquidGlass.isAvailable()) {
+            if (HonorLiquidGlass.isAvailable() && isKeyStateDirty(keyView)) {
                 scheduleKeyRefresh(keyView);
             }
             return true;
@@ -182,32 +201,73 @@ public final class LiquidThemeRuntime {
         return new LiquidGlassDrawable(kind, dark, radiusPx, strokePx, accent);
     }
 
-    private static void applyToRoot(View root) {
+    interface ViewMetrics {
+        int getWidth(View view);
+        int getHeight(View view);
+        void getLocationInWindow(View view, int[] outLocation);
+    }
+
+    @Nullable
+    private static volatile ViewMetrics sViewMetricsForTest;
+
+    static void setViewMetricsForTest(@Nullable ViewMetrics metrics) {
+        sViewMetricsForTest = metrics;
+    }
+
+    private static int viewWidth(View view) {
+        ViewMetrics m = sViewMetricsForTest;
+        return m != null ? m.getWidth(view) : view.getWidth();
+    }
+
+    private static int viewHeight(View view) {
+        ViewMetrics m = sViewMetricsForTest;
+        return m != null ? m.getHeight(view) : view.getHeight();
+    }
+
+    private static void viewLocationInWindow(View view, int[] outLocation) {
+        ViewMetrics m = sViewMetricsForTest;
+        if (m != null) {
+            m.getLocationInWindow(view, outLocation);
+            return;
+        }
+        try {
+            view.getLocationInWindow(outLocation);
+        } catch (Throwable ignored) {}
+    }
+
+    static void applyToRoot(View root) {
         Context ctx = root.getContext();
         boolean dark = isDarkMode(ctx);
         int accent = resolveAccentColor(ctx, dark);
+        boolean honor = HonorLiquidGlass.isAvailable();
         makeWindowTranslucent(root);
 
-        int w = root.getWidth();
-        int h = root.getHeight();
+        // Never enable full-window liquid glass on the IME window; clear any stale state once.
+        clearWindowBlurIfNeeded(root, false);
+
+        int w = viewWidth(root);
+        int h = viewHeight(root);
         float bodyRadius = dpToPx(ctx, 20f);
         RectF bounds = (w > 0 && h > 0) ? new RectF(0f, 0f, w, h) : null;
+        String sig = buildSignature(root, LiquidGlassDrawable.SurfaceKind.BODY, w, h, dark, accent, honor);
 
-        stripOpaqueContainerBackgrounds(root);
+        if (!sig.equals(root.getTag(TAG_APPLIED_SIG))) {
+            stripOpaqueContainerBackgrounds(root);
 
-        if (HonorLiquidGlass.isAvailable()) {
-            HonorLiquidGlass.applyWindowBlur(root, dark, false, bounds, bodyRadius);
-            boolean applied = HonorLiquidGlass.applyViewGlass(
-                    root, LiquidGlassDrawable.SurfaceKind.BODY, bounds, bodyRadius, dark, accent);
-            if (applied) {
-                root.setBackground(null);
+            if (honor && bounds != null) {
+                boolean applied = HonorLiquidGlass.applyViewGlass(
+                        root, LiquidGlassDrawable.SurfaceKind.BODY, bounds, bodyRadius, dark, accent);
+                if (applied) {
+                    root.setBackground(null);
+                } else {
+                    applyFallbackDrawable(root, LiquidGlassDrawable.SurfaceKind.BODY, dark);
+                }
             } else {
                 applyFallbackDrawable(root, LiquidGlassDrawable.SurfaceKind.BODY, dark);
             }
-        } else {
-            applyFallbackDrawable(root, LiquidGlassDrawable.SurfaceKind.BODY, dark);
+            root.setTag(TAG_APPLIED_SIG, sig);
+            root.setTag(TAG_STYLED, Boolean.TRUE);
         }
-        root.setTag(TAG_STYLED, Boolean.TRUE);
 
         styleKeyChildren(root, dark, accent);
     }
@@ -221,18 +281,25 @@ public final class LiquidThemeRuntime {
 
     private static void applyKeyGlass(View keyView, boolean dark, int accent) {
         Context ctx = keyView.getContext();
+        boolean honor = HonorLiquidGlass.isAvailable();
         boolean isAccent = isAccentKey(keyView);
         LiquidGlassDrawable.SurfaceKind kind = isAccent
                 ? LiquidGlassDrawable.SurfaceKind.ACCENT_KEY
                 : LiquidGlassDrawable.SurfaceKind.KEY;
 
-        int w = keyView.getWidth();
-        int h = keyView.getHeight();
+        int w = viewWidth(keyView);
+        int h = viewHeight(keyView);
+        String sig = buildSignature(keyView, kind, w, h, dark, accent, honor);
+        if (sig.equals(keyView.getTag(TAG_APPLIED_SIG))) {
+            return;
+        }
+
         float radiusPx = dpToPx(ctx, isAccent ? 16f : 10f);
         RectF bounds = (w > 0 && h > 0) ? new RectF(0f, 0f, w, h) : null;
 
         keyView.setTag(TAG_STYLED, Boolean.TRUE);
-        if (HonorLiquidGlass.isAvailable() && bounds != null) {
+        keyView.setTag(TAG_APPLIED_SIG, sig);
+        if (honor && bounds != null) {
             boolean applied = HonorLiquidGlass.applyViewGlass(keyView, kind, bounds, radiusPx, dark, accent);
             if (applied) {
                 keyView.setBackground(null);
@@ -243,18 +310,26 @@ public final class LiquidThemeRuntime {
         keyView.setElevation(dpToPx(ctx, 1.5f));
     }
 
-    private static void applyPopupStyle(View popupView) {
+    static void applyPopupStyle(View popupView) {
         Context ctx = popupView.getContext();
         boolean dark = isDarkMode(ctx);
         int accent = resolveAccentColor(ctx, dark);
-        float radiusPx = dpToPx(ctx, 14f);
-        int w = popupView.getWidth();
-        int h = popupView.getHeight();
-        RectF bounds = (w > 0 && h > 0) ? new RectF(0f, 0f, w, h) : null;
+        boolean honor = HonorLiquidGlass.isAvailable();
 
+        clearWindowBlurIfNeeded(popupView, false);
+
+        float radiusPx = dpToPx(ctx, 14f);
+        int w = viewWidth(popupView);
+        int h = viewHeight(popupView);
+        String sig = buildSignature(popupView, LiquidGlassDrawable.SurfaceKind.POPUP, w, h, dark, accent, honor);
+        if (sig.equals(popupView.getTag(TAG_APPLIED_SIG))) {
+            return;
+        }
+
+        RectF bounds = (w > 0 && h > 0) ? new RectF(0f, 0f, w, h) : null;
         popupView.setTag(TAG_STYLED, Boolean.TRUE);
-        if (HonorLiquidGlass.isAvailable()) {
-            HonorLiquidGlass.applyWindowBlur(popupView, dark, true, bounds, radiusPx);
+        popupView.setTag(TAG_APPLIED_SIG, sig);
+        if (honor && bounds != null) {
             if (HonorLiquidGlass.applyViewGlass(
                     popupView, LiquidGlassDrawable.SurfaceKind.POPUP, bounds, radiusPx, dark, accent)) {
                 popupView.setBackground(null);
@@ -263,6 +338,44 @@ public final class LiquidThemeRuntime {
         }
         applyFallbackDrawable(popupView, LiquidGlassDrawable.SurfaceKind.POPUP, dark);
         popupView.setElevation(dpToPx(ctx, 6f));
+    }
+
+    private static boolean isKeyStateDirty(View keyView) {
+        Context ctx = keyView.getContext();
+        boolean dark = isDarkMode(ctx);
+        int accent = resolveAccentColor(ctx, dark);
+        boolean isAccent = isAccentKey(keyView);
+        LiquidGlassDrawable.SurfaceKind kind = isAccent
+                ? LiquidGlassDrawable.SurfaceKind.ACCENT_KEY
+                : LiquidGlassDrawable.SurfaceKind.KEY;
+        String sig = buildSignature(
+                keyView, kind, viewWidth(keyView), viewHeight(keyView), dark, accent, HonorLiquidGlass.isAvailable());
+        return !sig.equals(keyView.getTag(TAG_APPLIED_SIG));
+    }
+
+    private static String buildSignature(
+            View view,
+            LiquidGlassDrawable.SurfaceKind kind,
+            int w,
+            int h,
+            boolean dark,
+            int accent,
+            boolean honor) {
+        int[] loc = new int[2];
+        viewLocationInWindow(view, loc);
+        return kind.ordinal() + ":" + w + "x" + h + "@" + loc[0] + "," + loc[1]
+                + ":" + (dark ? 1 : 0) + ":" + accent + ":" + (honor ? 1 : 0);
+    }
+
+    private static void clearWindowBlurIfNeeded(View view, boolean force) {
+        if (!HonorLiquidGlass.isAvailable()) {
+            return;
+        }
+        if (!force && view.getTag(TAG_WINDOW_CLEARED) != null) {
+            return;
+        }
+        HonorLiquidGlass.clearWindowBlur(view);
+        view.setTag(TAG_WINDOW_CLEARED, Boolean.TRUE);
     }
 
     private static void applyFallbackDrawable(View view, LiquidGlassDrawable.SurfaceKind kind, boolean dark) {
@@ -315,11 +428,15 @@ public final class LiquidThemeRuntime {
     }
 
     private static void clearRootGlass(View root) {
-        HonorLiquidGlass.clearViewGlass(root);
-        if (root.getBackground() instanceof LiquidGlassDrawable) {
-            root.setBackground(null);
+        clearWindowBlurIfNeeded(root, false);
+        if (root.getTag(TAG_STYLED) != null || root.getTag(TAG_APPLIED_SIG) != null) {
+            HonorLiquidGlass.clearViewGlass(root);
+            if (root.getBackground() instanceof LiquidGlassDrawable) {
+                root.setBackground(null);
+            }
+            root.setTag(TAG_STYLED, null);
+            root.setTag(TAG_APPLIED_SIG, null);
         }
-        root.setTag(TAG_STYLED, null);
         if (root instanceof ViewGroup) {
             clearKeyTags((ViewGroup) root);
         }
@@ -331,12 +448,13 @@ public final class LiquidThemeRuntime {
             if (child == null) {
                 continue;
             }
-            if (child.getTag(TAG_STYLED) != null) {
+            if (child.getTag(TAG_STYLED) != null || child.getTag(TAG_APPLIED_SIG) != null) {
                 HonorLiquidGlass.clearViewGlass(child);
                 if (child.getBackground() instanceof LiquidGlassDrawable) {
                     child.setBackground(null);
                 }
                 child.setTag(TAG_STYLED, null);
+                child.setTag(TAG_APPLIED_SIG, null);
             }
             if (child instanceof ViewGroup) {
                 clearKeyTags((ViewGroup) child);
@@ -443,13 +561,8 @@ public final class LiquidThemeRuntime {
 
     @RequiresApi(Build.VERSION_CODES.S)
     private static void configureWindowApi31(InputMethodService ims, Window window) {
-        if (HonorLiquidGlass.isAvailable()) {
-            return;
-        }
-        WindowManager wm = (WindowManager) ims.getSystemService(Context.WINDOW_SERVICE);
-        if (wm != null && wm.isCrossWindowBlurEnabled()) {
-            window.setBackgroundBlurRadius(Math.round(dpToPx(ims, 24f)));
-        }
+        // Keep the full-screen IME window transparent instead of blurring apps above the keyboard.
+        window.setBackgroundBlurRadius(0);
     }
 
     @Nullable

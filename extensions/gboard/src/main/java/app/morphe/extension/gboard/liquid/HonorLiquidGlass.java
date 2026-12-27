@@ -146,10 +146,33 @@ public final class HonorLiquidGlass {
         }
     }
 
+    interface Backend {
+        boolean applyWindowBlur(
+                View anchorView,
+                boolean dark,
+                boolean popup,
+                @Nullable RectF shapeBounds,
+                float radiusPx);
+
+        boolean clearWindowBlur(View anchorView);
+
+        boolean applyViewGlass(
+                View view,
+                LiquidGlassDrawable.SurfaceKind kind,
+                @Nullable RectF localBounds,
+                float cornerRadiusPx,
+                boolean dark,
+                int accentColor);
+
+        void clearViewGlass(View view);
+    }
+
     @Nullable
     private static volatile Boolean sAvailable;
     @Nullable
     private static volatile Bridge sBridge;
+    @Nullable
+    private static volatile Backend sBackend;
 
     private HonorLiquidGlass() {}
 
@@ -158,6 +181,9 @@ public final class HonorLiquidGlass {
      * present and link cleanly on this device. Cached after the first probe.
      */
     public static boolean isAvailable() {
+        if (sBackend != null) {
+            return true;
+        }
         Boolean cached = sAvailable;
         if (cached != null) {
             return cached;
@@ -181,6 +207,7 @@ public final class HonorLiquidGlass {
         synchronized (HonorLiquidGlass.class) {
             sAvailable = null;
             sBridge = null;
+            sBackend = null;
         }
     }
 
@@ -189,12 +216,23 @@ public final class HonorLiquidGlass {
             sAvailable = override;
             if (!Boolean.TRUE.equals(override)) {
                 sBridge = null;
+                sBackend = null;
             }
+        }
+    }
+
+    static void setBackendForTest(@Nullable Backend backend) {
+        synchronized (HonorLiquidGlass.class) {
+            sBackend = backend;
+            sAvailable = backend != null ? Boolean.TRUE : null;
         }
     }
 
     /**
      * Applies window-level Honor liquid blur backdrop when supported by the firmware.
+     * <p>
+     * Refuses null or empty {@code shapeBounds} so a full-screen IME window can never be
+     * covered with a blurred liquid-glass overlay.
      */
     public static boolean applyWindowBlur(
             @Nullable View anchorView,
@@ -202,7 +240,14 @@ public final class HonorLiquidGlass {
             boolean popup,
             @Nullable RectF shapeBounds,
             float radiusPx) {
-        if (anchorView == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !isAvailable()) {
+        if (anchorView == null || isEmptyRect(shapeBounds) || !isAvailable()) {
+            return false;
+        }
+        Backend backend = sBackend;
+        if (backend != null) {
+            return backend.applyWindowBlur(anchorView, dark, popup, shapeBounds, radiusPx);
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             return false;
         }
         Bridge b = sBridge;
@@ -210,6 +255,54 @@ public final class HonorLiquidGlass {
             return false;
         }
         return applyWindowBlurApi29(b, anchorView, dark, popup, shapeBounds, radiusPx);
+    }
+
+    private static boolean isEmptyRect(@Nullable RectF rect) {
+        return rect == null || rect.isEmpty() || rect.right <= rect.left || rect.bottom <= rect.top;
+    }
+
+    /**
+     * Disables any previously enabled window-level Honor liquid glass on {@code anchorView}'s
+     * window surface so no stale full-screen blur can remain over underlying apps.
+     */
+    public static boolean clearWindowBlur(@Nullable View anchorView) {
+        if (anchorView == null || !isAvailable()) {
+            return false;
+        }
+        Backend backend = sBackend;
+        if (backend != null) {
+            return backend.clearWindowBlur(anchorView);
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            return false;
+        }
+        Bridge b = sBridge;
+        if (b == null || b.getSurfaceControl == null || b.setWindowLiquidGlassEnable == null) {
+            return false;
+        }
+        return clearWindowBlurApi29(b, anchorView);
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private static boolean clearWindowBlurApi29(Bridge b, View anchorView) {
+        try {
+            Object scObj = b.getSurfaceControl.invoke(null, anchorView);
+            if (!(scObj instanceof SurfaceControl)) {
+                return false;
+            }
+            SurfaceControl sc = (SurfaceControl) scObj;
+            if (!sc.isValid()) {
+                return false;
+            }
+            Object material = b.liquidCtor.newInstance();
+            Object blur = b.blurCtor.newInstance();
+            b.blurSetRadius.invoke(blur, 0f);
+            b.setBlurParamEx.invoke(material, blur);
+            b.setWindowLiquidGlassEnable.invoke(null, sc, false, material);
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)
@@ -272,6 +365,10 @@ public final class HonorLiquidGlass {
             int accentColor) {
         if (view == null || !isAvailable()) {
             return false;
+        }
+        Backend backend = sBackend;
+        if (backend != null) {
+            return backend.applyViewGlass(view, kind, localBounds, cornerRadiusPx, dark, accentColor);
         }
         Bridge b = sBridge;
         if (b == null) {
@@ -391,6 +488,11 @@ public final class HonorLiquidGlass {
     /** Clears any attached Honor liquid material from {@code view} safely. */
     public static void clearViewGlass(@Nullable View view) {
         if (view == null || !isAvailable()) {
+            return;
+        }
+        Backend backend = sBackend;
+        if (backend != null) {
+            backend.clearViewGlass(view);
             return;
         }
         Bridge b = sBridge;
