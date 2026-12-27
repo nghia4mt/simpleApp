@@ -1,0 +1,138 @@
+package app.morphe.extension.instagram;
+
+import android.content.Context;
+import android.view.Window;
+import android.view.WindowManager;
+
+import androidx.annotation.Nullable;
+
+import java.util.List;
+
+import app.morphe.extension.instagram.settings.Settings;
+import app.morphe.extension.shared.Logger;
+import app.morphe.extension.shared.Utils;
+
+/**
+ * Lightweight, BaseSettings-free entry points for Instagram bytecode hooks.
+ * <p>
+ * Intentionally holds no {@code Setting} static fields so early calls before
+ * {@link Utils#setContext(Context)} completes never trigger {@code BaseSettings.<clinit>()}
+ * prematurely.
+ */
+@SuppressWarnings("unused")
+public final class InstagramHooks {
+    static volatile boolean homeFeedFiltered;
+
+    private InstagramHooks() {
+    }
+
+    /**
+     * Initializes the shared extension context during Instagram startup.
+     * Safe to invoke before {@code BaseSettings} is loaded and in secondary processes.
+     */
+    public static void initContext(@Nullable Context context) {
+        if (context == null) {
+            return;
+        }
+        try {
+            Utils.setContext(context);
+        } catch (Throwable failure) {
+            Logger.printException(() -> "InstagramHooks: failed to initialize Instagram context", failure);
+        }
+    }
+
+    /** Returns true when FLAG_SECURE screenshot protection should be stripped. */
+    public static boolean allowScreenshots() {
+        if (!Utils.isContextSet()) {
+            return true;
+        }
+        try {
+            return Settings.ALLOW_SCREENSHOTS.get();
+        } catch (Throwable failure) {
+            return true;
+        }
+    }
+
+    /**
+     * Stand-in for {@link Window#setFlags(int, int)} that clears {@code FLAG_SECURE} from
+     * {@code flags} while screenshot bypass is enabled, keeping {@code mask} intact so an
+     * active secure flag on the window is also cleared.
+     */
+    public static void setWindowFlags(@Nullable Window window, int flags, int mask) {
+        if (window == null) {
+            return;
+        }
+        int effectiveFlags = allowScreenshots() ? (flags & ~WindowManager.LayoutParams.FLAG_SECURE) : flags;
+        window.setFlags(effectiveFlags, mask);
+    }
+
+    /**
+     * Stand-in for {@link Window#addFlags(int)} that strips {@code FLAG_SECURE} while
+     * screenshot bypass is enabled.
+     */
+    public static void addWindowFlags(@Nullable Window window, int flags) {
+        if (window == null) {
+            return;
+        }
+        int effectiveFlags = allowScreenshots() ? (flags & ~WindowManager.LayoutParams.FLAG_SECURE) : flags;
+        window.addFlags(effectiveFlags);
+    }
+
+    /** Returns true when Home feed items should be filtered out. */
+    public static boolean hideHomeFeed() {
+        if (!Utils.isContextSet()) {
+            return true;
+        }
+        try {
+            return Settings.HIDE_HOME_FEED.get();
+        } catch (Throwable failure) {
+            return true;
+        }
+    }
+
+    /**
+     * Filters an item read for the Home feed. Returns {@code null} while Home feed hiding
+     * is enabled so both the network response parser and cached feed reader skip it cleanly.
+     */
+    @Nullable
+    public static Object filterHomeFeedItem(@Nullable Object item) {
+        if (item == null) {
+            return null;
+        }
+        if (!hideHomeFeed()) {
+            return item;
+        }
+        if (!homeFeedFiltered) {
+            homeFeedFiltered = true;
+            Logger.printDebug(() -> "InstagramHooks: filtering Home feed items");
+        }
+        return null;
+    }
+
+    /**
+     * Guards indexed list insertions (such as "New posts for you" at index 1) when Home feed
+     * filtering leaves the list shorter than the target index.
+     */
+    public static void safeIndexedInsert(@Nullable List<Object> list, int index, @Nullable Object element) {
+        if (list == null) {
+            return;
+        }
+        int size = list.size();
+        if (index > size && size == 0 && hideHomeFeed()) {
+            return;
+        }
+        int clamped = Math.max(0, Math.min(index, size));
+        list.add(clamped, element);
+    }
+
+    /**
+     * Clears the "has next page" flag on an emptied Home feed so Instagram renders its empty
+     * state instead of keeping an infinite loading shimmer.
+     */
+    public static int feedHasNextPage(int hasMore) {
+        if (hasMore == 0 || !homeFeedFiltered) {
+            return hasMore;
+        }
+        return hideHomeFeed() ? 0 : hasMore;
+    }
+}

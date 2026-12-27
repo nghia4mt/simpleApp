@@ -164,7 +164,43 @@ internal object AppCompatibilities {
         app.morphe.patches.youtube.shared.Constants.COMPATIBILITY_YOUTUBE,
     )
 
+    private const val INSTAGRAM_COLOR = 0xE1306C
+
+    const val INSTAGRAM_PACKAGE = "com.instagram.android"
+
+    /** Original Instagram signing certificate SHA-256 digest (v3.0). */
+    const val INSTAGRAM_SIGNER_SHA256 =
+        "5f3e50f435583c9ae626302a71f7340044087a7e2c60adacfc254205a993e305"
+
+    /** Meta rotated signing certificate SHA-256 digest for Instagram (v3.1). */
+    const val INSTAGRAM_ROTATED_SIGNER_SHA256 =
+        "3a10c50c18ba937506c2875e9047be74f8fd8b86fae2ff9feaa50a81fcb4c014"
+
+    const val INSTAGRAM_TARGET_VERSION = "460.0.0.45.74"
+    const val INSTAGRAM_TARGET_VERSION_CODE = 386614099
+    const val INSTAGRAM_TARGET_MIN_SDK = 28
+
+    fun instagram(): Array<Compatibility> = arrayOf(
+        Compatibility(
+            name = "Instagram",
+            packageName = INSTAGRAM_PACKAGE,
+            apkFileType = ApkFileType.APK,
+            appIconColor = INSTAGRAM_COLOR,
+            signatures = setOf(INSTAGRAM_SIGNER_SHA256, INSTAGRAM_ROTATED_SIGNER_SHA256),
+            targets = listOf(
+                AppTarget(
+                    version = INSTAGRAM_TARGET_VERSION,
+                    versionCodes = mapOf(
+                        SupportedAbi.ARM64_V8A to INSTAGRAM_TARGET_VERSION_CODE,
+                    ),
+                    minSdk = INSTAGRAM_TARGET_MIN_SDK,
+                ),
+            ),
+        ),
+    )
+
     /** Every app the bundle declares, for the checks that cover all of them. */
     fun declared(): List<Compatibility> =
-        tiktok().toList() + gboard().toList() + facebook().toList() + messenger().toList() + youtube().toList()
+        tiktok().toList() + gboard().toList() + facebook().toList() + messenger().toList() +
+            instagram().toList() + youtube().toList()
 }
