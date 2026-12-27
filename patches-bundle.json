@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-27T17:21:26Z",
-  "description": "Gboard Liquid theme Enter key alignment matching the bottom key row, with crisp green color and a centered arrow icon.",
-  "download_url": "https://github.com/nghia4mt/simpleApp/releases/download/v1.0.38-rc7/patches-1.0.38-rc7.mpp",
+  "created_at": "2026-12-27T17:53:45Z",
+  "description": "Fix Gboard Liquid Enter key insets and remove the sheen seam.",
+  "download_url": "https://github.com/nghia4mt/simpleApp/releases/download/v1.0.38-rc8/patches-1.0.38-rc8.mpp",
   "signature_download_url": "",
-  "version": "1.0.38-rc7",
+  "version": "1.0.38-rc8",
   "public_key": "jaYdG5ooQJe2tDVqN8BzqrhGA/jp0izOB2du1vOSGME="
 }
