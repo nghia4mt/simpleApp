@@ -5,6 +5,8 @@
  * https://github.com/MorpheApp/morphe-patches/pull/5145
  * https://github.com/MorpheApp/morphe-patches/pull/3481
  * https://github.com/MorpheApp/morphe-patches/pull/6189
+ * https://github.com/MorpheApp/morphe-patches/pull/6876
+ * https://github.com/MorpheApp/morphe-patches/pull/7036
  *
  * Original hard forked code:
  * https://github.com/ReVanced/revanced-patches/commit/724e6d61b2ecd868c1a9a37d465a688e83a74799
@@ -51,10 +53,13 @@ import com.android.tools.smali.dexlib2.immutable.reference.ImmutableStringRefere
 internal const val EXTENSION_CLASS =
     "Lapp/morphe/extension/shared/patches/GmsCoreSupportPatch;"
 
+private const val OLD_MICROG_ACTIVITY_CLASS_NAME =
+    "app.morphe.extension.shared.patches.OldMicroGActivity"
+
 /**
- * Old vendor id for maximum backwards compatibility.
+ * Package name prefix of Morphe MicroG 8.0 and later. Older versions use "app.revanced".
  */
-internal const val GMS_CORE_VENDOR_GROUP_ID = "app.revanced"
+internal const val GMS_CORE_VENDOR_GROUP_ID = "app.morphe"
 
 /**
  * A patch that allows patched Google apps to run without root and under a different package name
@@ -224,6 +229,32 @@ fun gmsCoreSupportPatch(
                         "const-string v$packageNameRegister, \"$fromPackageName\""
                     )
                 }
+            }
+        }
+
+        // Both clients must use the same version, otherwise each one discards the token of the other.
+        arrayOf("FirebaseMessaging", "FirebaseInstanceId").forEach { client ->
+            FirebaseSaveTokenFingerprint(client).let {
+                val putVersion = it.instructionMatches[1]
+                val versionRegister = putVersion.instruction.registersUsed[2]
+                it.method.addInstructions(
+                    putVersion.index,
+                    """
+                        invoke-static { v$versionRegister }, $EXTENSION_CLASS->getPushTokenVersion(Ljava/lang/String;)Ljava/lang/String;
+                        move-result-object v$versionRegister
+                    """
+                )
+            }
+
+            val tokenClass = FirebaseLoadTokenFingerprint(client).method.returnType
+            FirebaseTokenVersionCheckFingerprint(tokenClass).matchAll().forEach {
+                val compareVersion = it.instructionMatches.last()
+                val (appVersionRegister, cachedVersionRegister) = compareVersion.instruction.registersUsed
+                it.method.replaceInstruction(
+                    compareVersion.index,
+                    "invoke-static { v$appVersionRegister, v$cachedVersionRegister }, " +
+                            "$EXTENSION_CLASS->isPushTokenVersionCurrent(Ljava/lang/String;Ljava/lang/String;)Z"
+                )
             }
         }
 
@@ -570,12 +601,6 @@ fun gmsCoreSupportResourcePatch(
                     setAttribute("android:name", "$GMS_CORE_VENDOR_GROUP_ID.android.gms.SPOOFED_PACKAGE_SIGNATURE")
                     setAttribute("android:value", spoofedPackageSignature)
                 }
-
-                // GmsCore presence detection in extension.
-                application.appendChild("meta-data") {
-                    setAttribute("android:name", "app.revanced.MICROG_PACKAGE_NAME")
-                    setAttribute("android:value", "$GMS_CORE_VENDOR_GROUP_ID.android.gms")
-                }
             }
         }
 
@@ -612,6 +637,10 @@ fun gmsCoreSupportResourcePatch(
                 // The variants are made visible to the package manager by gmsCorePackageQueriesPatch.
                 // Also add the external PoToken provider app to the queries.
                 manifest.elements("queries").firstOrNull()?.let { queries ->
+                    // Without this the app cannot find MicroG on Android 11+.
+                    queries.appendChild("package") {
+                        setAttribute("android:name", "$GMS_CORE_VENDOR_GROUP_ID.android.gms")
+                    }
                     queries.appendChild("package") { setAttribute("android:name", "app.morphe.pot.helper") }
                     queries.parent!!.insertChild(queries.index + 1, "uses-permission") {
                         setAttribute("android:name", "android.permission.REQUEST_DELETE_PACKAGES")
@@ -620,8 +649,25 @@ fun gmsCoreSupportResourcePatch(
             }
         }
 
+        /**
+         * Add the activity that is shown instead of the app if only MicroG 7 or older is installed.
+         */
+        fun addOldMicroGActivity() {
+            resourceXml("AndroidManifest.xml").use { manifest ->
+                manifest.elements("application").first().appendChild("activity") {
+                    setAttribute("android:name", OLD_MICROG_ACTIVITY_CLASS_NAME)
+                    setAttribute("android:exported", "false")
+                    // Closed when the user leaves it, so opening the app always checks MicroG again.
+                    setAttribute("android:excludeFromRecents", "true")
+                    setAttribute("android:noHistory", "true")
+                    setAttribute("android:theme", "@android:style/Theme.Translucent.NoTitleBar")
+                }
+            }
+        }
+
         patchManifest()
         addSpoofingMetadata()
+        addOldMicroGActivity()
 
         screen.addPreferences(
             PreferenceScreenPreference(
