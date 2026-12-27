@@ -50,7 +50,8 @@ public final class LiquidGlassDrawable extends Drawable {
     private final RectF rectF = new RectF();
     private final RectF rimRectF = new RectF();
 
-    private int lastGradientHeight = -1;
+    private int lastGradientTop = Integer.MIN_VALUE;
+    private int lastGradientBottom = Integer.MIN_VALUE;
     private boolean pressed;
 
     public LiquidGlassDrawable(
@@ -183,7 +184,8 @@ public final class LiquidGlassDrawable extends Drawable {
             insetTopPx = t;
             insetRightPx = r;
             insetBottomPx = b;
-            lastGradientHeight = -1;
+            lastGradientTop = Integer.MIN_VALUE;
+            lastGradientBottom = Integer.MIN_VALUE;
             invalidateSelf();
         }
     }
@@ -235,7 +237,8 @@ public final class LiquidGlassDrawable extends Drawable {
     @Override
     protected void onBoundsChange(@NonNull Rect bounds) {
         super.onBoundsChange(bounds);
-        lastGradientHeight = -1;
+        lastGradientTop = Integer.MIN_VALUE;
+        lastGradientBottom = Integer.MIN_VALUE;
     }
 
     @Override
@@ -256,13 +259,29 @@ public final class LiquidGlassDrawable extends Drawable {
         }
 
         float h = rectF.height();
-        int hKey = Math.round(h);
-        if (lastGradientHeight != hKey) {
-            lastGradientHeight = hKey;
+        float halfStroke = strokeWidthPx * 0.5f;
+        int topKey = Math.round(rectF.top);
+        int bottomKey = Math.round(rectF.bottom);
+        if (lastGradientTop != topKey || lastGradientBottom != bottomKey) {
+            lastGradientTop = topKey;
+            lastGradientBottom = bottomKey;
             fillPaint.setShader(new LinearGradient(
                     0f, rectF.top, 0f, rectF.bottom,
                     fillTopColor, fillBottomColor,
                     Shader.TileMode.CLAMP));
+            if (sheenColor != 0 && h >= 8f) {
+                float sheenTop = rectF.top + halfStroke;
+                float effectiveRadiusForSheen = pillShape
+                        ? Math.min(rectF.width(), h) * 0.5f
+                        : Math.min(cornerRadiusPx, Math.min(rectF.width(), h) * 0.5f);
+                float sheenHeight = Math.min(h * 0.48f, effectiveRadiusForSheen * 1.6f + 8f);
+                sheenPaint.setShader(new LinearGradient(
+                        0f, sheenTop, 0f, sheenTop + sheenHeight,
+                        sheenColor, 0x00FFFFFF,
+                        Shader.TileMode.CLAMP));
+            } else {
+                sheenPaint.setShader(null);
+            }
         }
 
         float effectiveRadius = pillShape
@@ -275,20 +294,17 @@ public final class LiquidGlassDrawable extends Drawable {
             canvas.drawRoundRect(rectF, effectiveRadius, effectiveRadius, pressedPaint);
         }
 
-        // Subtle upper specular sheen on larger surfaces for beveled glass depth.
+        // Subtle upper specular sheen fading smoothly to transparent to avoid hard horizontal seams.
         if (h >= 8f) {
-            float halfStroke = strokeWidthPx * 0.5f;
             rimRectF.set(
                     rectF.left + halfStroke,
                     rectF.top + halfStroke,
                     rectF.right - halfStroke,
                     rectF.bottom - halfStroke);
-            float insetHeight = Math.min(h * 0.42f, effectiveRadius * 1.4f + 6f);
             float sheenRadius = Math.max(0f, effectiveRadius - halfStroke);
-            int save = canvas.save();
-            canvas.clipRect(rectF.left, rectF.top, rectF.right, rectF.top + insetHeight);
-            canvas.drawRoundRect(rimRectF, sheenRadius, sheenRadius, sheenPaint);
-            canvas.restoreToCount(save);
+            if (sheenColor != 0) {
+                canvas.drawRoundRect(rimRectF, sheenRadius, sheenRadius, sheenPaint);
+            }
 
             canvas.drawRoundRect(rimRectF, sheenRadius, sheenRadius, rimPaint);
         }

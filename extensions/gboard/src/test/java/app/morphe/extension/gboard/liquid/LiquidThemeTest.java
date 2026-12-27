@@ -377,10 +377,12 @@ public class LiquidThemeTest {
         RectF enterBounds = backend.lastBoundsByView.get(enterKey);
         assertNotNull(dotBounds);
         assertNotNull(enterBounds);
-        assertEquals(0f, enterBounds.left, 0.5f);
-        assertEquals(0f, enterBounds.top, 0.5f);
-        assertEquals(168f, enterBounds.right, 0.5f);
-        assertEquals(132f, enterBounds.bottom, 0.5f);
+        // Shared symmetric insets (3dp horizontal = 9px, 4dp vertical = 12px on 3x fallback density).
+        assertEquals(9f, enterBounds.left, 0.5f);
+        assertEquals(12f, enterBounds.top, 0.5f);
+        assertEquals(159f, enterBounds.right, 0.5f);
+        assertEquals(120f, enterBounds.bottom, 0.5f);
+        assertEquals(dotBounds.left, enterBounds.left, 0.5f);
         assertEquals(dotBounds.top, enterBounds.top, 0.5f);
         assertEquals(dotBounds.bottom, enterBounds.bottom, 0.5f);
         assertEquals(backend.lastRadiusByView.get(dotKey), backend.lastRadiusByView.get(enterKey), 0.5f);
@@ -410,10 +412,24 @@ public class LiquidThemeTest {
         assertFalse(enterGlass.isPillShape());
         assertEquals(dotGlass.isPillShape(), enterGlass.isPillShape());
         assertEquals(dotGlass.getCornerRadiusPx(), enterGlass.getCornerRadiusPx(), 0.5f);
-        assertEquals(0, enterGlass.getInsetLeftPx());
-        assertEquals(0, enterGlass.getInsetTopPx());
-        assertEquals(0, enterGlass.getInsetRightPx());
-        assertEquals(0, enterGlass.getInsetBottomPx());
+        assertEquals(dotGlass.getInsetLeftPx(), enterGlass.getInsetLeftPx());
+        assertEquals(dotGlass.getInsetTopPx(), enterGlass.getInsetTopPx());
+        assertEquals(dotGlass.getInsetRightPx(), enterGlass.getInsetRightPx());
+        assertEquals(dotGlass.getInsetBottomPx(), enterGlass.getInsetBottomPx());
+        assertEquals(9, enterGlass.getInsetLeftPx());
+        assertEquals(12, enterGlass.getInsetTopPx());
+        assertEquals(9, enterGlass.getInsetRightPx());
+        assertEquals(12, enterGlass.getInsetBottomPx());
+    }
+
+    @Test
+    public void computeKeyBoundsClampsTinyKeysSafely() {
+        RectF bounds = LiquidThemeRuntime.computeKeyBounds(20, 24, 9, 12);
+        // Clamped to size / 4 so at least half the key remains visible.
+        assertEquals(5f, bounds.left, 0.5f);
+        assertEquals(6f, bounds.top, 0.5f);
+        assertEquals(15f, bounds.right, 0.5f);
+        assertEquals(18f, bounds.bottom, 0.5f);
     }
 
     private static final class RecordingBackend implements HonorLiquidGlass.Backend {

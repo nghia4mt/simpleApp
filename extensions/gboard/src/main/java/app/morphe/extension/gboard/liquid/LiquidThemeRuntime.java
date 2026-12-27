@@ -53,6 +53,8 @@ public final class LiquidThemeRuntime {
     private static final float MIN_BODY_WIDTH_RATIO = 0.6f;
     private static final float MIN_BODY_HEIGHT_DP = 80f;
     static final float KEY_CORNER_DP = 10f;
+    static final float KEY_INSET_HORIZONTAL_DP = 3f;
+    static final float KEY_INSET_VERTICAL_DP = 4f;
 
     private static final String SOFT_KEY_CLASS_SUFFIX = ".SoftKeyView";
 
@@ -320,6 +322,23 @@ public final class LiquidThemeRuntime {
         return rect;
     }
 
+    private static int clampKeyInset(int sizePx, int requestedInsetPx) {
+        if (sizePx <= 0 || requestedInsetPx <= 0) {
+            return 0;
+        }
+        return Math.min(requestedInsetPx, sizePx / 4);
+    }
+
+    static RectF computeKeyBounds(int width, int height, int insetX, int insetY) {
+        int safeW = Math.max(0, width);
+        int safeH = Math.max(0, height);
+        int left = clampKeyInset(safeW, insetX);
+        int top = clampKeyInset(safeH, insetY);
+        int right = Math.max(left, safeW - left);
+        int bottom = Math.max(top, safeH - top);
+        return makeRect(left, top, right, bottom);
+    }
+
     static RectF computeAccentKeyBounds(
             int width,
             int height,
@@ -328,7 +347,7 @@ public final class LiquidThemeRuntime {
             int padRight,
             int padBottom,
             int minInsetPx) {
-        return makeRect(0f, 0f, Math.max(0, width), Math.max(0, height));
+        return computeKeyBounds(width, height, minInsetPx, minInsetPx);
     }
 
     static float computeAccentCornerRadius(@Nullable Context context, @Nullable RectF bounds) {
@@ -587,8 +606,13 @@ public final class LiquidThemeRuntime {
             return;
         }
 
+        int rawInsetX = Math.round(dpToPx(ctx, KEY_INSET_HORIZONTAL_DP));
+        int rawInsetY = Math.round(dpToPx(ctx, KEY_INSET_VERTICAL_DP));
+        int insetX = w > 0 ? clampKeyInset(w, rawInsetX) : rawInsetX;
+        int insetY = h > 0 ? clampKeyInset(h, rawInsetY) : rawInsetY;
+
         float radiusPx = dpToPx(ctx, KEY_CORNER_DP);
-        RectF bounds = (w > 0 && h > 0) ? makeRect(0f, 0f, w, h) : null;
+        RectF bounds = (w > 0 && h > 0) ? computeKeyBounds(w, h, insetX, insetY) : null;
         if (isAccent) {
             stripConflictingChildBackgrounds(keyView);
             centerAccentKeyIcon(keyView);
@@ -607,7 +631,7 @@ public final class LiquidThemeRuntime {
         Drawable bg = keyView.getBackground();
         if (bg instanceof LiquidGlassDrawable) {
             LiquidGlassDrawable glass = (LiquidGlassDrawable) bg;
-            glass.setInsets(0, 0, 0, 0);
+            glass.setInsets(insetX, insetY, insetX, insetY);
             glass.setPillShape(false);
         }
         keyView.setElevation(dpToPx(ctx, 1.5f));
