@@ -12,6 +12,7 @@ import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.RectF;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.view.View;
 import android.widget.FrameLayout;
 
@@ -29,10 +30,12 @@ import app.morphe.extension.gboard.settings.GboardSettings;
 public class LiquidThemeTest {
 
     private Context fakeContext;
+    private int testDisplayHeight;
 
     @Before
     public void setUp() {
         HonorLiquidGlass.resetForTest();
+        testDisplayHeight = 0;
         LiquidThemeRuntime.setViewMetricsForTest(new LiquidThemeRuntime.ViewMetrics() {
             @Override
             public int getWidth(View view) {
@@ -51,6 +54,31 @@ public class LiquidThemeTest {
                     outLocation[0] = tv.testLocX;
                     outLocation[1] = tv.testLocY;
                 }
+            }
+
+            @Override
+            public int getDisplayHeight(Context context) {
+                return testDisplayHeight;
+            }
+
+            @Override
+            public int getPaddingLeft(View view) {
+                return view instanceof TestView ? ((TestView) view).testPadLeft : view.getPaddingLeft();
+            }
+
+            @Override
+            public int getPaddingTop(View view) {
+                return view instanceof TestView ? ((TestView) view).testPadTop : view.getPaddingTop();
+            }
+
+            @Override
+            public int getPaddingRight(View view) {
+                return view instanceof TestView ? ((TestView) view).testPadRight : view.getPaddingRight();
+            }
+
+            @Override
+            public int getPaddingBottom(View view) {
+                return view instanceof TestView ? ((TestView) view).testPadBottom : view.getPaddingBottom();
             }
         });
         final Map<String, Object> store = new HashMap<>();
@@ -265,11 +293,118 @@ public class LiquidThemeTest {
         assertEquals(1, backend.viewGlassClearCalls);
     }
 
+    @Test
+    public void fullScreenInputViewIsSkippedAndOnlyKeyboardContainerGetsBodyGlass() {
+        RecordingBackend backend = new RecordingBackend();
+        HonorLiquidGlass.setBackendForTest(backend);
+        GboardSettings.setLiquidThemeEnabled(fakeContext, true);
+        testDisplayHeight = 2641;
+
+        assertTrue(LiquidThemeRuntime.isFullScreenWrapper(2641, 2641));
+        assertTrue(LiquidThemeRuntime.isFullScreenWrapper(1849, 2641));
+        assertFalse(LiquidThemeRuntime.isFullScreenWrapper(1848, 2641));
+        assertFalse(LiquidThemeRuntime.isFullScreenWrapper(2641, 0));
+
+        // Simulate Gboard 18.8.4 hierarchy: full-screen InputView -> full-screen wrapper -> keyboard body.
+        TestView inputView = new TestView(fakeContext, 1256, 2641, 0, 0);
+        TestView fullWrapper = new TestView(fakeContext, 1256, 2641, 0, 0);
+        TestView keyboardBody = new TestView(fakeContext, 1256, 1132, 0, 1509);
+        TestView keyRow = new TestView(fakeContext, 1256, 180, 0, 2400);
+        SoftKeyView letterKey = new SoftKeyView(fakeContext, 110, 140, 20, 2400, null);
+        keyRow.addTestChild(letterKey);
+        keyboardBody.addTestChild(keyRow);
+        fullWrapper.addTestChild(keyboardBody);
+        inputView.addTestChild(fullWrapper);
+
+        LiquidThemeRuntime.onInputViewAttached(inputView);
+
+        assertEquals(0, backend.windowBlurEnableCalls);
+        assertFalse("InputView full-screen root must never receive BODY glass",
+                backend.styledViews.contains(inputView));
+        assertFalse("Full-screen inner wrapper must never receive BODY glass",
+                backend.styledViews.contains(fullWrapper));
+        assertTrue("Real keyboard body container must receive BODY glass",
+                backend.styledViews.contains(keyboardBody));
+        assertEquals(LiquidGlassDrawable.SurfaceKind.BODY, backend.lastKindByView.get(keyboardBody));
+        assertEquals(LiquidGlassDrawable.SurfaceKind.KEY, backend.lastKindByView.get(letterKey));
+    }
+
+    @Test
+    public void fullScreenInputViewWithoutReadyBodyContainerStaysTransparent() {
+        RecordingBackend backend = new RecordingBackend();
+        HonorLiquidGlass.setBackendForTest(backend);
+        GboardSettings.setLiquidThemeEnabled(fakeContext, true);
+        testDisplayHeight = 2641;
+
+        TestView inputView = new TestView(fakeContext, 1256, 2641, 0, 0);
+        TestView fullWrapper = new TestView(fakeContext, 1256, 2641, 0, 0);
+        inputView.addTestChild(fullWrapper);
+
+        LiquidThemeRuntime.onInputViewAttached(inputView);
+
+        assertEquals(0, backend.viewGlassCalls);
+        assertFalse(inputView.getBackground() instanceof LiquidGlassDrawable);
+    }
+
+    @Test
+    public void accentEnterKeyUsesInsetPillBoundsAndClearsDuplicateChildBackground() {
+        RecordingBackend backend = new RecordingBackend();
+        HonorLiquidGlass.setBackendForTest(backend);
+        GboardSettings.setLiquidThemeEnabled(fakeContext, true);
+
+        TestView childBgView = new TestView(fakeContext, 120, 120, 0, 0);
+        childBgView.setBackground(new ColorDrawable(Color.BLUE));
+
+        SoftKeyView enterKey = new SoftKeyView(fakeContext, 168, 132, 1088, 2400, "Enter");
+        enterKey.setTestPadding(0, 0, 0, 0);
+        enterKey.addTestChild(childBgView);
+
+        LiquidThemeRuntime.onKeyAttached(enterKey);
+
+        assertEquals(1, backend.viewGlassCalls);
+        assertEquals(LiquidGlassDrawable.SurfaceKind.ACCENT_KEY, backend.lastKindByView.get(enterKey));
+        RectF bounds = backend.lastBoundsByView.get(enterKey);
+        assertNotNull(bounds);
+        // Safe minimum inset (4dp * 3 = 12px) prevents clipping at the right screen edge.
+        assertEquals(12f, bounds.left, 0.5f);
+        assertEquals(12f, bounds.top, 0.5f);
+        assertEquals(156f, bounds.right, 0.5f);
+        assertEquals(120f, bounds.bottom, 0.5f);
+        // Pill radius must be half the smaller inner dimension (108 / 2 = 54px).
+        assertEquals(54f, backend.lastRadiusByView.get(enterKey), 0.5f);
+        // Duplicate child background must be cleared so only one pill renders.
+        assertEquals(null, childBgView.getBackground());
+    }
+
+    @Test
+    public void accentEnterKeyFallbackDrawableUsesInsetsAndPillShape() {
+        // Honor backend unavailable -> software LiquidGlassDrawable fallback.
+        GboardSettings.setLiquidThemeEnabled(fakeContext, true);
+
+        SoftKeyView enterKey = new SoftKeyView(fakeContext, 168, 132, 1088, 2400, "Enter");
+        enterKey.setTestPadding(18, 10, 22, 14);
+        LiquidThemeRuntime.onKeyAttached(enterKey);
+
+        Drawable bg = enterKey.getBackground();
+        assertTrue(bg instanceof LiquidGlassDrawable);
+        LiquidGlassDrawable glass = (LiquidGlassDrawable) bg;
+        assertEquals(LiquidGlassDrawable.SurfaceKind.ACCENT_KEY, glass.getKind());
+        assertTrue(glass.isPillShape());
+        assertEquals(18, glass.getInsetLeftPx());
+        assertEquals(12, glass.getInsetTopPx());
+        assertEquals(22, glass.getInsetRightPx());
+        assertEquals(14, glass.getInsetBottomPx());
+    }
+
     private static final class RecordingBackend implements HonorLiquidGlass.Backend {
         int windowBlurEnableCalls;
         int windowBlurClearCalls;
         int viewGlassCalls;
         int viewGlassClearCalls;
+        final List<View> styledViews = new ArrayList<>();
+        final Map<View, LiquidGlassDrawable.SurfaceKind> lastKindByView = new HashMap<>();
+        final Map<View, RectF> lastBoundsByView = new HashMap<>();
+        final Map<View, Float> lastRadiusByView = new HashMap<>();
 
         @Override
         public boolean applyWindowBlur(
@@ -293,6 +428,10 @@ public class LiquidThemeTest {
                 boolean dark,
                 int accentColor) {
             viewGlassCalls++;
+            styledViews.add(view);
+            lastKindByView.put(view, kind);
+            lastBoundsByView.put(view, localBounds);
+            lastRadiusByView.put(view, cornerRadiusPx);
             return true;
         }
 
@@ -302,13 +441,20 @@ public class LiquidThemeTest {
         }
     }
 
-    private static final class TestView extends FrameLayout {
+    static class TestView extends FrameLayout {
         private final Map<Integer, Object> tags = new HashMap<>();
         private final List<OnAttachStateChangeListener> attachListeners = new ArrayList<>();
+        private final List<View> testChildren = new ArrayList<>();
+        private Drawable testBackground;
+        private CharSequence testContentDescription;
         int testWidth;
         int testHeight;
         int testLocX;
         int testLocY;
+        int testPadLeft;
+        int testPadTop;
+        int testPadRight;
+        int testPadBottom;
 
         TestView(Context context, int width, int height, int locX, int locY) {
             super(context);
@@ -323,6 +469,51 @@ public class LiquidThemeTest {
             this.testHeight = height;
             this.testLocX = locX;
             this.testLocY = locY;
+        }
+
+        void setTestPadding(int left, int top, int right, int bottom) {
+            this.testPadLeft = left;
+            this.testPadTop = top;
+            this.testPadRight = right;
+            this.testPadBottom = bottom;
+        }
+
+        void setTestContentDescription(CharSequence desc) {
+            this.testContentDescription = desc;
+        }
+
+        void addTestChild(View child) {
+            testChildren.add(child);
+        }
+
+        @Override
+        public int getChildCount() {
+            return testChildren.size();
+        }
+
+        @Override
+        public View getChildAt(int index) {
+            return testChildren.get(index);
+        }
+
+        @Override
+        public int getVisibility() {
+            return View.VISIBLE;
+        }
+
+        @Override
+        public CharSequence getContentDescription() {
+            return testContentDescription;
+        }
+
+        @Override
+        public void setBackground(Drawable background) {
+            this.testBackground = background;
+        }
+
+        @Override
+        public Drawable getBackground() {
+            return testBackground;
         }
 
         @Override
@@ -349,5 +540,12 @@ public class LiquidThemeTest {
                 listener.onViewDetachedFromWindow(this);
             }
         }
+    }
+}
+
+final class SoftKeyView extends LiquidThemeTest.TestView {
+    SoftKeyView(Context context, int width, int height, int locX, int locY, CharSequence contentDesc) {
+        super(context, width, height, locX, locY);
+        setTestContentDescription(contentDesc);
     }
 }

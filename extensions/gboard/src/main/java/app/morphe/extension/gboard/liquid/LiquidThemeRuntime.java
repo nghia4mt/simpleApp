@@ -10,6 +10,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.inputmethodservice.InputMethodService;
 import android.os.Build;
+import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
@@ -21,6 +22,7 @@ import android.view.WindowManager;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
+import java.lang.ref.WeakReference;
 import java.util.Locale;
 
 import app.morphe.extension.gboard.settings.GboardSettings;
@@ -40,6 +42,13 @@ public final class LiquidThemeRuntime {
     private static final int TAG_REFRESH_QUEUED = 0x53414C04;
     private static final int TAG_WINDOW_CLEARED = 0x53414C05;
     private static final int TAG_APPLIED_SIG = 0x53414C06;
+    private static final int TAG_BODY_TARGET = 0x53414C07;
+
+    /** Any container covering >= 70% of display height is a full-screen wrapper, never the keyboard slab. */
+    static final float FULLSCREEN_HEIGHT_RATIO = 0.7f;
+    private static final float MIN_BODY_WIDTH_RATIO = 0.6f;
+    private static final float MIN_BODY_HEIGHT_DP = 80f;
+    private static final float ACCENT_MIN_INSET_DP = 4f;
 
     private static final String SOFT_KEY_CLASS_SUFFIX = ".SoftKeyView";
 
@@ -205,6 +214,21 @@ public final class LiquidThemeRuntime {
         int getWidth(View view);
         int getHeight(View view);
         void getLocationInWindow(View view, int[] outLocation);
+        default int getDisplayHeight(@Nullable Context context) {
+            return 0;
+        }
+        default int getPaddingLeft(View view) {
+            return view.getPaddingLeft();
+        }
+        default int getPaddingTop(View view) {
+            return view.getPaddingTop();
+        }
+        default int getPaddingRight(View view) {
+            return view.getPaddingRight();
+        }
+        default int getPaddingBottom(View view) {
+            return view.getPaddingBottom();
+        }
     }
 
     @Nullable
@@ -224,6 +248,43 @@ public final class LiquidThemeRuntime {
         return m != null ? m.getHeight(view) : view.getHeight();
     }
 
+    private static int viewPaddingLeft(View view) {
+        ViewMetrics m = sViewMetricsForTest;
+        return m != null ? m.getPaddingLeft(view) : view.getPaddingLeft();
+    }
+
+    private static int viewPaddingTop(View view) {
+        ViewMetrics m = sViewMetricsForTest;
+        return m != null ? m.getPaddingTop(view) : view.getPaddingTop();
+    }
+
+    private static int viewPaddingRight(View view) {
+        ViewMetrics m = sViewMetricsForTest;
+        return m != null ? m.getPaddingRight(view) : view.getPaddingRight();
+    }
+
+    private static int viewPaddingBottom(View view) {
+        ViewMetrics m = sViewMetricsForTest;
+        return m != null ? m.getPaddingBottom(view) : view.getPaddingBottom();
+    }
+
+    private static int displayHeightPx(@Nullable Context context) {
+        ViewMetrics m = sViewMetricsForTest;
+        if (m != null) {
+            int testHeight = m.getDisplayHeight(context);
+            if (testHeight > 0) {
+                return testHeight;
+            }
+        }
+        if (context != null && context.getResources() != null) {
+            DisplayMetrics dm = context.getResources().getDisplayMetrics();
+            if (dm != null && dm.heightPixels > 0) {
+                return dm.heightPixels;
+            }
+        }
+        return 0;
+    }
+
     private static void viewLocationInWindow(View view, int[] outLocation) {
         ViewMetrics m = sViewMetricsForTest;
         if (m != null) {
@@ -233,6 +294,50 @@ public final class LiquidThemeRuntime {
         try {
             view.getLocationInWindow(outLocation);
         } catch (Throwable ignored) {}
+    }
+
+    static boolean isFullScreenWrapper(int heightPx, int displayHeightPx) {
+        return displayHeightPx > 0 && heightPx >= displayHeightPx * FULLSCREEN_HEIGHT_RATIO;
+    }
+
+    static RectF computeAccentKeyBounds(
+            int width,
+            int height,
+            int padLeft,
+            int padTop,
+            int padRight,
+            int padBottom,
+            int minInsetPx) {
+        int safeMin = Math.max(0, minInsetPx);
+        int left = Math.max(Math.max(0, padLeft), safeMin);
+        int top = Math.max(Math.max(0, padTop), safeMin);
+        int right = width - Math.max(Math.max(0, padRight), safeMin);
+        int bottom = height - Math.max(Math.max(0, padBottom), safeMin);
+        if (right <= left || bottom <= top) {
+            int fallback = Math.max(0, Math.min(safeMin, Math.min(width, height) / 4));
+            left = fallback;
+            top = fallback;
+            right = Math.max(left, width - fallback);
+            bottom = Math.max(top, height - fallback);
+        }
+        RectF rect = new RectF();
+        rect.left = left;
+        rect.top = top;
+        rect.right = right;
+        rect.bottom = bottom;
+        return rect;
+    }
+
+    static float computeAccentCornerRadius(@Nullable RectF bounds) {
+        if (bounds == null) {
+            return 0f;
+        }
+        float w = bounds.right - bounds.left;
+        float h = bounds.bottom - bounds.top;
+        if (w <= 0f || h <= 0f) {
+            return 0f;
+        }
+        return Math.max(0f, Math.min(w, h) * 0.5f);
     }
 
     static void applyToRoot(View root) {
@@ -245,31 +350,224 @@ public final class LiquidThemeRuntime {
         // Never enable full-window liquid glass on the IME window; clear any stale state once.
         clearWindowBlurIfNeeded(root, false);
 
-        int w = viewWidth(root);
-        int h = viewHeight(root);
-        float bodyRadius = dpToPx(ctx, 20f);
-        RectF bounds = (w > 0 && h > 0) ? new RectF(0f, 0f, w, h) : null;
-        String sig = buildSignature(root, LiquidGlassDrawable.SurfaceKind.BODY, w, h, dark, accent, honor);
+        int displayHeight = displayHeightPx(ctx);
+        int rootW = viewWidth(root);
+        int rootH = viewHeight(root);
+        View bodyTarget = findKeyboardBodyContainer(root, rootW, rootH, displayHeight);
 
-        if (!sig.equals(root.getTag(TAG_APPLIED_SIG))) {
-            stripOpaqueContainerBackgrounds(root);
+        // Keep full-screen InputView wrappers strictly transparent so apps above stay clear.
+        if (root != bodyTarget) {
+            clearSingleViewBodyGlass(root);
+        }
 
-            if (honor && bounds != null) {
-                boolean applied = HonorLiquidGlass.applyViewGlass(
-                        root, LiquidGlassDrawable.SurfaceKind.BODY, bounds, bodyRadius, dark, accent);
-                if (applied) {
-                    root.setBackground(null);
-                } else {
-                    applyFallbackDrawable(root, LiquidGlassDrawable.SurfaceKind.BODY, dark);
+        View previousTarget = getTrackedBodyTarget(root);
+        if (previousTarget != null && previousTarget != bodyTarget) {
+            clearSingleViewBodyGlass(previousTarget);
+            root.setTag(TAG_BODY_TARGET, null);
+        }
+
+        if (bodyTarget != null) {
+            int bw = viewWidth(bodyTarget);
+            int bh = viewHeight(bodyTarget);
+            if (!isFullScreenWrapper(bh, displayHeight) && bw > 0 && bh > 0) {
+                float bodyRadius = dpToPx(ctx, 20f);
+                RectF bounds = new RectF(0f, 0f, bw, bh);
+                String sig = buildSignature(
+                        bodyTarget, LiquidGlassDrawable.SurfaceKind.BODY, bw, bh, dark, accent, honor);
+
+                if (!sig.equals(bodyTarget.getTag(TAG_APPLIED_SIG))) {
+                    stripOpaqueContainerBackgrounds(root, bodyTarget);
+                    if (honor) {
+                        boolean applied = HonorLiquidGlass.applyViewGlass(
+                                bodyTarget, LiquidGlassDrawable.SurfaceKind.BODY, bounds, bodyRadius, dark, accent);
+                        if (applied) {
+                            bodyTarget.setBackground(null);
+                        } else {
+                            applyFallbackDrawable(bodyTarget, LiquidGlassDrawable.SurfaceKind.BODY, dark);
+                        }
+                    } else {
+                        applyFallbackDrawable(bodyTarget, LiquidGlassDrawable.SurfaceKind.BODY, dark);
+                    }
+                    bodyTarget.setTag(TAG_APPLIED_SIG, sig);
+                    bodyTarget.setTag(TAG_STYLED, Boolean.TRUE);
                 }
+                root.setTag(TAG_BODY_TARGET, new WeakReference<>(bodyTarget));
             } else {
-                applyFallbackDrawable(root, LiquidGlassDrawable.SurfaceKind.BODY, dark);
+                clearSingleViewBodyGlass(bodyTarget);
+                root.setTag(TAG_BODY_TARGET, null);
             }
-            root.setTag(TAG_APPLIED_SIG, sig);
-            root.setTag(TAG_STYLED, Boolean.TRUE);
+        } else {
+            stripOpaqueContainerBackgrounds(root, null);
         }
 
         styleKeyChildren(root, dark, accent);
+    }
+
+    @Nullable
+    static View findKeyboardBodyContainer(View root, int rootW, int rootH, int displayHeight) {
+        if (!isFullScreenWrapper(rootH, displayHeight) && rootW > 0 && rootH > 0) {
+            return root;
+        }
+        if (!(root instanceof ViewGroup)) {
+            return null;
+        }
+        Context ctx = root.getContext();
+        int minHeight = Math.round(dpToPx(ctx, MIN_BODY_HEIGHT_DP));
+        int minWidth = rootW > 0 ? Math.round(rootW * MIN_BODY_WIDTH_RATIO) : 0;
+
+        View named = findNamedKeyboardBody((ViewGroup) root, minWidth, minHeight, displayHeight);
+        if (named != null) {
+            return named;
+        }
+        View withKeys = findLargestCandidate((ViewGroup) root, minWidth, minHeight, displayHeight, true);
+        if (withKeys != null) {
+            return withKeys;
+        }
+        return findLargestCandidate((ViewGroup) root, minWidth, minHeight, displayHeight, false);
+    }
+
+    @Nullable
+    private static View findNamedKeyboardBody(
+            ViewGroup group, int minWidth, int minHeight, int displayHeight) {
+        View best = null;
+        int bestPriority = Integer.MAX_VALUE;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (!(child instanceof ViewGroup) || isSoftKeyView(child) || child.getVisibility() != View.VISIBLE) {
+                continue;
+            }
+            int cw = viewWidth(child);
+            int ch = viewHeight(child);
+            int priority = keyboardBodyIdPriority(child);
+            if (priority < bestPriority && isValidBodyCandidate(cw, ch, minWidth, minHeight, displayHeight)) {
+                best = child;
+                bestPriority = priority;
+                continue;
+            }
+            View nested = findNamedKeyboardBody((ViewGroup) child, minWidth, minHeight, displayHeight);
+            if (nested != null) {
+                int nestedPriority = keyboardBodyIdPriority(nested);
+                if (nestedPriority < bestPriority) {
+                    best = nested;
+                    bestPriority = nestedPriority;
+                }
+            }
+        }
+        return best;
+    }
+
+    private static int keyboardBodyIdPriority(View view) {
+        int id = view.getId();
+        if (id == View.NO_ID || view.getResources() == null) {
+            return Integer.MAX_VALUE;
+        }
+        try {
+            String entry = view.getResources().getResourceEntryName(id).toLowerCase(Locale.ROOT);
+            if (entry.equals("input_area") || entry.equals("keyboard_area")) {
+                return 0;
+            }
+            if (entry.equals("keyboard_holder") || entry.equals("keyboard_view_holder")) {
+                return 1;
+            }
+        } catch (Throwable ignored) {}
+        return Integer.MAX_VALUE;
+    }
+
+    @Nullable
+    private static View findLargestCandidate(
+            ViewGroup group,
+            int minWidth,
+            int minHeight,
+            int displayHeight,
+            boolean requireSoftKeyDescendant) {
+        View best = null;
+        long bestArea = -1L;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (!(child instanceof ViewGroup) || isSoftKeyView(child) || child.getVisibility() != View.VISIBLE) {
+                continue;
+            }
+            int cw = viewWidth(child);
+            int ch = viewHeight(child);
+            if (isFullScreenWrapper(ch, displayHeight)) {
+                View nested = findLargestCandidate(
+                        (ViewGroup) child, minWidth, minHeight, displayHeight, requireSoftKeyDescendant);
+                if (nested != null) {
+                    long nestedArea = (long) viewWidth(nested) * viewHeight(nested);
+                    if (nestedArea > bestArea) {
+                        bestArea = nestedArea;
+                        best = nested;
+                    }
+                }
+                continue;
+            }
+            if (!isValidBodyCandidate(cw, ch, minWidth, minHeight, displayHeight)) {
+                continue;
+            }
+            if (requireSoftKeyDescendant && !containsSoftKeyView((ViewGroup) child)) {
+                continue;
+            }
+            long area = (long) cw * ch;
+            if (area > bestArea) {
+                bestArea = area;
+                best = child;
+            }
+        }
+        return best;
+    }
+
+    private static boolean isValidBodyCandidate(
+            int w, int h, int minWidth, int minHeight, int displayHeight) {
+        if (w <= 0 || h <= 0) {
+            return false;
+        }
+        if (isFullScreenWrapper(h, displayHeight)) {
+            return false;
+        }
+        if (w < minWidth || h < minHeight) {
+            return false;
+        }
+        return true;
+    }
+
+    private static boolean containsSoftKeyView(ViewGroup group) {
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (child == null) {
+                continue;
+            }
+            if (isSoftKeyView(child)) {
+                return true;
+            }
+            if (child instanceof ViewGroup && containsSoftKeyView((ViewGroup) child)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Nullable
+    @SuppressWarnings("unchecked")
+    private static View getTrackedBodyTarget(View root) {
+        Object tag = root.getTag(TAG_BODY_TARGET);
+        if (tag instanceof WeakReference<?>) {
+            Object ref = ((WeakReference<?>) tag).get();
+            if (ref instanceof View) {
+                return (View) ref;
+            }
+        }
+        return null;
+    }
+
+    private static void clearSingleViewBodyGlass(View view) {
+        if (view.getTag(TAG_STYLED) != null || view.getTag(TAG_APPLIED_SIG) != null) {
+            HonorLiquidGlass.clearViewGlass(view);
+            view.setTag(TAG_STYLED, null);
+            view.setTag(TAG_APPLIED_SIG, null);
+        }
+        if (view.getBackground() instanceof LiquidGlassDrawable) {
+            view.setBackground(null);
+        }
     }
 
     private static void applyToKey(View keyView) {
@@ -294,8 +592,40 @@ public final class LiquidThemeRuntime {
             return;
         }
 
-        float radiusPx = dpToPx(ctx, isAccent ? 16f : 10f);
-        RectF bounds = (w > 0 && h > 0) ? new RectF(0f, 0f, w, h) : null;
+        RectF bounds = null;
+        float radiusPx;
+        int insetLeft = 0;
+        int insetTop = 0;
+        int insetRight = 0;
+        int insetBottom = 0;
+        if (isAccent) {
+            stripConflictingChildBackgrounds(keyView);
+            int minInset = Math.round(dpToPx(ctx, ACCENT_MIN_INSET_DP));
+            if (w > 0 && h > 0) {
+                bounds = computeAccentKeyBounds(
+                        w,
+                        h,
+                        viewPaddingLeft(keyView),
+                        viewPaddingTop(keyView),
+                        viewPaddingRight(keyView),
+                        viewPaddingBottom(keyView),
+                        minInset);
+                insetLeft = Math.max(0, Math.round(bounds.left));
+                insetTop = Math.max(0, Math.round(bounds.top));
+                insetRight = Math.max(0, Math.round(w - bounds.right));
+                insetBottom = Math.max(0, Math.round(h - bounds.bottom));
+                radiusPx = computeAccentCornerRadius(bounds);
+            } else {
+                insetLeft = minInset;
+                insetTop = minInset;
+                insetRight = minInset;
+                insetBottom = minInset;
+                radiusPx = dpToPx(ctx, 16f);
+            }
+        } else {
+            radiusPx = dpToPx(ctx, 10f);
+            bounds = (w > 0 && h > 0) ? new RectF(0f, 0f, w, h) : null;
+        }
 
         keyView.setTag(TAG_STYLED, Boolean.TRUE);
         keyView.setTag(TAG_APPLIED_SIG, sig);
@@ -303,11 +633,44 @@ public final class LiquidThemeRuntime {
             boolean applied = HonorLiquidGlass.applyViewGlass(keyView, kind, bounds, radiusPx, dark, accent);
             if (applied) {
                 keyView.setBackground(null);
+                if (isAccent) {
+                    keyView.setElevation(0f);
+                }
                 return;
             }
         }
         applyFallbackDrawable(keyView, kind, dark);
-        keyView.setElevation(dpToPx(ctx, 1.5f));
+        if (isAccent) {
+            Drawable bg = keyView.getBackground();
+            if (bg instanceof LiquidGlassDrawable) {
+                LiquidGlassDrawable glass = (LiquidGlassDrawable) bg;
+                glass.setInsets(insetLeft, insetTop, insetRight, insetBottom);
+                glass.setPillShape(true);
+            }
+            keyView.setElevation(0f);
+        } else {
+            keyView.setElevation(dpToPx(ctx, 1.5f));
+        }
+    }
+
+    private static void stripConflictingChildBackgrounds(View view) {
+        if (!(view instanceof ViewGroup)) {
+            return;
+        }
+        ViewGroup group = (ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (child == null) {
+                continue;
+            }
+            Drawable bg = child.getBackground();
+            if (bg != null && !(bg instanceof LiquidGlassDrawable)) {
+                child.setBackground(null);
+            }
+            if (child instanceof ViewGroup) {
+                stripConflictingChildBackgrounds(child);
+            }
+        }
     }
 
     static void applyPopupStyle(View popupView) {
@@ -407,14 +770,14 @@ public final class LiquidThemeRuntime {
         }
     }
 
-    private static void stripOpaqueContainerBackgrounds(View view) {
+    private static void stripOpaqueContainerBackgrounds(View view, @Nullable View protectedBody) {
         if (!(view instanceof ViewGroup)) {
             return;
         }
         ViewGroup group = (ViewGroup) view;
         for (int i = 0; i < group.getChildCount(); i++) {
             View child = group.getChildAt(i);
-            if (child == null || isSoftKeyView(child)) {
+            if (child == null || isSoftKeyView(child) || child == protectedBody) {
                 continue;
             }
             Drawable bg = child.getBackground();
@@ -422,13 +785,18 @@ public final class LiquidThemeRuntime {
                 child.setBackground(null);
             }
             if (child instanceof ViewGroup) {
-                stripOpaqueContainerBackgrounds(child);
+                stripOpaqueContainerBackgrounds(child, protectedBody);
             }
         }
     }
 
     private static void clearRootGlass(View root) {
         clearWindowBlurIfNeeded(root, false);
+        View tracked = getTrackedBodyTarget(root);
+        if (tracked != null) {
+            clearSingleViewBodyGlass(tracked);
+            root.setTag(TAG_BODY_TARGET, null);
+        }
         if (root.getTag(TAG_STYLED) != null || root.getTag(TAG_APPLIED_SIG) != null) {
             HonorLiquidGlass.clearViewGlass(root);
             if (root.getBackground() instanceof LiquidGlassDrawable) {
