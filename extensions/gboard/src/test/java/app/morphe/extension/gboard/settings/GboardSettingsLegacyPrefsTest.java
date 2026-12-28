@@ -54,7 +54,8 @@ public class GboardSettingsLegacyPrefsTest {
                         "clipboard_max_count",
                         "swipe_down_hide_enabled",
                         "text_shortcuts_auto_expand",
-                        "habit_learning_enabled")),
+                        "habit_learning_enabled",
+                        "liquid_theme_enabled")),
                 keys);
     }
 
@@ -71,6 +72,7 @@ public class GboardSettingsLegacyPrefsTest {
         prefs.putBoolean("swipe_down_hide_enabled", false);
         prefs.putBoolean("text_shortcuts_auto_expand", false);
         prefs.putBoolean("habit_learning_enabled", false);
+        prefs.putBoolean("liquid_theme_enabled", false);
 
         assertTrue(GboardSettings.removeLegacyPrefs(prefs));
 
@@ -92,6 +94,7 @@ public class GboardSettingsLegacyPrefsTest {
         prefs.putBoolean("trackers_disabled", true);
         prefs.putBoolean("text_shortcuts_auto_expand", false);
         prefs.putBoolean("habit_learning_enabled", false);
+        prefs.putBoolean("liquid_theme_enabled", true);
         prefs.putBoolean("text_shortcuts_enabled", false);
         Context context = new FakeContext(prefs);
 
@@ -100,6 +103,7 @@ public class GboardSettingsLegacyPrefsTest {
         assertFalse(prefs.contains("trackers_disabled"));
         assertFalse(prefs.contains("text_shortcuts_auto_expand"));
         assertFalse(prefs.contains("habit_learning_enabled"));
+        assertFalse(prefs.contains("liquid_theme_enabled"));
         assertFalse(prefs.getBoolean("text_shortcuts_enabled", true));
 
         // Re-added legacy key is not touched after the one-time purge already ran.

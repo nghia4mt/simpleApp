@@ -31,8 +31,6 @@ import androidx.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
-import app.morphe.extension.gboard.liquid.LiquidThemeRuntime;
-
 /**
  * In-app settings overlay for the Gboard Text shortcuts patch (shortcuts manager).
  * Uses custom fixed-header / scrollable-body / fixed-footer Dialogs so Gboard's Material 3
@@ -195,23 +193,6 @@ public final class GboardSettingsUi {
                         GboardSettings.setTextShortcutsEnabled(activity, isChecked);
                     }
                 });
-
-        if (LiquidThemeRuntime.isPatchActive()) {
-            switchesCard.addView(divider(activity, p.border));
-            addSwitchRow(
-                    activity,
-                    p,
-                    switchesCard,
-                    "Liquid glass theme",
-                    "Honor MagicOS liquid glass surface with translucent fallback (reopen keyboard to apply)",
-                    GboardSettings.isLiquidThemeEnabled(activity),
-                    new CompoundButton.OnCheckedChangeListener() {
-                        @Override
-                        public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-                            GboardSettings.setLiquidThemeEnabled(activity, isChecked);
-                        }
-                    });
-        }
 
         body.addView(switchesCard, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));

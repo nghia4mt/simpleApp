@@ -25,7 +25,7 @@ public final class GboardSettings {
     /**
      * Preference keys written by Gboard settings/patches that have been removed
      * (tracker blocker, keep recent clipboard, swipe down to hide keyboard,
-     * auto-expand toggle, habit learning).
+     * auto-expand toggle, habit learning, liquid theme).
      * Purged once from existing installs so no leftover settings remain on device.
      */
     static final String[] LEGACY_REMOVED_PREF_KEYS = {
@@ -35,6 +35,7 @@ public final class GboardSettings {
             "swipe_down_hide_enabled",
             "text_shortcuts_auto_expand",
             "habit_learning_enabled",
+            "liquid_theme_enabled",
     };
     /**
      * Files written by the removed habit learner (device-protected or normal filesDir).
@@ -47,7 +48,6 @@ public final class GboardSettings {
     private static final String KEY_SHORTCUTS_ENABLED = "text_shortcuts_enabled";
     private static final String KEY_SHORTCUTS_JSON = "text_shortcuts_json";
     private static final String KEY_DEFAULTS_SEEDED = "text_shortcuts_seeded_v1";
-    private static final String KEY_LIQUID_THEME_ENABLED = "liquid_theme_enabled";
     private static volatile boolean sLegacyPrefsPurged;
     private static volatile boolean sLegacyHabitFilesPurged;
 
@@ -217,18 +217,6 @@ public final class GboardSettings {
             sp.edit().putBoolean(KEY_SHORTCUTS_ENABLED, enabled).apply();
         }
         cachedSnapshot = null;
-    }
-
-    public static boolean isLiquidThemeEnabled(@Nullable Context ctx) {
-        SharedPreferences sp = getPrefs(ctx);
-        return sp == null || sp.getBoolean(KEY_LIQUID_THEME_ENABLED, true);
-    }
-
-    public static void setLiquidThemeEnabled(@Nullable Context ctx, boolean enabled) {
-        SharedPreferences sp = getPrefs(ctx);
-        if (sp != null) {
-            sp.edit().putBoolean(KEY_LIQUID_THEME_ENABLED, enabled).apply();
-        }
     }
 
     @NonNull

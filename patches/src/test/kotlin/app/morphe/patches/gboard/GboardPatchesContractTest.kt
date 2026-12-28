@@ -1,7 +1,5 @@
 package app.morphe.patches.gboard
 
-import app.morphe.patches.gboard.liquid.liquidThemePatch
-import app.morphe.patches.gboard.misc.extension.sharedExtensionPatch
 import app.morphe.patches.gboard.shortcuts.textShortcutsPatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.util.BundleVerifier
@@ -30,17 +28,10 @@ class GboardPatchesContractTest {
             textShortcutsPatch.description.orEmpty().contains("text shortcuts", ignoreCase = true),
         )
 
-        assertEquals("Liquid theme", liquidThemePatch.name)
-        assertTrue("Liquid theme should default to enabled", liquidThemePatch.default)
-        assertTrue(sharedExtensionPatch in liquidThemePatch.dependencies)
-        assertTrue(
-            "Liquid theme description must mention liquid glass",
-            liquidThemePatch.description.orEmpty().contains("liquid glass", ignoreCase = true),
-        )
     }
 
     @Test
-    fun `gboard exposes only Text shortcuts and Liquid theme public patches`() {
+    fun `gboard exposes only Text shortcuts public patch`() {
         val removedPatchClasses = listOf(
             "app.morphe.patches.gboard.clipboard.ClipboardHistoryPatchKt",
             "app.morphe.patches.gboard.gestures.SwipeDownHidePatchKt",
@@ -52,9 +43,8 @@ class GboardPatchesContractTest {
         }
 
         assertEquals(
-            "Gboard bundle must contain only Text shortcuts and Liquid theme plus internal dependencies",
+            "Gboard bundle must contain only Text shortcuts plus internal dependencies",
             setOf(
-                "LiquidThemePatchKt",
                 "SharedExtensionPatchKt",
                 "SignatureBypassPatchKt",
                 "TextShortcutsPatchKt",
@@ -79,8 +69,8 @@ class GboardPatchesContractTest {
             .map { it.name }
             .toSet()
         assertEquals(
-            "Gboard extension must only contain the expected packages (liquid, settings, shortcuts)",
-            setOf("liquid", "settings", "shortcuts"),
+            "Gboard extension must only contain the expected packages (settings, shortcuts)",
+            setOf("settings", "shortcuts"),
             packages,
         )
     }
