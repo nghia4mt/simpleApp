@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-27T17:53:45Z",
-  "description": "Fix Gboard Liquid Enter key insets and remove the sheen seam.",
-  "download_url": "https://github.com/nghia4mt/simpleApp/releases/download/v1.0.38-rc8/patches-1.0.38-rc8.mpp",
+  "created_at": "2026-12-28T02:28:25Z",
+  "description": "Gboard Liquid readability test build based on PR #22; physical HONOR Magic8/MagicOS 11.0.0.125 validation remains pending.",
+  "download_url": "https://github.com/nghia4mt/simpleApp/releases/download/v1.0.38-rc9/patches-1.0.38-rc9.mpp",
   "signature_download_url": "",
-  "version": "1.0.38-rc8",
+  "version": "1.0.38-rc9",
   "public_key": "jaYdG5ooQJe2tDVqN8BzqrhGA/jp0izOB2du1vOSGME="
 }
