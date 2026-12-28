@@ -383,27 +383,14 @@ public final class HonorLiquidGlass {
             }
 
             Object blur = b.blurCtor.newInstance();
-            float blurRadius;
-            switch (kind) {
-                case BODY:
-                    blurRadius = 26f;
-                    break;
-                case POPUP:
-                    blurRadius = 38f;
-                    break;
-                case ACCENT_KEY:
-                case KEY:
-                default:
-                    blurRadius = 5f;
-                    break;
-            }
+            float blurRadius = LiquidPalette.honorBlurRadius(kind);
             b.blurSetRadius.invoke(blur, blurRadius);
             if (b.blurSetScale != null && (kind == LiquidGlassDrawable.SurfaceKind.BODY
                     || kind == LiquidGlassDrawable.SurfaceKind.POPUP)) {
                 b.blurSetScale.invoke(blur, 0.25f);
             }
             if (b.blurSetSaturation != null) {
-                b.blurSetSaturation.invoke(blur, dark ? 1.1f : 1.45f);
+                b.blurSetSaturation.invoke(blur, dark ? 1.08f : 1.15f);
             }
             if (b.blurSetSigma != null) {
                 b.blurSetSigma.invoke(blur, 2f);
@@ -416,24 +403,12 @@ public final class HonorLiquidGlass {
             }
 
             Object glass = b.glassCtor.newInstance();
-            int maskColor;
-            if (kind == LiquidGlassDrawable.SurfaceKind.POPUP) {
-                maskColor = dark ? 0xBC101318 : 0xCCF4F5F8;
-            } else if (kind == LiquidGlassDrawable.SurfaceKind.ACCENT_KEY) {
-                int alpha = dark ? 0xCC : 0xD9;
-                maskColor = (alpha << 24) | (accentColor & 0x00FFFFFF);
-            } else if (kind == LiquidGlassDrawable.SurfaceKind.KEY) {
-                maskColor = dark ? 0x3AFFFFFF : 0x26FFFFFF;
-            } else {
-                maskColor = dark ? 0x7014161C : 0x3CFFFFFF;
-            }
-            float refractionBoost = (kind == LiquidGlassDrawable.SurfaceKind.BODY
-                    || kind == LiquidGlassDrawable.SurfaceKind.POPUP) ? 0.35f : 1.0f;
+            int maskColor = LiquidPalette.honorMaskColor(kind, dark, accentColor);
             b.glassSetMaskColor.invoke(glass, maskColor);
-            b.glassSetRefraction.invoke(glass, 0.30f * refractionBoost);
-            b.glassSetThickness.invoke(glass, kind == LiquidGlassDrawable.SurfaceKind.BODY ? 0.60f : 0.54f);
-            b.glassSetDepth.invoke(glass, 0.52f);
-            b.glassSetDispersion.invoke(glass, 0.14f * refractionBoost);
+            b.glassSetRefraction.invoke(glass, LiquidPalette.honorRefraction(kind));
+            b.glassSetThickness.invoke(glass, kind == LiquidGlassDrawable.SurfaceKind.BODY ? 0.56f : 0.48f);
+            b.glassSetDepth.invoke(glass, 0.45f);
+            b.glassSetDispersion.invoke(glass, LiquidPalette.honorDispersion(kind));
 
             Object material = b.liquidCtor.newInstance();
             b.setShapeParamEx.invoke(material, shape);
@@ -444,8 +419,8 @@ public final class HonorLiquidGlass {
                     && b.edgeSetThickness != null && b.edgeSetColor != null) {
                 Object edge = b.edgeCtor.newInstance();
                 b.edgeSetAngle.invoke(edge, 235);
-                b.edgeSetThickness.invoke(edge, kind == LiquidGlassDrawable.SurfaceKind.BODY ? 1.5f : 1.0f);
-                b.edgeSetColor.invoke(edge, dark ? 0x55FFFFFF : 0xB8FFFFFF);
+                b.edgeSetThickness.invoke(edge, LiquidPalette.honorEdgeThickness(kind));
+                b.edgeSetColor.invoke(edge, LiquidPalette.honorEdgeColor(kind, dark));
                 b.setEdgeLightParamEx.invoke(material, edge);
             }
 
@@ -468,22 +443,12 @@ public final class HonorLiquidGlass {
         if (b.blurSetMultiMaskColors == null || kind == LiquidGlassDrawable.SurfaceKind.ACCENT_KEY) {
             return;
         }
-        if (dark && kind == LiquidGlassDrawable.SurfaceKind.KEY) {
-            b.blurSetMultiMaskColors.invoke(
-                    blur,
-                    new int[]{0x385A5F6B, 0x304D4D4D},
-                    new BlendMode[]{BlendMode.SRC_OVER, BlendMode.LUMINOSITY});
-        } else if (dark) {
-            b.blurSetMultiMaskColors.invoke(
-                    blur,
-                    new int[]{0x8014161C, 0x404D4D4D},
-                    new BlendMode[]{BlendMode.SRC_OVER, BlendMode.LUMINOSITY});
-        } else {
-            b.blurSetMultiMaskColors.invoke(
-                    blur,
-                    new int[]{0x96FFFFFF, 0x50FCFCFC},
-                    new BlendMode[]{BlendMode.SRC_OVER, BlendMode.LIGHTEN});
-        }
+        int[] colors = LiquidPalette.honorBlurOverlayColors(kind, dark);
+        BlendMode secondMode = dark ? BlendMode.LUMINOSITY : BlendMode.LIGHTEN;
+        b.blurSetMultiMaskColors.invoke(
+                blur,
+                colors,
+                new BlendMode[]{BlendMode.SRC_OVER, secondMode});
     }
 
     /** Clears any attached Honor liquid material from {@code view} safely. */

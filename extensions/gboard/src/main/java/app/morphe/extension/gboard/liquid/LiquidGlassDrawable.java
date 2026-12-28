@@ -24,6 +24,7 @@ public final class LiquidGlassDrawable extends Drawable {
     public enum SurfaceKind {
         BODY,
         KEY,
+        MODIFIER_KEY,
         ACCENT_KEY,
         POPUP
     }
@@ -65,71 +66,11 @@ public final class LiquidGlassDrawable extends Drawable {
         this.cornerRadiusPx = Math.max(0f, cornerRadiusPx);
         this.strokeWidthPx = Math.max(1f, strokeWidthPx);
 
-        if (dark) {
-            switch (kind) {
-                case BODY:
-                    this.fillTopColor = 0xCC1E232D;
-                    this.fillBottomColor = 0xB8141820;
-                    this.rimColor = 0x42FFFFFF;
-                    this.sheenColor = 0x1EFFFFFF;
-                    this.pressedOverlayColor = 0x00000000;
-                    break;
-                case POPUP:
-                    this.fillTopColor = 0xEC222732;
-                    this.fillBottomColor = 0xE0171B24;
-                    this.rimColor = 0x58FFFFFF;
-                    this.sheenColor = 0x26FFFFFF;
-                    this.pressedOverlayColor = 0x00000000;
-                    break;
-                case ACCENT_KEY:
-                    this.fillTopColor = withAlpha(accentColor, 0xCC);
-                    this.fillBottomColor = withAlpha(accentColor, 0xA8);
-                    this.rimColor = 0x7AFFFFFF;
-                    this.sheenColor = 0x2EFFFFFF;
-                    this.pressedOverlayColor = 0x33FFFFFF;
-                    break;
-                case KEY:
-                default:
-                    this.fillTopColor = 0x4AFFFFFF;
-                    this.fillBottomColor = 0x2CFFFFFF;
-                    this.rimColor = 0x4DFFFFFF;
-                    this.sheenColor = 0x20FFFFFF;
-                    this.pressedOverlayColor = 0x38FFFFFF;
-                    break;
-            }
-        } else {
-            switch (kind) {
-                case BODY:
-                    this.fillTopColor = 0xCCF4F7FC;
-                    this.fillBottomColor = 0xB8E6EDF8;
-                    this.rimColor = 0x9EFFFFFF;
-                    this.sheenColor = 0x44FFFFFF;
-                    this.pressedOverlayColor = 0x00000000;
-                    break;
-                case POPUP:
-                    this.fillTopColor = 0xEBF7F9FD;
-                    this.fillBottomColor = 0xDCECF1F9;
-                    this.rimColor = 0xCCFFFFFF;
-                    this.sheenColor = 0x52FFFFFF;
-                    this.pressedOverlayColor = 0x00000000;
-                    break;
-                case ACCENT_KEY:
-                    this.fillTopColor = withAlpha(accentColor, 0xD9);
-                    this.fillBottomColor = withAlpha(accentColor, 0xBA);
-                    this.rimColor = 0xCCFFFFFF;
-                    this.sheenColor = 0x3DFFFFFF;
-                    this.pressedOverlayColor = 0x26000000;
-                    break;
-                case KEY:
-                default:
-                    this.fillTopColor = 0xA6FFFFFF;
-                    this.fillBottomColor = 0x7CEEF3FA;
-                    this.rimColor = 0xC2FFFFFF;
-                    this.sheenColor = 0x38FFFFFF;
-                    this.pressedOverlayColor = 0x1F000000;
-                    break;
-            }
-        }
+        this.fillTopColor = LiquidPalette.fallbackFillTop(kind, dark, accentColor);
+        this.fillBottomColor = LiquidPalette.fallbackFillBottom(kind, dark, accentColor);
+        this.rimColor = LiquidPalette.fallbackRimColor(kind, dark);
+        this.sheenColor = LiquidPalette.fallbackSheenColor(kind, dark);
+        this.pressedOverlayColor = LiquidPalette.fallbackPressedOverlayColor(kind, dark);
 
         this.rimPaint.setStyle(Paint.Style.STROKE);
         this.rimPaint.setStrokeWidth(this.strokeWidthPx);
@@ -211,7 +152,9 @@ public final class LiquidGlassDrawable extends Drawable {
 
     @Override
     public boolean isStateful() {
-        return kind == SurfaceKind.KEY || kind == SurfaceKind.ACCENT_KEY;
+        return kind == SurfaceKind.KEY
+                || kind == SurfaceKind.MODIFIER_KEY
+                || kind == SurfaceKind.ACCENT_KEY;
     }
 
     @Override
@@ -330,9 +273,5 @@ public final class LiquidGlassDrawable extends Drawable {
     @SuppressWarnings("deprecation")
     public int getOpacity() {
         return PixelFormat.TRANSLUCENT;
-    }
-
-    private static int withAlpha(int color, int alpha) {
-        return (color & 0x00FFFFFF) | ((alpha & 0xFF) << 24);
     }
 }
