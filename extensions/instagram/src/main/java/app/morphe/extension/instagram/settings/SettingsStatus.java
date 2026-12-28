@@ -40,4 +40,12 @@ public final class SettingsStatus {
     public static boolean hideReelsTab() {
         return false;
     }
+
+    public static boolean hideSuggestedAccounts() {
+        return false;
+    }
+
+    public static boolean hideStrangerStories() {
+        return false;
+    }
 }

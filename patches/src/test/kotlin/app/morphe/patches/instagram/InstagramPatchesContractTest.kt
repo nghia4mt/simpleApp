@@ -6,12 +6,15 @@ import app.morphe.patches.instagram.download.story.downloadStoryPatch
 import app.morphe.patches.instagram.download.video.downloadVideoPatch
 import app.morphe.patches.instagram.download.voice.downloadVoiceMessagesPatch
 import app.morphe.patches.instagram.feed.home.hideHomeFeedPatch
+import app.morphe.patches.instagram.feed.suggestions.hideSuggestedAccountsPatch
 import app.morphe.patches.instagram.misc.extension.instagramExtensionPatch
 import app.morphe.patches.instagram.reels.cleanup.cleanUpReelsPatch
 import app.morphe.patches.instagram.reels.tab.hideReelsTabPatch
+import app.morphe.patches.instagram.stories.strangers.hideStrangerStoriesPatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.util.BundleVerifier
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -61,6 +64,18 @@ class InstagramPatchesContractTest {
         assertEquals("Hide the Reels tab", hideReelsTabPatch.name)
         assertTrue("Hide the Reels tab should default to enabled", hideReelsTabPatch.default)
         assertTrue(instagramExtensionPatch in hideReelsTabPatch.dependencies)
+    }
+
+    @Test
+    fun `instagram opt-in suggestions and stranger stories patches default to disabled`() {
+        assertEquals("Hide suggested accounts", hideSuggestedAccountsPatch.name)
+        assertFalse("Hide suggested accounts should default to disabled", hideSuggestedAccountsPatch.default)
+        assertTrue(instagramExtensionPatch in hideSuggestedAccountsPatch.dependencies)
+        assertFalse("Must not depend on Hide the home feed", hideHomeFeedPatch in hideSuggestedAccountsPatch.dependencies)
+
+        assertEquals("Hide stranger stories", hideStrangerStoriesPatch.name)
+        assertFalse("Hide stranger stories should default to disabled", hideStrangerStoriesPatch.default)
+        assertTrue(instagramExtensionPatch in hideStrangerStoriesPatch.dependencies)
     }
 
     @Test
