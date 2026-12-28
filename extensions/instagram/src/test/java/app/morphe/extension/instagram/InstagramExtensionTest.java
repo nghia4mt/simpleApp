@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -130,6 +131,11 @@ public class InstagramExtensionTest {
             assertTrue(InstagramHooks.hideHomeFeed());
             assertNull(InstagramHooks.filterHomeFeedItem(new Object()));
             assertEquals(0, InstagramHooks.feedHasNextPage(1));
+            Object post = new Object();
+            assertSame(post, InstagramHooks.filterSuggestedFeedItem(post));
+            assertSame(post, InstagramHooks.filterSuggestedUsersUnit(post));
+            List<Object> stories = java.util.Collections.singletonList(post);
+            assertSame(stories, InstagramHooks.filterStrangerStories(stories, null));
         } finally {
             contextField.set(null, previous);
         }
@@ -145,6 +151,8 @@ public class InstagramExtensionTest {
         assertFalse(SettingsStatus.downloadVoiceMessages());
         assertFalse(SettingsStatus.cleanUpReels());
         assertFalse(SettingsStatus.hideReelsTab());
+        assertFalse(SettingsStatus.hideSuggestedAccounts());
+        assertFalse(SettingsStatus.hideStrangerStories());
     }
 
     @Test
@@ -160,6 +168,8 @@ public class InstagramExtensionTest {
         assertTrue(Settings.REELS_HIDE_CAMERA_BUTTON.defaultValue);
         assertTrue(Settings.REELS_HIDE_SOCIAL_OVERLAYS.defaultValue);
         assertTrue(Settings.HIDE_REELS_TAB.defaultValue);
+        assertTrue(Settings.HIDE_SUGGESTED_ACCOUNTS.defaultValue);
+        assertTrue(Settings.HIDE_STRANGER_STORIES.defaultValue);
         assertTrue(InstagramHooks.allowScreenshots());
         assertTrue(InstagramHooks.hideHomeFeed());
         assertTrue(InstagramHooks.downloadReel());

@@ -43,4 +43,10 @@ public final class Settings extends BaseSettings {
 
     public static final BooleanSetting HIDE_REELS_TAB =
             new BooleanSetting("instagram_hide_reels_tab", true);
+
+    public static final BooleanSetting HIDE_SUGGESTED_ACCOUNTS =
+            new BooleanSetting("instagram_hide_suggested_accounts", true);
+
+    public static final BooleanSetting HIDE_STRANGER_STORIES =
+            new BooleanSetting("instagram_hide_stranger_stories", true);
 }

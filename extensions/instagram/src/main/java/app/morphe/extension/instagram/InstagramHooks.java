@@ -8,7 +8,9 @@ import androidx.annotation.Nullable;
 
 import java.util.List;
 
+import app.morphe.extension.instagram.feed.SuggestedAccountsFilter;
 import app.morphe.extension.instagram.settings.Settings;
+import app.morphe.extension.instagram.stories.StrangerStoriesFilter;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 
@@ -182,5 +184,29 @@ public final class InstagramHooks {
         } catch (Throwable failure) {
             return true;
         }
+    }
+
+    /**
+     * Filters out "Accounts to follow" / suggested-account recommendation feed items when enabled.
+     */
+    @Nullable
+    public static Object filterSuggestedFeedItem(@Nullable Object item) {
+        return SuggestedAccountsFilter.filterFeedItem(item);
+    }
+
+    /**
+     * Filters out top-level "suggested_users" feed response modules when enabled.
+     */
+    @Nullable
+    public static Object filterSuggestedUsersUnit(@Nullable Object unit) {
+        return SuggestedAccountsFilter.filterSuggestedUsersUnit(unit);
+    }
+
+    /**
+     * Filters out story-tray entries from accounts the user does not follow while keeping own and followed stories.
+     */
+    @Nullable
+    public static <T> List<T> filterStrangerStories(@Nullable List<T> reels, @Nullable Object userSession) {
+        return StrangerStoriesFilter.filterStories(reels, userSession);
     }
 }

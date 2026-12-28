@@ -7,6 +7,11 @@ import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefByOrNull
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
+import app.morphe.patches.instagram.feed.shared.collectItemReadSites
+import app.morphe.patches.instagram.feed.shared.findFeedItemTypeAndHelper
+import app.morphe.patches.instagram.feed.shared.findHomeFeedResponseParser
+import app.morphe.patches.instagram.feed.shared.findHomeStoreReader
+import app.morphe.patches.instagram.feed.shared.findUniqueFeedMethod
 import app.morphe.patches.instagram.misc.extension.instagramExtensionPatch
 import app.morphe.patches.instagram.shared.EXTENSION_ROOT
 import app.morphe.patches.instagram.shared.INSTAGRAM_HOOKS_CLASS
@@ -40,8 +45,6 @@ import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 
 private const val PATCH_NAME = "Hide the home feed"
 private const val OBJECT_TYPE = "Ljava/lang/Object;"
-private const val CLIPS_NETEGO = "Lcom/instagram/api/schemas/ClipsNetego;"
-private const val FEED_MEDIA_CACHE = "Lcom/instagram/mainfeed/network/FeedMediaCache;"
 private const val NEW_POSTS_HEADER = "New posts for you"
 private const val BUILD_MODELS_LOG = "MainfeedAdapter.buildModels"
 private const val SHIMMER_KEY = "shimmer"
@@ -71,201 +74,20 @@ private val OBJECT_MOVES = setOf(
     Opcode.MOVE_OBJECT_16,
 )
 
-private fun BytecodePatchContext.findUniqueMethod(
-    role: String,
-    strings: List<String>,
-    predicate: (Method) -> Boolean,
-): Method {
-    val matches = mutableListOf<Method>()
-    classDefForEachReferencing(strings = strings) { cls ->
-        if (cls.type.startsWith(EXTENSION_ROOT)) return@classDefForEachReferencing
-        cls.methods.filterTo(matches, predicate)
-    }
-    return matches.singleOrNull()
-        ?: throw PatchException("$PATCH_NAME: expected one $role, found ${matches.size}")
-}
-
-private fun BytecodePatchContext.findFeedItemTypeAndHelper(): Pair<String, Method> {
-    val parser = findUniqueMethod("feed item parser", listOf("media_or_ad")) { method ->
-        method.returnType == OBJECT_TYPE &&
-            method.parameterTypes.size == 1 &&
-            method.parameterTypes[0].toString().startsWith("L") &&
-            method.loadsString("media_or_ad") &&
-            method.loadsStringContaining("clips_netego")
-    }
-    val candidateTypes = parser.readOnlyInstructions()
-        .asSequence()
-        .filter { it.opcode == Opcode.NEW_INSTANCE }
-        .mapNotNull { (it.ref() as? TypeReference)?.type }
-        .distinct()
-        .filter { type -> classDefByOrNull(type)?.fields?.any { it.type == CLIPS_NETEGO } == true }
-        .toList()
-    val itemType = candidateTypes.singleOrNull() ?: throw PatchException(
-        "$PATCH_NAME: expected one feed item type with $CLIPS_NETEGO field, found $candidateTypes",
-    )
-    val itemClass = classDefByOrNull(itemType)
-        ?: throw PatchException("$PATCH_NAME: missing feed item class $itemType")
-    val helpers = itemClass.methods.filter { method ->
-        AccessFlags.STATIC.isSet(method.accessFlags) &&
-            method.returnType == itemType &&
-            method.parameterTypes.size == 1 &&
-            method.readOnlyInstructions().any {
-                (it.ref() as? MethodReference)?.name == "parseFromJsonParser"
-            }
-    }
-    val helper = helpers.singleOrNull() ?: throw PatchException(
-        "$PATCH_NAME: expected one static parse helper on $itemType, found ${helpers.size}",
-    )
-    return itemType to helper
-}
-
 private fun Method.sameSignatureAs(other: Method): Boolean =
     definingClass == other.definingClass &&
         name == other.name &&
         returnType == other.returnType &&
         parameterTypes.map(CharSequence::toString) == other.parameterTypes.map(CharSequence::toString)
 
-private fun Instruction.callsStatic(target: Method): Boolean {
-    if (opcode != Opcode.INVOKE_STATIC && opcode != Opcode.INVOKE_STATIC_RANGE) return false
-    val called = ref() as? MethodReference ?: return false
-    return called.definingClass == target.definingClass &&
-        called.name == target.name &&
-        called.returnType == target.returnType &&
-        called.parameterTypes.map(CharSequence::toString) == target.parameterTypes.map(CharSequence::toString)
-}
-
-private fun Instruction.callsDirect(target: Method): Boolean {
-    if (opcode != Opcode.INVOKE_DIRECT && opcode != Opcode.INVOKE_DIRECT_RANGE) return false
-    val called = ref() as? MethodReference ?: return false
-    return called.definingClass == target.definingClass &&
-        called.name == target.name &&
-        called.returnType == target.returnType &&
-        called.parameterTypes.map(CharSequence::toString) == target.parameterTypes.map(CharSequence::toString)
-}
-
-private fun parserCallSignature(helper: Method): Pair<String, String>? {
-    val own = helper.readOnlyInstructions()
-    val parseIndex = own.indexOfFirst { (it.ref() as? MethodReference)?.name == "parseFromJsonParser" }
-    val load = own.getOrNull(parseIndex - 1)?.takeIf { it.opcode == Opcode.SGET_OBJECT } ?: return null
-    val parserField = load.ref()?.toString() ?: return null
-    val parseCall = own[parseIndex].ref()?.toString() ?: return null
-    return parserField to parseCall
-}
-
-private fun findHomeStoreReader(
-    context: BytecodePatchContext,
-    itemType: String,
-    helper: Method,
-): Pair<Method, List<Method>> {
-    val cache = context.classDefByOrNull(FEED_MEDIA_CACHE)
-        ?: throw PatchException("$PATCH_NAME: missing $FEED_MEDIA_CACHE")
-    val createdTypes = cache.methods
-        .asSequence()
-        .flatMap { it.readOnlyInstructions().asSequence() }
-        .filter { it.opcode == Opcode.NEW_INSTANCE }
-        .mapNotNull { (it.ref() as? TypeReference)?.type }
-        .distinct()
-        .toList()
-
-    val parserSig = parserCallSignature(helper)
-    val candidates = mutableListOf<Pair<Method, List<Method>>>()
-    for (type in createdTypes) {
-        val storeClass = context.classDefByOrNull(type) ?: continue
-        val storeParses = if (parserSig == null) {
-            emptyList()
-        } else {
-            val (parserField, parseCall) = parserSig
-            storeClass.methods.filter { method ->
-                val code = method.readOnlyInstructions()
-                !AccessFlags.STATIC.isSet(method.accessFlags) &&
-                    method.returnType == itemType &&
-                    method.parameterTypes.map(CharSequence::toString) == helper.parameterTypes.map(CharSequence::toString) &&
-                    code.indices.any { i ->
-                        code[i].opcode == Opcode.SGET_OBJECT &&
-                            code[i].ref()?.toString() == parserField &&
-                            code.getOrNull(i + 1)?.ref()?.toString() == parseCall
-                    }
-            }
-        }
-        for (method in storeClass.methods) {
-            if (method.returnType != itemType ||
-                method.parameterTypes.map(CharSequence::toString) != listOf("[B")
-            ) {
-                continue
-            }
-            val code = method.readOnlyInstructions()
-            if (code.any { it.callsStatic(helper) || storeParses.any(it::callsDirect) }) {
-                candidates += method to storeParses
-            }
-        }
-    }
-    return candidates.singleOrNull()
-        ?: throw PatchException("$PATCH_NAME: expected one cached feed item reader, found ${candidates.size}")
-}
-
-private fun collectItemReadSites(
-    reader: Method,
-    helper: Method,
-    itemType: String,
-    storeParses: List<Method> = emptyList(),
-): List<Pair<Int, Int>> {
-    val code = reader.readOnlyInstructions()
-    val where = "${reader.definingClass}->${reader.name}"
-    val directSites = code.indices
-        .filter { idx -> code[idx].callsStatic(helper) || storeParses.any(code[idx]::callsDirect) }
-        .map { idx ->
-            val moveResult = code.getOrNull(idx + 1)
-                ?.takeIf { it.opcode == Opcode.MOVE_RESULT_OBJECT } as? OneRegisterInstruction
-                ?: throw PatchException("$PATCH_NAME: $where discards parsed feed item")
-            (idx + 2) to moveResult.registerA
-        }
-
-    val parserSig = parserCallSignature(helper)
-    val inlinedSites = if (parserSig == null) {
-        emptyList()
-    } else {
-        val (parserField, parseCall) = parserSig
-        code.indices.filter { idx ->
-            val loaded = code[idx]
-            val call = code.getOrNull(idx + 1)
-            loaded.opcode == Opcode.SGET_OBJECT &&
-                loaded.ref()?.toString() == parserField &&
-                call?.ref()?.toString() == parseCall &&
-                call.virtualReceiver() == (loaded as OneRegisterInstruction).registerA
-        }.map { idx ->
-            val moved = code.getOrNull(idx + 2)
-                ?.takeIf { it.opcode == Opcode.MOVE_RESULT_OBJECT } as? OneRegisterInstruction
-            val cast = code.getOrNull(idx + 3)
-                ?.takeIf { it.opcode == Opcode.CHECK_CAST } as? OneRegisterInstruction
-            val castType = (code.getOrNull(idx + 3)?.ref() as? TypeReference)?.type
-            if (moved == null || cast == null || cast.registerA != moved.registerA || castType != itemType) {
-                throw PatchException("$PATCH_NAME: $where has unexpected inlined feed item parse layout")
-            }
-            (idx + 4) to moved.registerA
-        }
-    }
-
-    val sites = (directSites + inlinedSites).sortedBy { it.first }
-    if (sites.isEmpty()) {
-        throw PatchException("$PATCH_NAME: $where reads no feed item")
-    }
-    return sites
-}
-
 private fun BytecodePatchContext.filterHomeFeedItems() {
-    val (itemType, helper) = findFeedItemTypeAndHelper()
-    val responseParser = findUniqueMethod("Home feed response parser", listOf("pull_to_refresh_window_ms")) { method ->
-        method.returnType == OBJECT_TYPE &&
-            method.parameterTypes.size == 1 &&
-            method.parameterTypes[0].toString().startsWith("L") &&
-            method.loadsString("pull_to_refresh_window_ms") &&
-            method.loadsStringContaining("feed_items")
-    }
-    val (storeReader, storeParses) = findHomeStoreReader(this, itemType, helper)
+    val (itemType, helper) = findFeedItemTypeAndHelper(PATCH_NAME)
+    val responseParser = findHomeFeedResponseParser(PATCH_NAME)
+    val (storeReader, storeParses) = findHomeStoreReader(this, PATCH_NAME, itemType, helper)
 
     val targets = listOf(
-        responseParser to collectItemReadSites(responseParser, helper, itemType),
-        storeReader to collectItemReadSites(storeReader, helper, itemType, storeParses),
+        responseParser to collectItemReadSites(PATCH_NAME, responseParser, helper, itemType),
+        storeReader to collectItemReadSites(PATCH_NAME, storeReader, helper, itemType, storeParses),
     )
 
     for ((reader, sites) in targets) {
