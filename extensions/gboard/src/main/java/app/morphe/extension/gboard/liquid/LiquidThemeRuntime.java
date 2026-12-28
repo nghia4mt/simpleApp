@@ -2,6 +2,7 @@ package app.morphe.extension.gboard.liquid;
 
 import android.content.Context;
 import android.content.ContextWrapper;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
@@ -22,11 +23,14 @@ import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
 import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 import app.morphe.extension.gboard.settings.GboardSettings;
@@ -47,6 +51,10 @@ public final class LiquidThemeRuntime {
     private static final int TAG_WINDOW_CLEARED = 0x53414C05;
     private static final int TAG_APPLIED_SIG = 0x53414C06;
     private static final int TAG_BODY_TARGET = 0x53414C07;
+    private static final int TAG_ORIG_TEXT_COLOR = 0x53414C08;
+    private static final int TAG_ORIG_COMPOUND_TINT = 0x53414C09;
+    private static final int TAG_ORIG_IMAGE_TINT = 0x53414C0A;
+    private static final Object NULL_SENTINEL = new Object();
 
     /** Any container covering >= 70% of display height is a full-screen wrapper, never the keyboard slab. */
     static final float FULLSCREEN_HEIGHT_RATIO = 0.7f;
@@ -154,7 +162,7 @@ public final class LiquidThemeRuntime {
             if (keyView.getTag(TAG_STYLED) == null && !(keyView.getBackground() instanceof LiquidGlassDrawable)) {
                 return false;
             }
-            if (HonorLiquidGlass.isAvailable() && isKeyStateDirty(keyView)) {
+            if (isKeyStateDirty(keyView)) {
                 scheduleKeyRefresh(keyView);
             }
             return true;
@@ -186,28 +194,9 @@ public final class LiquidThemeRuntime {
         return night == Configuration.UI_MODE_NIGHT_YES;
     }
 
-    /** Resolves Material You accent on Android 12+ or a crisp liquid blue default. */
+    /** Resolves a contrast-verified Liquid action accent color independent of wallpaper tint. */
     public static int resolveAccentColor(@Nullable Context context, boolean dark) {
-        int fallback = dark ? 0xFF3A82F7 : 0xFF0A7CFF;
-        if (context != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            try {
-                int systemAccent = resolveAccentColorApi31(context, dark);
-                float[] hsv = new float[3];
-                Color.colorToHSV(systemAccent, hsv);
-                // Avoid washed-out gray/slate accents when the device wallpaper is neutral.
-                if (hsv[1] >= 0.35f) {
-                    return systemAccent;
-                }
-            } catch (Throwable ignored) {}
-        }
-        return fallback;
-    }
-
-    @RequiresApi(Build.VERSION_CODES.S)
-    private static int resolveAccentColorApi31(Context context, boolean dark) {
-        return context.getColor(dark
-                ? android.R.color.system_accent1_300
-                : android.R.color.system_accent1_500);
+        return LiquidPalette.accentBaseColor(dark);
     }
 
     static LiquidGlassDrawable createSurfaceDrawable(
@@ -246,9 +235,30 @@ public final class LiquidThemeRuntime {
 
     @Nullable
     private static volatile ViewMetrics sViewMetricsForTest;
+    @Nullable
+    private static volatile ForegroundAdapter sForegroundAdapterForTest;
+
+    interface ForegroundAdapter {
+        int getCurrentTextColor(TextView tv);
+        @Nullable Object captureTextColors(TextView tv);
+        void setTextColor(TextView tv, int color);
+        void restoreTextColors(TextView tv, @Nullable Object original);
+        @Nullable Object captureCompoundTint(TextView tv);
+        boolean matchesCompoundTint(TextView tv, int color);
+        void setCompoundTint(TextView tv, int color);
+        void restoreCompoundTint(TextView tv, @Nullable Object original);
+        @Nullable Object captureImageTint(ImageView iv);
+        boolean matchesImageTint(ImageView iv, int color);
+        void setImageTint(ImageView iv, int color);
+        void restoreImageTint(ImageView iv, @Nullable Object original);
+    }
 
     static void setViewMetricsForTest(@Nullable ViewMetrics metrics) {
         sViewMetricsForTest = metrics;
+    }
+
+    static void setForegroundAdapterForTest(@Nullable ForegroundAdapter adapter) {
+        sForegroundAdapterForTest = adapter;
     }
 
     private static int viewWidth(View view) {
@@ -594,15 +604,14 @@ public final class LiquidThemeRuntime {
     private static void applyKeyGlass(View keyView, boolean dark, int accent) {
         Context ctx = keyView.getContext();
         boolean honor = HonorLiquidGlass.isAvailable();
-        boolean isAccent = isAccentKey(keyView);
-        LiquidGlassDrawable.SurfaceKind kind = isAccent
-                ? LiquidGlassDrawable.SurfaceKind.ACCENT_KEY
-                : LiquidGlassDrawable.SurfaceKind.KEY;
+        LiquidGlassDrawable.SurfaceKind kind = classifyKeySurface(keyView);
+        boolean isAccent = kind == LiquidGlassDrawable.SurfaceKind.ACCENT_KEY;
 
         int w = viewWidth(keyView);
         int h = viewHeight(keyView);
         String sig = buildSignature(keyView, kind, w, h, dark, accent, honor);
         if (sig.equals(keyView.getTag(TAG_APPLIED_SIG))) {
+            ensureSurfaceForeground(keyView, kind, dark);
             return;
         }
 
@@ -624,6 +633,7 @@ public final class LiquidThemeRuntime {
             boolean applied = HonorLiquidGlass.applyViewGlass(keyView, kind, bounds, radiusPx, dark, accent);
             if (applied) {
                 keyView.setBackground(null);
+                ensureSurfaceForeground(keyView, kind, dark);
                 return;
             }
         }
@@ -635,6 +645,7 @@ public final class LiquidThemeRuntime {
             glass.setPillShape(false);
         }
         keyView.setElevation(dpToPx(ctx, 1.5f));
+        ensureSurfaceForeground(keyView, kind, dark);
     }
 
     private static void centerAccentKeyIcon(View keyView) {
@@ -721,6 +732,7 @@ public final class LiquidThemeRuntime {
         int h = viewHeight(popupView);
         String sig = buildSignature(popupView, LiquidGlassDrawable.SurfaceKind.POPUP, w, h, dark, accent, honor);
         if (sig.equals(popupView.getTag(TAG_APPLIED_SIG))) {
+            ensureSurfaceForeground(popupView, LiquidGlassDrawable.SurfaceKind.POPUP, dark);
             return;
         }
 
@@ -731,24 +743,23 @@ public final class LiquidThemeRuntime {
             if (HonorLiquidGlass.applyViewGlass(
                     popupView, LiquidGlassDrawable.SurfaceKind.POPUP, bounds, radiusPx, dark, accent)) {
                 popupView.setBackground(null);
+                ensureSurfaceForeground(popupView, LiquidGlassDrawable.SurfaceKind.POPUP, dark);
                 return;
             }
         }
         applyFallbackDrawable(popupView, LiquidGlassDrawable.SurfaceKind.POPUP, dark);
         popupView.setElevation(dpToPx(ctx, 6f));
+        ensureSurfaceForeground(popupView, LiquidGlassDrawable.SurfaceKind.POPUP, dark);
     }
 
     private static boolean isKeyStateDirty(View keyView) {
         Context ctx = keyView.getContext();
         boolean dark = isDarkMode(ctx);
         int accent = resolveAccentColor(ctx, dark);
-        boolean isAccent = isAccentKey(keyView);
-        LiquidGlassDrawable.SurfaceKind kind = isAccent
-                ? LiquidGlassDrawable.SurfaceKind.ACCENT_KEY
-                : LiquidGlassDrawable.SurfaceKind.KEY;
+        LiquidGlassDrawable.SurfaceKind kind = classifyKeySurface(keyView);
         String sig = buildSignature(
                 keyView, kind, viewWidth(keyView), viewHeight(keyView), dark, accent, HonorLiquidGlass.isAvailable());
-        return !sig.equals(keyView.getTag(TAG_APPLIED_SIG));
+        return !sig.equals(keyView.getTag(TAG_APPLIED_SIG)) || !hasExpectedForeground(keyView, kind, dark);
     }
 
     private static String buildSignature(
@@ -843,6 +854,7 @@ public final class LiquidThemeRuntime {
         if (root instanceof ViewGroup) {
             clearKeyTags((ViewGroup) root);
         }
+        restoreForegroundRecursive(root);
     }
 
     private static void clearKeyTags(ViewGroup group) {
@@ -863,6 +875,231 @@ public final class LiquidThemeRuntime {
                 clearKeyTags((ViewGroup) child);
             }
         }
+    }
+
+    static void ensureSurfaceForeground(
+            View surfaceRoot,
+            LiquidGlassDrawable.SurfaceKind kind,
+            boolean dark) {
+        List<TextView> texts = new ArrayList<>();
+        List<ImageView> images = new ArrayList<>();
+        collectForegroundViews(surfaceRoot, texts, images);
+        float maxTextSize = findMaxTextSize(texts);
+
+        for (TextView tv : texts) {
+            boolean secondary = isSecondaryLegend(tv, kind, maxTextSize);
+            int targetColor = LiquidPalette.foregroundForSurface(kind, dark, secondary);
+            applyTextViewColor(tv, targetColor);
+        }
+
+        int iconColor = LiquidPalette.foregroundForSurface(kind, dark, false);
+        for (ImageView iv : images) {
+            applyImageViewColor(iv, iconColor);
+        }
+    }
+
+    private static void applyTextViewColor(TextView tv, int targetColor) {
+        ForegroundAdapter adapter = sForegroundAdapterForTest;
+        if (adapter != null) {
+            if (tv.getTag(TAG_ORIG_TEXT_COLOR) == null) {
+                Object orig = adapter.captureTextColors(tv);
+                tv.setTag(TAG_ORIG_TEXT_COLOR, orig != null ? orig : NULL_SENTINEL);
+            }
+            if (adapter.getCurrentTextColor(tv) != targetColor) {
+                adapter.setTextColor(tv, targetColor);
+            }
+            if (tv.getTag(TAG_ORIG_COMPOUND_TINT) == null) {
+                Object origC = adapter.captureCompoundTint(tv);
+                tv.setTag(TAG_ORIG_COMPOUND_TINT, origC != null ? origC : NULL_SENTINEL);
+            }
+            if (!adapter.matchesCompoundTint(tv, targetColor)) {
+                adapter.setCompoundTint(tv, targetColor);
+            }
+            return;
+        }
+        snapshotTextViewForeground(tv);
+        if (tv.getCurrentTextColor() != targetColor) {
+            tv.setTextColor(targetColor);
+        }
+        ColorStateList targetTint = ColorStateList.valueOf(targetColor);
+        if (!matchesSingleColorTint(tv.getCompoundDrawableTintList(), targetColor)) {
+            tv.setCompoundDrawableTintList(targetTint);
+        }
+    }
+
+    private static void applyImageViewColor(ImageView iv, int iconColor) {
+        ForegroundAdapter adapter = sForegroundAdapterForTest;
+        if (adapter != null) {
+            if (iv.getTag(TAG_ORIG_IMAGE_TINT) == null) {
+                Object captured = adapter.captureImageTint(iv);
+                iv.setTag(TAG_ORIG_IMAGE_TINT, captured != null ? captured : NULL_SENTINEL);
+            }
+            if (!adapter.matchesImageTint(iv, iconColor)) {
+                adapter.setImageTint(iv, iconColor);
+            }
+            return;
+        }
+        snapshotImageViewTint(iv);
+        if (!matchesSingleColorTint(iv.getImageTintList(), iconColor)) {
+            iv.setImageTintList(ColorStateList.valueOf(iconColor));
+        }
+    }
+
+    private static boolean matchesImageViewColor(ImageView iv, int iconColor) {
+        ForegroundAdapter adapter = sForegroundAdapterForTest;
+        if (adapter != null) {
+            return adapter.matchesImageTint(iv, iconColor);
+        }
+        return matchesSingleColorTint(iv.getImageTintList(), iconColor);
+    }
+
+    private static boolean hasExpectedForeground(
+            View surfaceRoot,
+            LiquidGlassDrawable.SurfaceKind kind,
+            boolean dark) {
+        List<TextView> texts = new ArrayList<>();
+        List<ImageView> images = new ArrayList<>();
+        collectForegroundViews(surfaceRoot, texts, images);
+        float maxTextSize = findMaxTextSize(texts);
+
+        ForegroundAdapter adapter = sForegroundAdapterForTest;
+        for (TextView tv : texts) {
+            int expected = LiquidPalette.foregroundForSurface(kind, dark, isSecondaryLegend(tv, kind, maxTextSize));
+            int current = adapter != null ? adapter.getCurrentTextColor(tv) : tv.getCurrentTextColor();
+            if (current != expected) {
+                return false;
+            }
+        }
+        int expectedIcon = LiquidPalette.foregroundForSurface(kind, dark, false);
+        for (ImageView iv : images) {
+            if (!matchesImageViewColor(iv, expectedIcon)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static void collectForegroundViews(
+            View view,
+            List<TextView> texts,
+            List<ImageView> images) {
+        if (view instanceof TextView) {
+            texts.add((TextView) view);
+        } else if (view instanceof ImageView) {
+            images.add((ImageView) view);
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View child = group.getChildAt(i);
+                if (child != null) {
+                    collectForegroundViews(child, texts, images);
+                }
+            }
+        }
+    }
+
+    private static float findMaxTextSize(List<TextView> texts) {
+        float max = 0f;
+        for (TextView tv : texts) {
+            try {
+                float size = tv.getTextSize();
+                if (size > max) {
+                    max = size;
+                }
+            } catch (Throwable ignored) {}
+        }
+        return max;
+    }
+
+    private static boolean isSecondaryLegend(
+            TextView tv,
+            LiquidGlassDrawable.SurfaceKind kind,
+            float maxTextSize) {
+        if (kind == LiquidGlassDrawable.SurfaceKind.ACCENT_KEY) {
+            return false;
+        }
+        String entry = resourceEntryName(tv);
+        if (entry != null && (entry.contains("hint")
+                || entry.contains("secondary")
+                || entry.contains("sub_label")
+                || entry.contains("label_secondary"))) {
+            return true;
+        }
+        try {
+            float size = tv.getTextSize();
+            return maxTextSize > 0f && size > 0f && size < maxTextSize * 0.88f;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private static void snapshotTextViewForeground(TextView tv) {
+        if (tv.getTag(TAG_ORIG_TEXT_COLOR) == null) {
+            ColorStateList origColors = tv.getTextColors();
+            tv.setTag(TAG_ORIG_TEXT_COLOR, origColors != null ? origColors : NULL_SENTINEL);
+        }
+        if (tv.getTag(TAG_ORIG_COMPOUND_TINT) == null) {
+            ColorStateList origTint = tv.getCompoundDrawableTintList();
+            tv.setTag(TAG_ORIG_COMPOUND_TINT, origTint != null ? origTint : NULL_SENTINEL);
+        }
+    }
+
+    private static void snapshotImageViewTint(ImageView iv) {
+        if (iv.getTag(TAG_ORIG_IMAGE_TINT) == null) {
+            ColorStateList origTint = iv.getImageTintList();
+            iv.setTag(TAG_ORIG_IMAGE_TINT, origTint != null ? origTint : NULL_SENTINEL);
+        }
+    }
+
+    private static void restoreForegroundRecursive(View view) {
+        ForegroundAdapter adapter = sForegroundAdapterForTest;
+        if (view instanceof TextView) {
+            TextView tv = (TextView) view;
+            Object origText = tv.getTag(TAG_ORIG_TEXT_COLOR);
+            if (origText != null) {
+                if (adapter != null) {
+                    adapter.restoreTextColors(tv, origText == NULL_SENTINEL ? null : origText);
+                } else if (origText instanceof ColorStateList) {
+                    tv.setTextColor((ColorStateList) origText);
+                }
+                tv.setTag(TAG_ORIG_TEXT_COLOR, null);
+            }
+            Object origCompound = tv.getTag(TAG_ORIG_COMPOUND_TINT);
+            if (origCompound != null) {
+                if (adapter != null) {
+                    adapter.restoreCompoundTint(tv, origCompound == NULL_SENTINEL ? null : origCompound);
+                } else {
+                    tv.setCompoundDrawableTintList(
+                            origCompound instanceof ColorStateList ? (ColorStateList) origCompound : null);
+                }
+                tv.setTag(TAG_ORIG_COMPOUND_TINT, null);
+            }
+        } else if (view instanceof ImageView) {
+            ImageView iv = (ImageView) view;
+            Object origTint = iv.getTag(TAG_ORIG_IMAGE_TINT);
+            if (origTint != null) {
+                if (adapter != null) {
+                    adapter.restoreImageTint(iv, origTint == NULL_SENTINEL ? null : origTint);
+                } else {
+                    iv.setImageTintList(origTint instanceof ColorStateList ? (ColorStateList) origTint : null);
+                }
+                iv.setTag(TAG_ORIG_IMAGE_TINT, null);
+            }
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View child = group.getChildAt(i);
+                if (child != null) {
+                    restoreForegroundRecursive(child);
+                }
+            }
+        }
+    }
+
+    private static boolean matchesSingleColorTint(@Nullable ColorStateList list, int color) {
+        return list != null && !list.isStateful() && list.getDefaultColor() == color;
     }
 
     private static void scheduleKeyRefresh(final View keyView) {
@@ -894,24 +1131,88 @@ public final class LiquidThemeRuntime {
         return view.getClass().getName().endsWith(SOFT_KEY_CLASS_SUFFIX);
     }
 
+    static LiquidGlassDrawable.SurfaceKind classifyKeySurface(View keyView) {
+        if (isAccentKey(keyView)) {
+            return LiquidGlassDrawable.SurfaceKind.ACCENT_KEY;
+        }
+        if (isModifierKey(keyView)) {
+            return LiquidGlassDrawable.SurfaceKind.MODIFIER_KEY;
+        }
+        return LiquidGlassDrawable.SurfaceKind.KEY;
+    }
+
+    @Nullable
+    private static String resourceEntryName(View view) {
+        int id = view.getId();
+        if (id == View.NO_ID || view.getResources() == null) {
+            return null;
+        }
+        try {
+            return view.getResources().getResourceEntryName(id).toLowerCase(Locale.ROOT);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
     private static boolean isAccentKey(View keyView) {
+        String entry = resourceEntryName(keyView);
+        if (entry != null && (entry.contains("enter") || entry.contains("action"))) {
+            return true;
+        }
         CharSequence desc = keyView.getContentDescription();
         if (desc != null) {
             String lower = desc.toString().toLowerCase(Locale.ROOT);
-            if (lower.equals("enter") || lower.equals("done") || lower.equals("send")
+            return lower.equals("enter") || lower.equals("done") || lower.equals("send")
                     || lower.equals("search") || lower.equals("go") || lower.equals("next")
-                    || lower.equals("return")) {
+                    || lower.equals("return");
+        }
+        return false;
+    }
+
+    private static boolean isModifierKey(View keyView) {
+        String entry = resourceEntryName(keyView);
+        if (entry != null && (entry.contains("shift")
+                || entry.contains("del")
+                || entry.contains("backspace")
+                || entry.contains("symbol")
+                || entry.contains("switch")
+                || entry.contains("language")
+                || entry.contains("globe")
+                || entry.contains("emoji")
+                || entry.contains("voice")
+                || entry.contains("mic")
+                || entry.contains("tab"))) {
+            return true;
+        }
+        CharSequence desc = keyView.getContentDescription();
+        if (desc != null) {
+            String lower = desc.toString().toLowerCase(Locale.ROOT);
+            if (lower.equals("shift") || lower.equals("caps lock")
+                    || lower.equals("backspace") || lower.equals("delete")
+                    || lower.equals("symbols") || lower.equals("letters")
+                    || lower.equals("switch language") || lower.equals("next keyboard")
+                    || lower.equals("emoji") || lower.equals("voice input")
+                    || lower.equals("microphone") || lower.equals("tab")) {
                 return true;
             }
         }
-        int id = keyView.getId();
-        if (id != View.NO_ID && keyView.getResources() != null) {
-            try {
-                String entry = keyView.getResources().getResourceEntryName(id).toLowerCase(Locale.ROOT);
-                return entry.contains("enter") || entry.contains("action");
-            } catch (Throwable ignored) {}
+        return hasImageChildWithoutText(keyView);
+    }
+
+    private static boolean hasImageChildWithoutText(View root) {
+        List<TextView> texts = new ArrayList<>();
+        List<ImageView> images = new ArrayList<>();
+        collectForegroundViews(root, texts, images);
+        if (images.isEmpty()) {
+            return false;
         }
-        return false;
+        for (TextView tv : texts) {
+            CharSequence text = tv.getText();
+            if (text != null && text.length() > 0) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static void makeWindowTranslucent(View root) {
