@@ -194,6 +194,7 @@ public final class ShortsFilter extends Filter {
     private final ByteArrayFilterGroup searchResultsBuffer;
     private final StringFilterGroup shelfHeaderIdentifier;
     private final StringFilterGroup shelfHeaderPath;
+    private final StringFilterGroup shortsShelfCarousel;
     private final StringFilterGroup shortsActionBar;
     private final StringFilterGroup shortsActionButton;
     private final StringFilterGroupList shortsActionButtonGroupList = new StringFilterGroupList();
@@ -351,6 +352,11 @@ public final class ShortsFilter extends Filter {
         shelfHeaderPath = new StringFilterGroup(
                 null,
                 "shelf_header.e"
+        );
+
+        shortsShelfCarousel = new StringFilterGroup(
+                null,
+                ShortsShelfCarouselPath.PATH
         );
 
         shortsActionBar = new StringFilterGroup(
@@ -536,6 +542,7 @@ public final class ShortsFilter extends Filter {
                 reelSoundMetadata,
                 saveButton,
                 shelfHeaderPath,
+                shortsShelfCarousel,
                 shortsActionBar,
                 shortsCompactFeedVideo,
                 soundButton,
@@ -608,6 +615,11 @@ public final class ShortsFilter extends Filter {
 
             if (matchedGroup == reelCarousel) {
                 return reelCarouselBuffer.check(buffer).isFiltered();
+            }
+
+            if (matchedGroup == shortsShelfCarousel) {
+                return ShortsShelfCarouselPath.isRoot(path)
+                        && shouldHideShortsFeedItems(path, contextInterface, buffer, false, true);
             }
 
             if (matchedGroup == shelfHeaderPath) {
