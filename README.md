@@ -1,6 +1,6 @@
 # simpleApp
 
-Minimal personal [Morphe](https://morphe.software/) patch bundle for **TikTok** and **Gboard**, focused on privacy/anti-tracker hardening, watermark-free downloads, and customizable text shortcuts.
+Minimal personal [Morphe](https://morphe.software/) patch bundle for **TikTok**, **Gboard**, **Facebook**, **Messenger**, **Instagram**, and **YouTube**, focused on privacy/anti-tracker hardening, ad filtering, downloads, and UI customization.
 
 ## Target Apps
 
@@ -19,6 +19,9 @@ Minimal personal [Morphe](https://morphe.software/) patch bundle for **TikTok** 
 - **YouTube (Minimal)**
   - **Package**: `com.google.android.youtube` (keeps original Google package name; no GmsCore/MicroG rename)
   - **Versions**: `20.26.46`, `21.23.492`, `21.28.208`, `21.35.448`, `21.46.524`, `21.47.485`, `21.49.128`, `21.50.524`, `21.51.370`
+- **Instagram**
+  - **Package**: `com.instagram.android`
+  - **Version**: `460.0.0.45.74` (arm64-v8a, version code `386614099`, Android 9+)
 
 ## Included Features
 
@@ -82,6 +85,23 @@ Minimal personal [Morphe](https://morphe.software/) patch bundle for **TikTok** 
 - **Hide end screen cards**: Hide suggested video cards at the end of videos.
 - **Original Package Name**: Retains `com.google.android.youtube` (does not include `GmsCore support` package renaming).
 
+### Instagram
+
+- **Feeds**:
+  - `Hide the home feed` (hides Home feed posts while keeping the stories tray, Explore, Reels, and profile feeds working)
+  - `Hide suggested accounts` (hides "Accounts to follow" / "Suggested for you" modules from the Home feed; opt-in)
+  - `Hide stranger stories` (hides story-tray entries from accounts you do not follow; opt-in)
+- **Reels**:
+  - `Hide the Reels tab` (hides the Reels tab and redirects Reels tab starts to Home)
+  - `Clean up Reels` (hides Follow/Subscribe buttons, Meta AI and template/shop promo pills, social overlays, and the top-bar camera button)
+- **Downloads**:
+  - `Download any reel` (adds Download to reel menus and saves Reels without an Instagram watermark)
+  - `Download any story` (adds Download to story and highlight menus)
+  - `Download any video` (adds Download to feed posts and carousels)
+  - `Download voice messages` (adds Save to long-press menus in DMs)
+- **Privacy**:
+  - `Allow screenshots` (removes secure-window protection for screenshots and screen recording)
+
 ## Using in Morphe Manager (Android)
 
 1. Add the patch source in Morphe Manager using the repository URL `https://github.com/nghia4mt/simpleApp` (or `patches-bundle.json` directly).
@@ -95,7 +115,7 @@ Minimal personal [Morphe](https://morphe.software/) patch bundle for **TikTok** 
 Requires JDK 21+ and a GitHub token with `read:packages` scope (to resolve `MorpheApp/registry` artifacts):
 
 ```bash
-./gradlew :extensions:gboard:test :patches:test build :patches:buildAndroid \
+./gradlew :extensions:facebook:test :extensions:gboard:test :extensions:messenger:test :extensions:instagram:test :patches:test :patches:buildAndroid \
   --no-daemon \
   -Pgpr.user="<github-username>" \
   -Pgpr.key="<github-token>"
