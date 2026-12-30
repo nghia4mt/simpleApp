@@ -36,6 +36,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
@@ -137,9 +138,8 @@ val viewStoriesAnonymouslyPatch = patch(
             "invoke-static/range { p$first .. p${first + 1} }, $MARK_SEEN",
         )
 
-        // 3. Replace `invoke-virtual { vT, vH }, TreeJNI->getBooleanValue(I)Z`, where vH holds a seen
-        //    field, with a static call that takes the same two registers. Both forms are one 35c
-        //    instruction, so the size of the method and every branch stay the same.
+        // 3. Replace seen-field reads with a static call over the same registers. Facebook can
+        //    encode the virtual call as either 35c or 3rc; the matching static form is the same size.
         var replaced = 0
         val cardSeenGetters = mutableSetOf<String>()
         classDefForEach { classDef ->
@@ -147,15 +147,15 @@ val viewStoriesAnonymouslyPatch = patch(
             val hits = classDef.methods.mapNotNull { method ->
                 val instructions = method.implementation?.instructions?.toList()
                     ?: return@mapNotNull null
-                val indices = instructions.indices.filter { index ->
-                    readsSeenField(instructions, index)
+                val replacements = instructions.indices.mapNotNull { index ->
+                    seenFieldReadReplacement(instructions, index)?.let { index to it }
                 }
-                if (indices.isEmpty()) null else method to indices
+                if (replacements.isEmpty()) null else method to replacements
             }
             if (hits.isEmpty()) return@classDefForEach
 
             val mutableClass = mutableClassDefBy(classDef.type)
-            hits.forEach { (method, indices) ->
+            hits.forEach { (method, replacements) ->
                 val mutableMethod = mutableClass.methods.first {
                     it.name == method.name &&
                         it.parameterTypes == method.parameterTypes &&
@@ -163,13 +163,8 @@ val viewStoriesAnonymouslyPatch = patch(
                 }
                 val isGetter = method.returnType == "Z" && method.parameterTypes.isEmpty()
                 if (classDef.type == REGULAR_STORY_CARD && isGetter) cardSeenGetters += method.name
-                indices.forEach { index ->
-                    val invoke = mutableMethod.implementation!!.instructions[index]
-                        as FiveRegisterInstruction
-                    mutableMethod.replaceInstruction(
-                        index,
-                        "invoke-static { v${invoke.registerC}, v${invoke.registerD} }, $IS_SEEN",
-                    )
+                replacements.forEach { (index, replacement) ->
+                    mutableMethod.replaceInstruction(index, replacement)
                     replaced++
                 }
             }
@@ -225,27 +220,47 @@ private val MOVES = setOf(
 )
 
 /**
- * True when the instruction at [index] is `TreeJNI.getBooleanValue(I)Z` and its hash register holds
- * one of [SEEN_FIELDS]. The constant can stand a few instructions earlier, when the code moves the
- * tree into place in between, but no instruction in between can write the hash register.
+ * Returns a same-width static replacement when the instruction at [index] is a
+ * `TreeJNI.getBooleanValue(I)Z` read of one of [SEEN_FIELDS]. The constant can stand a few
+ * instructions earlier, when the code moves the tree into place in between, but no instruction in
+ * between can write the hash register.
  */
-private fun readsSeenField(
+internal fun seenFieldReadReplacement(
     instructions: List<Instruction>,
     index: Int,
-): Boolean {
-    val invoke = instructions[index]
-    if (invoke.opcode != Opcode.INVOKE_VIRTUAL) return false
-    val reference = (invoke as ReferenceInstruction).reference as MethodReference
-    if (reference.definingClass != TREE || reference.name != "getBooleanValue") return false
-    val hashRegister = (invoke as FiveRegisterInstruction).registerD
+): String? {
+    val invoke = instructions.getOrNull(index) ?: return null
+    val reference = (invoke as? ReferenceInstruction)?.reference as? MethodReference ?: return null
+    if (reference.definingClass != TREE || reference.name != "getBooleanValue" ||
+        reference.parameterTypes.map(Any::toString) != listOf("I") || reference.returnType != "Z"
+    ) return null
+
+    val (treeRegister, hashRegister, isRange) = when (invoke.opcode) {
+        Opcode.INVOKE_VIRTUAL -> {
+            val call = invoke as? FiveRegisterInstruction ?: return null
+            if (call.registerCount != 2) return null
+            Triple(call.registerC, call.registerD, false)
+        }
+        Opcode.INVOKE_VIRTUAL_RANGE -> {
+            val call = invoke as? RegisterRangeInstruction ?: return null
+            if (call.registerCount != 2) return null
+            Triple(call.startRegister, call.startRegister + 1, true)
+        }
+        else -> return null
+    }
 
     for (previous in index - 1 downTo maxOf(0, index - 4)) {
         val instruction = instructions[previous]
         val writes = (instruction as? OneRegisterInstruction)?.registerA == hashRegister
         if (instruction.opcode == Opcode.CONST && writes) {
-            return (instruction as NarrowLiteralInstruction).narrowLiteral in SEEN_FIELDS
+            if ((instruction as NarrowLiteralInstruction).narrowLiteral !in SEEN_FIELDS) return null
+            return if (isRange) {
+                "invoke-static/range { v$treeRegister .. v$hashRegister }, $IS_SEEN"
+            } else {
+                "invoke-static { v$treeRegister, v$hashRegister }, $IS_SEEN"
+            }
         }
-        if (writes || instruction.opcode !in MOVES) return false
+        if (writes || instruction.opcode !in MOVES) return null
     }
-    return false
+    return null
 }
