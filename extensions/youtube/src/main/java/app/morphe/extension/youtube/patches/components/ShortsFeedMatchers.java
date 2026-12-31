@@ -1,0 +1,160 @@
+/*
+ * Copyright 2026 Morphe.
+ *
+ * See the included NOTICE file for GPLv3 Section 7 terms that apply to this code.
+ */
+
+package app.morphe.extension.youtube.patches.components;
+
+import androidx.annotation.Nullable;
+
+import java.nio.charset.StandardCharsets;
+
+import app.morphe.extension.shared.ByteTrieSearch;
+
+/**
+ * Pure matching rules for YouTube Shorts feed components, shared by {@link ShortsFilter}
+ * and unit tests without Android runtime dependencies.
+ */
+final class ShortsFeedMatchers {
+
+    /**
+     * Shorts of a channel, on its Home and Shorts tabs, whose Shorts lockup also contains
+     * {@link #MODERN_FEED_LOCKUP_PATH}. Search results and playlists can use it too.
+     */
+    static final String CHANNEL_SHORTS_IDENTIFIER = "shorts_pivot_item";
+
+    /**
+     * Videos of the modern home feed layout. The Shorts tab of a channel uses the same element.
+     */
+    static final String MODERN_FEED_LOCKUP_PATH = "lockup.e";
+
+    /**
+     * Browse ID prefix of playlists, such as Saved Shorts.
+     */
+    static final String PLAYLIST_BROWSE_ID_PREFIX = "VL";
+
+    /**
+     * Modern Shorts lockup element prefix (covers both {@code shorts_lockup.e} and
+     * {@code shorts_lockup_cell.e} when rendered as standalone elements).
+     */
+    static final String SHORTS_LOCKUP_IDENTIFIER = "shorts_lockup";
+
+    /**
+     * Element identifiers that exclusively represent Shorts shelves, grids, cells, or lockups.
+     */
+    static final String[] SHORTS_IDENTIFIERS = {
+            "shorts_shelf",
+            "inline_shorts",
+            "shorts_grid",
+            "shorts_video_cell",
+            SHORTS_LOCKUP_IDENTIFIER
+    };
+
+    /**
+     * Horizontal shelf identifiers whose items may be Shorts in the modern home feed layout.
+     */
+    static final String[] HORIZONTAL_SHELF_IDENTIFIERS = {
+            "horizontal_shelf.e",
+            "horizontal_shelf_slots.e"
+    };
+
+    /**
+     * Videos of the feed and search that can be Shorts.
+     */
+    static final String[] SHORTS_COMPACT_FEED_VIDEO_PATHS = {
+            // Shorts that appear in the feed/search when the device is using tablet layout.
+            "compact_video.e",
+            // 'video_lockup_with_attachment.e' is shown instead of 'compact_video.e' for some users.
+            "video_lockup_with_attachment.e",
+            // Search results that appear in a horizontal shelf.
+            "video_card.e",
+            // Videos of the modern home feed layout.
+            MODERN_FEED_LOCKUP_PATH
+    };
+
+    /**
+     * Thumbnail URLs and canonical element keys that identify Shorts in generic feed/shelf buffers.
+     */
+    static final String[] SHORTS_COMPACT_FEED_VIDEO_BUFFER_MARKERS = {
+            "/frame0.jpg",
+            "/frame0.webp",
+            "/oardefault.jpg", // Vertical orientation video.
+            "/oardefault.webp",
+            "/oar1.jpg",
+            "/oar1.webp",
+            "/oar2.jpg",
+            "/oar2.webp",
+            "/oar3.jpg",
+            "/oar3.webp",
+            "shorts-shelf-item-",
+            "history-shorts-shelf-item"
+    };
+
+    /**
+     * Thumbnails exclusive to regular videos (never used by Shorts), used to keep mixed shelves visible.
+     */
+    static final String[] REGULAR_VIDEO_THUMBNAIL_MARKERS = {
+            "/mqdefault.jpg",
+            "/mqdefault.webp"
+    };
+
+    private ShortsFeedMatchers() {
+    }
+
+    static ByteTrieSearch createShortsBufferSearch() {
+        return new ByteTrieSearch(ByteTrieSearch.convertStringsToBytes(SHORTS_COMPACT_FEED_VIDEO_BUFFER_MARKERS));
+    }
+
+    static ByteTrieSearch createRegularVideoThumbnailSearch() {
+        return new ByteTrieSearch(ByteTrieSearch.convertStringsToBytes(REGULAR_VIDEO_THUMBNAIL_MARKERS));
+    }
+
+    static boolean isPlaylistBrowseId(@Nullable String browseId) {
+        return browseId != null && browseId.startsWith(PLAYLIST_BROWSE_ID_PREFIX);
+    }
+
+    static boolean isChannelShortsPath(CharSequence path) {
+        return path.toString().startsWith(CHANNEL_SHORTS_IDENTIFIER);
+    }
+
+    static boolean isNestedComponent(CharSequence path, int identifierLength) {
+        return path.toString().indexOf(".e", identifierLength) >= 0;
+    }
+
+    static boolean isNestedCompactFeedVideo(CharSequence path) {
+        String pathString = path.toString();
+        int matchStart = indexOfFirstFound(pathString, SHORTS_COMPACT_FEED_VIDEO_PATHS);
+        if (matchStart < 0) {
+            return false;
+        }
+        int nameEnd = pathString.indexOf(".e", matchStart);
+        return nameEnd >= 0 && pathString.indexOf(".e", nameEnd + 2) >= 0;
+    }
+
+    static boolean isShortsOnlyHorizontalShelf(String identifier,
+                                               CharSequence path,
+                                               byte[] buffer,
+                                               int contentIndex,
+                                               ByteTrieSearch shortsBuffer,
+                                               ByteTrieSearch regularVideoThumbnailBuffer) {
+        return contentIndex == 0
+                && !isNestedComponent(path, identifier.length())
+                && shortsBuffer.matches(buffer)
+                && !regularVideoThumbnailBuffer.matches(buffer);
+    }
+
+    static boolean isShortsNotificationEndpointBytes(byte[] endpointBytes) {
+        return new String(endpointBytes, StandardCharsets.ISO_8859_1).contains("/shorts/");
+    }
+
+    private static int indexOfFirstFound(String text, String[] patterns) {
+        for (String pattern : patterns) {
+            int index = text.indexOf(pattern);
+            if (index >= 0) {
+                return index;
+            }
+        }
+        return -1;
+    }
+}

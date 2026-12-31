@@ -10,6 +10,8 @@ public class ShortsShelfCarouselPathTest {
     @Test
     public void identifiesShortsShelfCarouselRoot() {
         assertTrue(ShortsShelfCarouselPath.isRoot("shorts_shelf_carousel.e"));
+        assertTrue(ShortsShelfCarouselPath.isRoot("shorts_shelf_carousel.eml-js|"));
+        assertTrue(ShortsShelfCarouselPath.isRoot("shorts_shelf_carousel.e-w|123|CellType|"));
     }
 
     @Test
@@ -22,5 +24,6 @@ public class ShortsShelfCarouselPathTest {
     @Test
     public void preservesOrdinaryVideoLockups() {
         assertFalse(ShortsShelfCarouselPath.isRoot("lockup.e"));
+        assertFalse(ShortsShelfCarouselPath.isRoot("video_lockup_with_attachment.eml-fe|"));
     }
 }

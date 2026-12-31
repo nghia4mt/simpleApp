@@ -106,7 +106,7 @@ public final class ShortsFilter extends Filter {
     /**
      * Videos of the modern home feed layout. The Shorts tab of a channel uses the same element.
      */
-    private static final String MODERN_FEED_LOCKUP_PATH = "lockup.e";
+    private static final String MODERN_FEED_LOCKUP_PATH = ShortsFeedMatchers.MODERN_FEED_LOCKUP_PATH;
     /**
      * Path from the ReelWatchEndpoint to the command that only promotions of YouTube itself have,
      * such as the 'Get Premium' page of the YouTube channel. The Shorts player runs the command
@@ -139,16 +139,8 @@ public final class ShortsFilter extends Filter {
     /**
      * Videos of the feed and the search that can be Shorts.
      */
-    private static final String[] SHORTS_COMPACT_FEED_VIDEO_PATHS = {
-            // Shorts that appear in the feed/search when the device is using tablet layout.
-            "compact_video.e",
-            // 'video_lockup_with_attachment.e' is shown instead of 'compact_video.e' for some users
-            "video_lockup_with_attachment.e",
-            // Search results that appear in a horizontal shelf.
-            "video_card.e",
-            // Videos of the modern home feed layout.
-            MODERN_FEED_LOCKUP_PATH
-    };
+    private static final String[] SHORTS_COMPACT_FEED_VIDEO_PATHS =
+            ShortsFeedMatchers.SHORTS_COMPACT_FEED_VIDEO_PATHS;
 
     /**
      * BottomBarContainer is the parent view of {@link PivotBar},
@@ -181,13 +173,17 @@ public final class ShortsFilter extends Filter {
      * If the Short whose page is created shows the bar below it, such as the comment bar.
      */
     private static volatile boolean shortShowsBottomActionBar;
+    /**
+     * If the last browse page shown is a playlist, such as Saved Shorts.
+     */
+    private static volatile boolean playlistPageShown;
     private static final FrameLayout.LayoutParams zeroLayoutParams = new FrameLayout.LayoutParams(0, 0);
 
     private final StringFilterGroup autoDubbedLabel;
     private final StringFilterGroup channelProfile;
     private final ByteArrayFilterGroup channelProfileShelfHeader;
     private final StringFilterGroup horizontalShelfIdentifier;
-    private final ByteArrayFilterGroup regularVideoThumbnailBuffer;
+    private final ByteTrieSearch regularVideoThumbnailBuffer;
     private final StringFilterGroup joinButton;
     private final StringFilterGroup reelCarousel;
     private final ByteArrayFilterGroupList reelCarouselBuffer = new ByteArrayFilterGroupList();
@@ -213,7 +209,7 @@ public final class ShortsFilter extends Filter {
 
         channelProfile = new StringFilterGroup(
                 Settings.HIDE_SHORTS_CHANNEL,
-                "shorts_pivot_item"
+                ShortsFeedMatchers.CHANNEL_SHORTS_IDENTIFIER
         );
 
         channelProfileShelfHeader = new ByteArrayFilterGroup(
@@ -224,14 +220,11 @@ public final class ShortsFilter extends Filter {
         // Shelves of the modern home feed layout, such as Breaking news, whose videos can be Shorts.
         horizontalShelfIdentifier = new StringFilterGroup(
                 null,
-                "horizontal_shelf.e"
+                ShortsFeedMatchers.HORIZONTAL_SHELF_IDENTIFIERS
         );
 
         // Thumbnail of the regular videos, which the Shorts do not have.
-        regularVideoThumbnailBuffer = new ByteArrayFilterGroup(
-                null,
-                "/mqdefault.jpg"
-        );
+        regularVideoThumbnailBuffer = ShortsFeedMatchers.createRegularVideoThumbnailSearch();
 
         searchResultsBuffer = new ByteArrayFilterGroup(
                 null,
@@ -248,10 +241,7 @@ public final class ShortsFilter extends Filter {
 
         var shortsIdentifiers = new StringFilterGroup(
                 null, // Setting is based on navigation state.
-                "shorts_shelf",
-                "inline_shorts",
-                "shorts_grid",
-                "shorts_video_cell"
+                ShortsFeedMatchers.SHORTS_IDENTIFIERS
         );
 
         addIdentifierCallbacks(
@@ -394,18 +384,10 @@ public final class ShortsFilter extends Filter {
                 SHORTS_COMPACT_FEED_VIDEO_PATHS
         );
 
-        // Filter out items that use the 'frame0' thumbnail and other Shorts specific images.
+        // Filter out items that use the 'frame0' thumbnail and other Shorts specific images or keys.
         // 'frame0' is a valid thumbnail for both regular videos and Shorts,
-        // but it appears these thumbnails are only used for Shorts.
-        shortsCompactFeedVideoBuffer = new ByteTrieSearch(
-                ByteTrieSearch.convertStringsToBytes(
-                        "/frame0.jpg",
-                        "/oardefault.jpg", // Vertical orientation video.
-                        "/oar1.jpg",
-                        "/oar2.jpg",
-                        "/oar3.jpg"
-                )
-        );
+        // but it appears these thumbnails are only used for Shorts (outside inline autoplay).
+        shortsCompactFeedVideoBuffer = ShortsFeedMatchers.createShortsBufferSearch();
 
         StringFilterGroup soundButton = new StringFilterGroup(
                 Settings.HIDE_SHORTS_SOUND_BUTTON,
@@ -575,17 +557,16 @@ public final class ShortsFilter extends Filter {
                               int contentIndex) {
         if (contentType == FilterContentType.IDENTIFIER) {
             if (matchedGroup == channelProfile) {
-                return !NavigationBar.isSearchBarActive();
+                return !playlistPageShown && !NavigationBar.isSearchBarActive();
             } else if (matchedGroup == horizontalShelfIdentifier) {
                 // The Shorts of the shelf are hidden one by one as videos of the modern home feed layout,
                 // and the header of the shelf stays. A shelf with only Shorts is hidden as a whole,
                 // which is checked once with the buffer of the whole shelf.
-                if (contentIndex != 0
-                        || Utils.indexOf(path, ".e", identifier.length()) >= 0
-                        // Same check as the videos of the modern home feed layout.
-                        || !contextInterface.isHomeFeedOrRelatedVideo()
-                        || !shortsCompactFeedVideoBuffer.matches(buffer)
-                        || regularVideoThumbnailBuffer.check(buffer).isFiltered()) {
+                if (!ShortsFeedMatchers.isShortsOnlyHorizontalShelf(
+                        identifier, path, buffer, contentIndex,
+                        shortsCompactFeedVideoBuffer, regularVideoThumbnailBuffer)
+                        // Checked last to avoid reading Litho-only context on non-Shorts shelves.
+                        || !contextInterface.isHomeFeedOrRelatedVideo()) {
                     return false;
                 }
             } else if (matchedGroup == shelfHeaderIdentifier) {
@@ -599,10 +580,15 @@ public final class ShortsFilter extends Filter {
                 if (!contextInterface.isHomeFeedOrRelatedVideo()) {
                     return false;
                 }
+            } else if (playlistPageShown
+                    && identifier.contains(ShortsFeedMatchers.SHORTS_LOCKUP_IDENTIFIER)
+                    && !NavigationBar.isSearchBarActive()
+                    && !PlayerType.getCurrent().isMaximizedOrFullscreen()) {
+                return false;
             }
 
             // Nested components of the element have their own buffer.
-            final boolean nestedComponent = Utils.indexOf(path, ".e", identifier.length()) >= 0;
+            final boolean nestedComponent = ShortsFeedMatchers.isNestedComponent(path, identifier.length());
             return shouldHideShortsFeedItems(identifier, contextInterface, buffer, nestedComponent, !nestedComponent);
         }
 
@@ -631,7 +617,8 @@ public final class ShortsFilter extends Filter {
                 // Check ConversationContext to not hide shelf header in channel profile
                 // This value does not exist in the shelf header in the channel profile
                 if (!contextInterface.isHomeFeedOrRelatedVideo()) {
-                    return !NavigationBar.isSearchBarActive() && channelProfileShelfHeader.check(buffer).isFiltered();
+                    return !playlistPageShown && !NavigationBar.isSearchBarActive()
+                            && channelProfileShelfHeader.check(buffer).isFiltered();
                 }
 
                 return shouldHideShortsFeedItems(path, contextInterface, buffer, false, false);
@@ -650,24 +637,31 @@ public final class ShortsFilter extends Filter {
                 // Every nested component of the video matches the path too. Their buffers are parts of the
                 // buffer of the video, which was checked before them, so only the video itself is checked.
                 // Searching the buffer of each nested component made the layout of the feed slow.
-                final int nameEnd = Utils.indexOf(path, ".e", Utils.indexOfFirstFound(path, SHORTS_COMPACT_FEED_VIDEO_PATHS));
-                if (Utils.indexOf(path, ".e", nameEnd + 2) >= 0) {
+                if (ShortsFeedMatchers.isNestedCompactFeedVideo(path)) {
+                    return false;
+                }
+                // The Shorts of a channel have their own setting, as checked by the identifier. The Shorts of
+                // the Home tab of a channel are not in a horizontal collection, so the check below takes them
+                // for the Home feed.
+                if (ShortsFeedMatchers.isChannelShortsPath(path) && !NavigationBar.isSearchBarActive()) {
+                    return false;
+                }
+                // When a video is autoplaying in the feed, no new components are drawn on the screen.
+                // Therefore, filtering is skipped when the current PlayerType is [INLINE_MINIMAL].
+                // The litho path of the feed video is 'video_lockup_with_attachment.e'.
+                // It appears [shortsCompactFeedVideoBuffer] is used after 20 seconds during autoplay in the feed in YouTube 20.44.38.
+                // If the Shorts shelf is hidden on the Home feed, the video in the feed will be hidden after 20 seconds have passed since autoplay began in the feed.
+                // See: https://github.com/MorpheApp/morphe-patches/issues/773.
+                if (PlayerType.getCurrent() == PlayerType.INLINE_MINIMAL
+                        || !shortsCompactFeedVideoBuffer.matches(buffer)) {
                     return false;
                 }
                 // Same check as the Shorts shelf header, to not hide the Shorts tab of a channel.
                 if (Utils.contains(path, MODERN_FEED_LOCKUP_PATH) && !contextInterface.isHomeFeedOrRelatedVideo()) {
                     return false;
                 }
-                // When a video is autoplaying in the feed, no new components are drawn on the screen.
-                // Therefore, filtering is skipped when the current PlayerType is [INLINE_MINIMAL].
-                return PlayerType.getCurrent() != PlayerType.INLINE_MINIMAL
-                        // The litho path of the feed video is 'video_lockup_with_attachment.e'.
-                        // It appears [shortsCompactFeedVideoBuffer] is used after 20 seconds during autoplay in the feed in YouTube 20.44.38.
-                        // If the Shorts shelf is hidden on the Home feed, the video in the feed will be hidden after 20 seconds have passed since autoplay began in the feed.
-                        // See: https://github.com/MorpheApp/morphe-patches/issues/773.
-                        && shortsCompactFeedVideoBuffer.matches(buffer)
-                        // Checked last, as only the Shorts are logged.
-                        && shouldHideShortsFeedItems(path, contextInterface, buffer, false, false);
+                // Checked last, as only the Shorts are logged.
+                return shouldHideShortsFeedItems(path, contextInterface, buffer, false, false);
             }
 
             if (matchedGroup == suggestedAction) {
@@ -838,6 +832,13 @@ public final class ShortsFilter extends Filter {
             return message;
         });
         return hide;
+    }
+
+    /**
+     * Injection point.
+     */
+    public static void setBrowseId(@Nullable String browseId) {
+        playlistPageShown = ShortsFeedMatchers.isPlaylistBrowseId(browseId);
     }
 
     /**
@@ -1180,7 +1181,8 @@ public final class ShortsFilter extends Filter {
             NavigationEndpoint endpoint = PushNotificationSupportedRenderers.parseFrom(renderers.toByteArray())
                     .getAndroidPushNotificationRenderer()
                     .getNavigationEndpoint();
-            if (endpoint.hasReelWatchEndpoint()) {
+            if (endpoint.hasReelWatchEndpoint()
+                    || ShortsFeedMatchers.isShortsNotificationEndpointBytes(endpoint.toByteArray())) {
                 Logger.printDebug(() -> "Hiding Shorts push notification");
                 return true;
             }

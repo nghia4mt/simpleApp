@@ -6,6 +6,10 @@ import app.morphe.patches.youtube.layout.hide.endscreencards.hideEndScreenCardsP
 import app.morphe.patches.youtube.layout.hide.shorts.hideShortsComponentsPatch
 import app.morphe.patches.youtube.layout.sponsorblock.sponsorBlockPatch
 import app.morphe.patches.youtube.misc.fix.padding.fixPagePaddingPatch
+import app.morphe.patches.youtube.misc.litho.filter.lithoFilterPatch
+import app.morphe.patches.youtube.misc.litho.filter.renderNextFilterPatch
+import app.morphe.patches.youtube.misc.navigation.browseIdHookPatch
+import app.morphe.patches.youtube.misc.proto.elementProtoParserHookPatch
 import app.morphe.patches.shared.misc.gms.GMS_CORE_VENDOR_GROUP_ID
 import app.morphe.patches.youtube.misc.gms.gmsCoreSupportPatch
 import app.morphe.patches.youtube.misc.settings.settingsPatch
@@ -56,6 +60,26 @@ class YouTubePatchesContractTest {
         assertTrue(
             "downloadsPatch must depend on downloadsResourcePatch which depends on settingsPatch",
             downloadsPatch.dependencies.any { settingsPatch in it.dependencies }
+        )
+    }
+
+    @Test
+    fun `hide shorts chain wires RenderNext filtering and browse id hook`() {
+        assertTrue(
+            "hideShortsComponentsPatch must depend on lithoFilterPatch",
+            lithoFilterPatch in hideShortsComponentsPatch.dependencies
+        )
+        assertTrue(
+            "hideShortsComponentsPatch must depend on browseIdHookPatch for playlist protection",
+            browseIdHookPatch in hideShortsComponentsPatch.dependencies
+        )
+        assertTrue(
+            "lithoFilterPatch must depend on renderNextFilterPatch so RenderNext Shorts cannot bypass Litho filters",
+            renderNextFilterPatch in lithoFilterPatch.dependencies
+        )
+        assertTrue(
+            "renderNextFilterPatch must depend on elementProtoParserHookPatch for CSS-styled element hiding",
+            elementProtoParserHookPatch in renderNextFilterPatch.dependencies
         )
     }
 
