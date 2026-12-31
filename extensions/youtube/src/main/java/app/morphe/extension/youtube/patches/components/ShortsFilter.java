@@ -607,8 +607,7 @@ public final class ShortsFilter extends Filter {
                             return channelProfileShelfHeader.check(buffer).isFiltered();
                         }
                     }
-                    if (!shortsShelfHeaderBuffer.matches(buffer)
-                            && !contextInterface.isHomeFeedOrRelatedVideo()) {
+                    if (!shortsShelfHeaderBuffer.matches(buffer)) {
                         return false;
                     }
                 } else if (!contextInterface.isHomeFeedOrRelatedVideo()) {
@@ -664,8 +663,7 @@ public final class ShortsFilter extends Filter {
                             return channelProfileShelfHeader.check(buffer).isFiltered();
                         }
                     }
-                    if (!shortsShelfHeaderBuffer.matches(buffer)
-                            && !contextInterface.isHomeFeedOrRelatedVideo()) {
+                    if (!shortsShelfHeaderBuffer.matches(buffer)) {
                         return false;
                     }
                     return shouldHideShortsFeedItems(path, contextInterface, buffer, false, false);

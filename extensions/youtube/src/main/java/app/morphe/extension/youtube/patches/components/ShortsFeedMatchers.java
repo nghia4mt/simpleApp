@@ -131,16 +131,6 @@ final class ShortsFeedMatchers {
         return new ByteTrieSearch(ByteTrieSearch.convertStringsToBytes(SHORTS_SHELF_HEADER_BUFFER_MARKERS));
     }
 
-    /**
-     * @return If a generic modern lockup element buffer strictly represents a Short
-     *         (contains Shorts markers and does NOT contain regular video thumbnail markers).
-     */
-    static boolean isStrictShortsLockupBuffer(byte[] buffer,
-                                              ByteTrieSearch shortsBuffer,
-                                              ByteTrieSearch regularVideoThumbnailBuffer) {
-        return shortsBuffer.matches(buffer) && !regularVideoThumbnailBuffer.matches(buffer);
-    }
-
     static boolean isChannelBrowseId(@Nullable String browseId) {
         return browseId != null
                 && browseId.length() == CHANNEL_BROWSE_ID_LENGTH

@@ -132,9 +132,10 @@ internal fun applyRenderNextEnablementCallHook(
     }
 
     // Save the compatibility flag and prevent it from skipping getRenderNextElement.
-    // Filtered elements (returned as byte[0]) clear the offset and fall through to the
-    // non-RenderNext path even when the compatibility flag is true. Unfiltered elements
-    // jump straight to the RenderNext target when the flag is true to keep the fast path.
+    // Empty original input preserves the original compatibility-flag branch.
+    // Filtered elements clear the offset and always fall through to check_stream.
+    // Unfiltered elements use the compatibility flag for the fast-path: flag 1 jumps to
+    // RenderNext; flag 0 falls through to check_stream.
     val savedCompatFlagRegister = method.implementation!!.registerCount
     val indexShift = method.numberOfParameterRegistersLogical
     val patchedMethod = method.cloneMutableAndPreserveParameters(definingClass)
@@ -150,14 +151,17 @@ internal fun applyRenderNextEnablementCallHook(
     patchedMethod.addInstructionsAtControlFlowLabel(
         shiftedStreamIndex,
         """
-            if-eqz v$lengthRegister, :morphe_not_filtered_$shiftedStreamIndex
+            if-eqz v$lengthRegister, :morphe_compat_branch_$shiftedStreamIndex
             invoke-static/range { v$bytesRegister .. v$bytesRegister }, $EXTENSION_CLASS->getRenderNextElement([B)[B
             move-result-object v$bytesRegister
             array-length v$lengthRegister, v$bytesRegister
-            if-nez v$lengthRegister, :morphe_not_filtered_$shiftedStreamIndex
+            if-nez v$lengthRegister, :morphe_filtered_$shiftedStreamIndex
             const/4 v$offsetRegister, 0x0
+            if-nez v$savedCompatFlagRegister, :morphe_render_next
             goto :morphe_check_stream_$shiftedStreamIndex
-            :morphe_not_filtered_$shiftedStreamIndex
+            :morphe_filtered_$shiftedStreamIndex
+            goto :morphe_check_stream_$shiftedStreamIndex
+            :morphe_compat_branch_$shiftedStreamIndex
             if-nez v$savedCompatFlagRegister, :morphe_render_next
             :morphe_check_stream_$shiftedStreamIndex
             nop

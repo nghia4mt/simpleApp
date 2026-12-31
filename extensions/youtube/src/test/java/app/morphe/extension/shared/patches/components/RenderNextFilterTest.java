@@ -418,6 +418,8 @@ public class RenderNextFilterTest {
                 STYLE_SHEET,
                 CLASS_PROPERTIES
         );
+        boolean[] regularHeaderUnknownRead = new boolean[1];
+        boolean[] shortsHeaderUnknownRead = new boolean[1];
 
         StringTrieSearch identifiers = new StringTrieSearch();
         identifiers.addPattern("horizontal_shelf_slots.e", (text, start, len, param) -> {
@@ -432,9 +434,15 @@ public class RenderNextFilterTest {
             LithoFilterParameters p = (LithoFilterParameters) param;
             String s = new String(p.buffer(), StandardCharsets.ISO_8859_1);
             if (RenderNextFilterPatch.isRenderNextContext(p.contextInterface)) {
-                return s.contains("youtube_shorts") || p.contextInterface.isHomeFeedOrRelatedVideo();
+                boolean shortsHeader = s.contains("youtube_shorts");
+                if (shortsHeader) {
+                    shortsHeaderUnknownRead[0] = RenderNextFilterPatch.isUnknownValueRead(p.contextInterface);
+                } else {
+                    regularHeaderUnknownRead[0] = RenderNextFilterPatch.isUnknownValueRead(p.contextInterface);
+                }
+                return shortsHeader;
             }
-            return p.contextInterface.isHomeFeedOrRelatedVideo();
+            return false;
         });
 
         ElementProtoParserPatch.onRenderNextCheck();
@@ -451,10 +459,12 @@ public class RenderNextFilterTest {
         ElementProtoParserPatch.setHookedElement(raw, cssShortsHeader);
         assertEquals(0, RenderNextFilterPatch.filterElement(cssShortsHeader, identifiers, new StringTrieSearch(), false).length);
         assertEquals(0, ElementProtoParserPatch.getHookedElement(raw).length);
+        assertFalse(shortsHeaderUnknownRead[0]);
 
         ElementProtoParserPatch.onRenderNextCheck();
         ElementProtoParserPatch.setHookedElement(raw, cssRegularHeader);
         assertSame(cssRegularHeader, RenderNextFilterPatch.filterElement(cssRegularHeader, identifiers, new StringTrieSearch(), false));
         assertSame(cssRegularHeader, ElementProtoParserPatch.getHookedElement(raw));
+        assertFalse(regularHeaderUnknownRead[0]);
     }
 }

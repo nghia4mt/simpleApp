@@ -167,32 +167,4 @@ public class ShortsFeedMatchersTest {
         assertFalse(headerSearch.matches(bytes("Podcasts")));
     }
 
-    @Test
-    public void strictShortsLockupBufferAcceptsShortsAndRejectsRegularOrMixed() {
-        assertTrue(ShortsFeedMatchers.isStrictShortsLockupBuffer(
-                bytes("https://i.ytimg.com/vi/abc12345678/oardefault.jpg"),
-                shortsBuffer, regularThumbnailBuffer));
-        assertTrue(ShortsFeedMatchers.isStrictShortsLockupBuffer(
-                bytes("https://i.ytimg.com/vi_webp/abc12345678/oar1.webp"),
-                shortsBuffer, regularThumbnailBuffer));
-        assertTrue(ShortsFeedMatchers.isStrictShortsLockupBuffer(
-                bytes("shorts-shelf-item-abc12345678"),
-                shortsBuffer, regularThumbnailBuffer));
-
-        assertFalse(ShortsFeedMatchers.isStrictShortsLockupBuffer(
-                bytes("https://i.ytimg.com/vi/abc12345678/hqdefault.jpg"),
-                shortsBuffer, regularThumbnailBuffer));
-        assertFalse(ShortsFeedMatchers.isStrictShortsLockupBuffer(
-                bytes("https://i.ytimg.com/vi/abc12345678/hqdefault_live.jpg"),
-                shortsBuffer, regularThumbnailBuffer));
-        assertFalse(ShortsFeedMatchers.isStrictShortsLockupBuffer(
-                bytes("playlist|VLPL12345|https://i.ytimg.com/vi/abc12345678/sddefault.jpg"),
-                shortsBuffer, regularThumbnailBuffer));
-        assertFalse(ShortsFeedMatchers.isStrictShortsLockupBuffer(
-                bytes("/oardefault.jpg|/mqdefault.jpg"),
-                shortsBuffer, regularThumbnailBuffer));
-        assertFalse(ShortsFeedMatchers.isStrictShortsLockupBuffer(
-                bytes("/oar2.webp|/mqdefault.webp"),
-                shortsBuffer, regularThumbnailBuffer));
-    }
 }

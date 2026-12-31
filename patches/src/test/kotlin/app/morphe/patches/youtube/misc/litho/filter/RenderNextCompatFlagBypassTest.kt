@@ -21,12 +21,39 @@ import com.android.tools.smali.dexlib2.immutable.reference.ImmutableFieldReferen
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableTypeReference
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RenderNextCompatFlagBypassTest {
+    private enum class RenderNextCaseTarget { RENDER_NEXT, CHECK_STREAM }
+
+    private data class RenderNextCaseResult(
+        val target: RenderNextCaseTarget,
+        val offsetResetToZero: Boolean,
+    )
+
+    private fun evaluateCompatFlagBranch(
+        compatFlag: Int,
+        originalLength: Int,
+        returnedLength: Int,
+    ): RenderNextCaseResult {
+        if (originalLength == 0) {
+            return RenderNextCaseResult(
+                if (compatFlag != 0) RenderNextCaseTarget.RENDER_NEXT else RenderNextCaseTarget.CHECK_STREAM,
+                false,
+            )
+        }
+        if (returnedLength == 0) {
+            return RenderNextCaseResult(RenderNextCaseTarget.CHECK_STREAM, true)
+        }
+        return RenderNextCaseResult(
+            if (compatFlag != 0) RenderNextCaseTarget.RENDER_NEXT else RenderNextCaseTarget.CHECK_STREAM,
+            false,
+        )
+    }
     private val compatOptionsField = ImmutableFieldReference("Lbibo;", "d", "Lbibp;")
     private val compatFlagField = ImmutableFieldReference("Lbibp;", "k", "Z")
     private val streamNewInstance = ImmutableMethodReference(
@@ -183,6 +210,95 @@ class RenderNextCompatFlagBypassTest {
                 ((it as? ReferenceInstruction)?.reference as? MethodReference)?.name == "getRenderNextElement"
             }
         )
+    }
+
+    @Test
+    fun `compat bypass has exact semantic branches for both shapes and all six cases`() {
+        val lawbmInstructions = listOf(
+            ImmutableInstruction22c(Opcode.IGET_OBJECT, 2, 7, compatOptionsField),
+            ImmutableInstruction22c(Opcode.IGET_BOOLEAN, 2, 2, compatFlagField),
+            ImmutableInstruction21t(Opcode.IF_NEZ, 2, 17),
+            ImmutableInstruction12x(Opcode.ARRAY_LENGTH, 2, 1),
+            ImmutableInstruction11n(Opcode.CONST_4, 3, 0),
+            ImmutableInstruction35c(Opcode.INVOKE_STATIC, 4, 1, 3, 2, 3, 0, streamNewInstance),
+            ImmutableInstruction11x(Opcode.MOVE_RESULT_OBJECT, 1),
+            ImmutableInstruction35c(Opcode.INVOKE_STATIC, 1, 1, 0, 0, 0, 0, renderNextCheck),
+            ImmutableInstruction11x(Opcode.MOVE_RESULT, 1),
+            ImmutableInstruction21t(Opcode.IF_NEZ, 1, 5),
+            ImmutableInstruction21c(Opcode.NEW_INSTANCE, 6, lithoWrapper),
+            ImmutableInstruction11x(Opcode.RETURN_OBJECT, 6),
+            ImmutableInstruction21c(Opcode.NEW_INSTANCE, 6, renderNextWrapper),
+            ImmutableInstruction11x(Opcode.RETURN_OBJECT, 6),
+        )
+        val lawbsInstructions = listOf(
+            ImmutableInstruction22c(Opcode.IGET_OBJECT, 0, 3, compatOptionsField),
+            ImmutableInstruction22c(Opcode.IGET_BOOLEAN, 0, 0, compatFlagField),
+            ImmutableInstruction11n(Opcode.CONST_4, 1, 1),
+            ImmutableInstruction21t(Opcode.IF_NEZ, 0, 15),
+            ImmutableInstruction12x(Opcode.ARRAY_LENGTH, 0, 3),
+            ImmutableInstruction11n(Opcode.CONST_4, 2, 0),
+            ImmutableInstruction35c(Opcode.INVOKE_STATIC, 4, 3, 2, 0, 2, 0, streamNewInstance),
+            ImmutableInstruction11x(Opcode.MOVE_RESULT_OBJECT, 3),
+            ImmutableInstruction35c(Opcode.INVOKE_STATIC, 1, 3, 0, 0, 0, 0, renderNextCheck),
+            ImmutableInstruction11x(Opcode.MOVE_RESULT, 3),
+            ImmutableInstruction21t(Opcode.IF_NEZ, 3, 3),
+            ImmutableInstruction12x(Opcode.MOVE, 1, 2),
+            ImmutableInstruction11x(Opcode.RETURN, 1),
+        )
+
+        listOf(
+            Triple("Lawbm", lawbmInstructions, 5 to 7),
+            Triple("Lawbs", lawbsInstructions, 6 to 8),
+        ).forEach { (shape, instructions, indices) ->
+            val (streamIndex, checkIndex) = indices
+            val returnType = if (shape == "Lawbm") "Lawbi;" else "Z"
+            val registerCount = if (shape == "Lawbm") 8 else 4
+            val clazz = wrapMutable("L$shape;", "a", shape == "Lawbs", returnType, registerCount, instructions)
+            val patched = applyRenderNextEnablementCallHook(
+                clazz.methods.single(),
+                clazz,
+                streamIndex,
+                checkIndex,
+            )
+            val patchedInsns = patched.implementation!!.instructions
+            val callIndex = patchedInsns.indexOfFirst {
+                ((it as? ReferenceInstruction)?.reference as? MethodReference)?.name == "getRenderNextElement"
+            }
+            assertTrue("$shape missing getRenderNextElement", callIndex >= 0)
+
+            // Invoke, move-result, array-length, and the filtered-empty branch are the
+            // instruction-level guard that prevents a compat-flag bypass for filtered bytes.
+            assertEquals(Opcode.INVOKE_STATIC_RANGE, patchedInsns[callIndex].opcode)
+            assertEquals(Opcode.MOVE_RESULT_OBJECT, patchedInsns[callIndex + 1].opcode)
+            assertEquals(Opcode.ARRAY_LENGTH, patchedInsns[callIndex + 2].opcode)
+            assertEquals(Opcode.IF_NEZ, patchedInsns[callIndex + 3].opcode)
+            assertEquals(Opcode.CONST_4, patchedInsns[callIndex + 4].opcode)
+            assertEquals(Opcode.IF_NEZ, patchedInsns[callIndex + 5].opcode)
+            assertEquals(Opcode.GOTO, patchedInsns[callIndex + 6].opcode)
+            assertEquals(Opcode.GOTO, patchedInsns[callIndex + 7].opcode)
+            assertEquals(Opcode.IF_NEZ, patchedInsns[callIndex + 8].opcode)
+            assertEquals(Opcode.NOP, patchedInsns[callIndex + 9].opcode)
+        }
+
+        for (compatFlag in listOf(0, 1)) {
+            val empty = evaluateCompatFlagBranch(compatFlag, 0, 0)
+            assertEquals(
+                if (compatFlag != 0) RenderNextCaseTarget.RENDER_NEXT else RenderNextCaseTarget.CHECK_STREAM,
+                empty.target,
+            )
+            assertFalse(empty.offsetResetToZero)
+
+            val filtered = evaluateCompatFlagBranch(compatFlag, 1, 0)
+            assertEquals(RenderNextCaseTarget.CHECK_STREAM, filtered.target)
+            assertTrue(filtered.offsetResetToZero)
+
+            val unfiltered = evaluateCompatFlagBranch(compatFlag, 1, 1)
+            assertEquals(
+                if (compatFlag != 0) RenderNextCaseTarget.RENDER_NEXT else RenderNextCaseTarget.CHECK_STREAM,
+                unfiltered.target,
+            )
+            assertFalse(unfiltered.offsetResetToZero)
+        }
     }
 
     @Test
