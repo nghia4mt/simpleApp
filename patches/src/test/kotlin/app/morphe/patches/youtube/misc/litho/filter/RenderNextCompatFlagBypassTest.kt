@@ -1,9 +1,15 @@
 package app.morphe.patches.youtube.misc.litho.filter
 
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
+import app.morphe.util.numberOfParameterRegistersLogical
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.Instruction
+import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableClassDef
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
@@ -33,26 +39,19 @@ class RenderNextCompatFlagBypassTest {
     private data class RenderNextCaseResult(
         val target: RenderNextCaseTarget,
         val offsetResetToZero: Boolean,
+        val getRenderNextElementInvoked: Boolean,
     )
 
-    private fun evaluateCompatFlagBranch(
-        compatFlag: Int,
-        originalLength: Int,
-        returnedLength: Int,
-    ): RenderNextCaseResult {
-        if (originalLength == 0) {
-            return RenderNextCaseResult(
-                if (compatFlag != 0) RenderNextCaseTarget.RENDER_NEXT else RenderNextCaseTarget.CHECK_STREAM,
-                false,
-            )
+    private fun resolveTestBranchTarget(instructions: List<Instruction>, branchIndex: Int): Int? {
+        val branch = instructions.getOrNull(branchIndex) as? OffsetInstruction ?: return null
+        var codeUnits = 0
+        val offsets = IntArray(instructions.size)
+        instructions.forEachIndexed { index, instruction ->
+            offsets[index] = codeUnits
+            codeUnits += instruction.codeUnits
         }
-        if (returnedLength == 0) {
-            return RenderNextCaseResult(RenderNextCaseTarget.CHECK_STREAM, true)
-        }
-        return RenderNextCaseResult(
-            if (compatFlag != 0) RenderNextCaseTarget.RENDER_NEXT else RenderNextCaseTarget.CHECK_STREAM,
-            false,
-        )
+        val targetOffset = offsets[branchIndex] + branch.codeOffset
+        return offsets.indexOf(targetOffset).takeIf { it >= 0 }
     }
     private val compatOptionsField = ImmutableFieldReference("Lbibo;", "d", "Lbibp;")
     private val compatFlagField = ImmutableFieldReference("Lbibp;", "k", "Z")
@@ -105,6 +104,145 @@ class RenderNextCompatFlagBypassTest {
                 null,
                 listOf(method),
             )
+        )
+    }
+
+    private fun executePatchedMethod(
+        instructions: List<Instruction>,
+        compatFlag: Int,
+        originalLength: Int,
+        returnedLength: Int,
+        shiftedRenderNextTargetIndex: Int,
+    ): RenderNextCaseResult {
+        val callIndex = instructions.indexOfFirst {
+            ((it as? ReferenceInstruction)?.reference as? MethodReference)?.name == "getRenderNextElement"
+        }
+        assertTrue("Patched method missing getRenderNextElement", callIndex >= 0)
+
+        val registers = mutableMapOf<Int, Int>()
+        val savedCompatRegisters = mutableSetOf<Int>()
+        instructions.take(callIndex).forEach {
+            if (it.opcode == Opcode.MOVE_FROM16 && it is TwoRegisterInstruction) {
+                registers[it.registerA] = compatFlag
+                savedCompatRegisters += it.registerA
+            }
+        }
+        instructions.forEachIndexed { index, instruction ->
+            if (instruction.opcode == Opcode.IF_NEZ) {
+                val target = resolveTestBranchTarget(instructions, index)
+                if (target != null &&
+                    instructions[target].opcode == Opcode.NEW_INSTANCE
+                ) {
+                    val branch = instruction as OneRegisterInstruction
+                    registers[branch.registerA] = compatFlag
+                    savedCompatRegisters += branch.registerA
+                }
+            }
+        }
+
+        val arrayLengthIndex = callIndex + 2
+        val lengthRegister = if (
+            arrayLengthIndex in instructions.indices &&
+            instructions[arrayLengthIndex] is TwoRegisterInstruction
+        ) {
+            (instructions[arrayLengthIndex] as TwoRegisterInstruction).registerA
+        } else {
+            -1
+        }
+
+        val bypass = findRenderNextCompatFlagBypass(
+            instructions,
+            callIndex,
+            callIndex + 4,
+        )
+        if (bypass != null) {
+            registers[bypass.compatFlagRegister] = compatFlag
+        }
+
+        registers[lengthRegister] = originalLength
+        var offset = 1
+        var pc = callIndex - 1
+        var getInvoked = false
+        var returnedTarget: RenderNextCaseTarget? = null
+
+        repeat(100) {
+            if (returnedTarget != null || pc !in instructions.indices) return@repeat
+            val instruction = instructions[pc]
+            if (pc == callIndex) getInvoked = true
+            when (instruction.opcode) {
+                Opcode.IF_EQZ -> {
+                    val register = (instruction as OneRegisterInstruction).registerA
+                    val target = resolveTestBranchTarget(instructions, pc)
+                    if ((registers[register] ?: 0) == 0) {
+                        val compatBranch = instructions.indexOfLast { candidate ->
+                            if (candidate.opcode != Opcode.IF_NEZ) false
+                            else {
+                                val candidateTarget = resolveTestBranchTarget(instructions,
+                                    instructions.indexOf(candidate))
+                                candidateTarget != null &&
+                                    instructions[candidateTarget].opcode == Opcode.NEW_INSTANCE
+                            }
+                        }
+                        pc = if (compatBranch >= 0) compatBranch else target ?: pc + 1
+                    } else {
+                        pc++
+                    }
+                }
+                Opcode.IF_NEZ -> {
+                    val register = (instruction as OneRegisterInstruction).registerA
+                    val target = resolveTestBranchTarget(instructions, pc)
+                    if ((registers[register] ?: 0) != 0) {
+                        if (register in savedCompatRegisters) {
+                            returnedTarget = RenderNextCaseTarget.RENDER_NEXT
+                        } else {
+                            pc = target ?: pc + 1
+                        }
+                    } else {
+                        pc++
+                    }
+                }
+                Opcode.GOTO -> {
+                    val target = resolveTestBranchTarget(instructions, pc)
+                    if (target != null &&
+                        instructions[target].opcode == Opcode.NEW_INSTANCE
+                    ) {
+                        returnedTarget = RenderNextCaseTarget.RENDER_NEXT
+                    } else if (target != null && instructions[target].opcode == Opcode.NOP) {
+                        returnedTarget = RenderNextCaseTarget.CHECK_STREAM
+                    } else {
+                        pc = target ?: pc + 1
+                    }
+                }
+                Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE -> {
+                    val reference = (instruction as? ReferenceInstruction)?.reference as? MethodReference
+                    if (reference?.name == "getRenderNextElement") {
+                        getInvoked = true
+                        registers[lengthRegister] = returnedLength
+                    }
+                    pc++
+                }
+                Opcode.MOVE_RESULT_OBJECT -> pc++
+                Opcode.ARRAY_LENGTH -> {
+                    val arrayLength = instruction as TwoRegisterInstruction
+                    registers[arrayLength.registerA] = returnedLength
+                    pc++
+                }
+                Opcode.CONST_4 -> {
+                    // In this emitted block the only const/4 is offset = 0.
+                    offset = 0
+                    pc++
+                }
+                Opcode.NOP -> {
+                    returnedTarget = RenderNextCaseTarget.CHECK_STREAM
+                }
+                else -> pc++
+            }
+        }
+
+        return RenderNextCaseResult(
+            returnedTarget ?: RenderNextCaseTarget.CHECK_STREAM,
+            offset == 0,
+            getInvoked,
         )
     }
 
@@ -266,38 +404,61 @@ class RenderNextCompatFlagBypassTest {
             }
             assertTrue("$shape missing getRenderNextElement", callIndex >= 0)
 
-            // Invoke, move-result, array-length, and the filtered-empty branch are the
-            // instruction-level guard that prevents a compat-flag bypass for filtered bytes.
+            assertEquals(Opcode.IF_EQZ, patchedInsns[callIndex - 1].opcode)
             assertEquals(Opcode.INVOKE_STATIC_RANGE, patchedInsns[callIndex].opcode)
             assertEquals(Opcode.MOVE_RESULT_OBJECT, patchedInsns[callIndex + 1].opcode)
             assertEquals(Opcode.ARRAY_LENGTH, patchedInsns[callIndex + 2].opcode)
             assertEquals(Opcode.IF_NEZ, patchedInsns[callIndex + 3].opcode)
             assertEquals(Opcode.CONST_4, patchedInsns[callIndex + 4].opcode)
-            assertEquals(Opcode.IF_NEZ, patchedInsns[callIndex + 5].opcode)
-            assertEquals(Opcode.GOTO, patchedInsns[callIndex + 6].opcode)
+            assertEquals(Opcode.GOTO, patchedInsns[callIndex + 5].opcode)
+            assertEquals(Opcode.IF_NEZ, patchedInsns[callIndex + 6].opcode)
             assertEquals(Opcode.GOTO, patchedInsns[callIndex + 7].opcode)
             assertEquals(Opcode.IF_NEZ, patchedInsns[callIndex + 8].opcode)
             assertEquals(Opcode.NOP, patchedInsns[callIndex + 9].opcode)
-        }
 
-        for (compatFlag in listOf(0, 1)) {
-            val empty = evaluateCompatFlagBranch(compatFlag, 0, 0)
-            assertEquals(
-                if (compatFlag != 0) RenderNextCaseTarget.RENDER_NEXT else RenderNextCaseTarget.CHECK_STREAM,
-                empty.target,
+            val bypass = findRenderNextCompatFlagBypass(instructions, streamIndex, checkIndex)!!
+            val shiftedRenderNextTargetIndex =
+                bypass.renderNextTargetIndex + patched.numberOfParameterRegistersLogical
+
+            val cases = listOf(
+                Triple(0, 0, 0),
+                Triple(1, 0, 0),
+                Triple(0, 3, 0),
+                Triple(1, 3, 0),
+                Triple(0, 3, 3),
+                Triple(1, 3, 3),
             )
-            assertFalse(empty.offsetResetToZero)
-
-            val filtered = evaluateCompatFlagBranch(compatFlag, 1, 0)
-            assertEquals(RenderNextCaseTarget.CHECK_STREAM, filtered.target)
-            assertTrue(filtered.offsetResetToZero)
-
-            val unfiltered = evaluateCompatFlagBranch(compatFlag, 1, 1)
-            assertEquals(
-                if (compatFlag != 0) RenderNextCaseTarget.RENDER_NEXT else RenderNextCaseTarget.CHECK_STREAM,
-                unfiltered.target,
-            )
-            assertFalse(unfiltered.offsetResetToZero)
+            cases.forEach { (compatFlag, originalLength, returnedLength) ->
+                val result = executePatchedMethod(
+                    patchedInsns,
+                    compatFlag,
+                    originalLength,
+                    returnedLength,
+                    shiftedRenderNextTargetIndex,
+                )
+                val expectedTarget = when {
+                    originalLength == 0 -> if (compatFlag != 0)
+                        RenderNextCaseTarget.RENDER_NEXT else RenderNextCaseTarget.CHECK_STREAM
+                    returnedLength == 0 -> RenderNextCaseTarget.CHECK_STREAM
+                    compatFlag != 0 -> RenderNextCaseTarget.RENDER_NEXT
+                    else -> RenderNextCaseTarget.CHECK_STREAM
+                }
+                assertEquals(
+                    "$shape target compat=$compatFlag orig=$originalLength returned=$returnedLength",
+                    expectedTarget,
+                    result.target,
+                )
+                assertEquals(
+                    "$shape getRenderNextElement compat=$compatFlag orig=$originalLength returned=$returnedLength",
+                    originalLength != 0,
+                    result.getRenderNextElementInvoked,
+                )
+                assertEquals(
+                    "$shape offset",
+                    returnedLength == 0 && originalLength != 0,
+                    result.offsetResetToZero,
+                )
+            }
         }
     }
 

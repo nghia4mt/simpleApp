@@ -418,6 +418,7 @@ public class RenderNextFilterTest {
                 STYLE_SHEET,
                 CLASS_PROPERTIES
         );
+        boolean[] regularHeaderCallbackRan = new boolean[1];
         boolean[] regularHeaderUnknownRead = new boolean[1];
         boolean[] shortsHeaderUnknownRead = new boolean[1];
 
@@ -438,6 +439,7 @@ public class RenderNextFilterTest {
                 if (shortsHeader) {
                     shortsHeaderUnknownRead[0] = RenderNextFilterPatch.isUnknownValueRead(p.contextInterface);
                 } else {
+                    regularHeaderCallbackRan[0] = true;
                     regularHeaderUnknownRead[0] = RenderNextFilterPatch.isUnknownValueRead(p.contextInterface);
                 }
                 return shortsHeader;
@@ -465,6 +467,7 @@ public class RenderNextFilterTest {
         ElementProtoParserPatch.setHookedElement(raw, cssRegularHeader);
         assertSame(cssRegularHeader, RenderNextFilterPatch.filterElement(cssRegularHeader, identifiers, new StringTrieSearch(), false));
         assertSame(cssRegularHeader, ElementProtoParserPatch.getHookedElement(raw));
+        assertTrue(regularHeaderCallbackRan[0]);
         assertFalse(regularHeaderUnknownRead[0]);
     }
 }

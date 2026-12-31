@@ -155,11 +155,11 @@ internal fun applyRenderNextEnablementCallHook(
             invoke-static/range { v$bytesRegister .. v$bytesRegister }, $EXTENSION_CLASS->getRenderNextElement([B)[B
             move-result-object v$bytesRegister
             array-length v$lengthRegister, v$bytesRegister
-            if-nez v$lengthRegister, :morphe_filtered_$shiftedStreamIndex
+            if-nez v$lengthRegister, :morphe_unfiltered_$shiftedStreamIndex
             const/4 v$offsetRegister, 0x0
-            if-nez v$savedCompatFlagRegister, :morphe_render_next
             goto :morphe_check_stream_$shiftedStreamIndex
-            :morphe_filtered_$shiftedStreamIndex
+            :morphe_unfiltered_$shiftedStreamIndex
+            if-nez v$savedCompatFlagRegister, :morphe_render_next
             goto :morphe_check_stream_$shiftedStreamIndex
             :morphe_compat_branch_$shiftedStreamIndex
             if-nez v$savedCompatFlagRegister, :morphe_render_next
