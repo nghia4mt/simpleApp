@@ -6,6 +6,7 @@ import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
+import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
@@ -113,112 +114,82 @@ class RenderNextCompatFlagBypassTest {
         originalLength: Int,
         returnedLength: Int,
         shiftedRenderNextTargetIndex: Int,
+        expectedCheckStreamTargetIndex: Int,
     ): RenderNextCaseResult {
         val callIndex = instructions.indexOfFirst {
             ((it as? ReferenceInstruction)?.reference as? MethodReference)?.name == "getRenderNextElement"
         }
         assertTrue("Patched method missing getRenderNextElement", callIndex >= 0)
 
-        val registers = mutableMapOf<Int, Int>()
-        val savedCompatRegisters = mutableSetOf<Int>()
-        instructions.take(callIndex).forEach {
-            if (it.opcode == Opcode.MOVE_FROM16 && it is TwoRegisterInstruction) {
-                registers[it.registerA] = compatFlag
-                savedCompatRegisters += it.registerA
-            }
-        }
-        instructions.forEachIndexed { index, instruction ->
-            if (instruction.opcode == Opcode.IF_NEZ) {
-                val target = resolveTestBranchTarget(instructions, index)
-                if (target != null &&
-                    instructions[target].opcode == Opcode.NEW_INSTANCE
-                ) {
-                    val branch = instruction as OneRegisterInstruction
-                    registers[branch.registerA] = compatFlag
-                    savedCompatRegisters += branch.registerA
-                }
-            }
-        }
+        val arrayLengthInstruction = instructions.getOrNull(callIndex + 2) as? TwoRegisterInstruction
+            ?: throw IllegalStateException("Could not find array-length instruction at ${callIndex + 2}")
+        assertEquals(Opcode.ARRAY_LENGTH, arrayLengthInstruction.opcode)
+        val lengthRegister = arrayLengthInstruction.registerA
 
-        val arrayLengthIndex = callIndex + 2
-        val lengthRegister = if (
-            arrayLengthIndex in instructions.indices &&
-            instructions[arrayLengthIndex] is TwoRegisterInstruction
-        ) {
-            (instructions[arrayLengthIndex] as TwoRegisterInstruction).registerA
-        } else {
-            -1
-        }
+        val streamInstruction = instructions.firstOrNull { instruction ->
+            val reference = (instruction as? ReferenceInstruction)?.reference as? MethodReference
+            reference?.definingClass == "Lbefx;" && reference.name == "P"
+        } as? FiveRegisterInstruction
+            ?: throw IllegalStateException("Could not find CodedInputStream.newInstance instruction")
+        val offsetRegister = streamInstruction.registerD
 
-        val bypass = findRenderNextCompatFlagBypass(
-            instructions,
-            callIndex,
-            callIndex + 4,
+        val savedCompatFlagRegister = instructions.take(callIndex).lastOrNull {
+            it.opcode == Opcode.MOVE_FROM16 && it is TwoRegisterInstruction
+        }?.let { (it as TwoRegisterInstruction).registerA }
+            ?: throw IllegalStateException("Could not find saved compat flag register")
+
+        val registers = mutableMapOf(
+            savedCompatFlagRegister to compatFlag,
+            lengthRegister to originalLength,
+            offsetRegister to 1,
         )
-        if (bypass != null) {
-            registers[bypass.compatFlagRegister] = compatFlag
-        }
-
-        registers[lengthRegister] = originalLength
-        var offset = 1
         var pc = callIndex - 1
         var getInvoked = false
-        var returnedTarget: RenderNextCaseTarget? = null
 
-        repeat(100) {
-            if (returnedTarget != null || pc !in instructions.indices) return@repeat
+        repeat(100) { step ->
+            if (pc == shiftedRenderNextTargetIndex) {
+                return RenderNextCaseResult(
+                    RenderNextCaseTarget.RENDER_NEXT,
+                    registers[offsetRegister] == 0,
+                    getInvoked,
+                )
+            }
+            if (pc == expectedCheckStreamTargetIndex) {
+                return RenderNextCaseResult(
+                    RenderNextCaseTarget.CHECK_STREAM,
+                    registers[offsetRegister] == 0,
+                    getInvoked,
+                )
+            }
+            if (pc !in instructions.indices) {
+                throw IllegalStateException("Tracer moved out of bounds at step $step: pc=$pc")
+            }
+
             val instruction = instructions[pc]
-            if (pc == callIndex) getInvoked = true
             when (instruction.opcode) {
                 Opcode.IF_EQZ -> {
                     val register = (instruction as OneRegisterInstruction).registerA
                     val target = resolveTestBranchTarget(instructions, pc)
-                    if ((registers[register] ?: 0) == 0) {
-                        val compatBranch = instructions.indexOfLast { candidate ->
-                            if (candidate.opcode != Opcode.IF_NEZ) false
-                            else {
-                                val candidateTarget = resolveTestBranchTarget(instructions,
-                                    instructions.indexOf(candidate))
-                                candidateTarget != null &&
-                                    instructions[candidateTarget].opcode == Opcode.NEW_INSTANCE
-                            }
-                        }
-                        pc = if (compatBranch >= 0) compatBranch else target ?: pc + 1
-                    } else {
-                        pc++
-                    }
+                        ?: throw IllegalStateException("IF_EQZ at pc=$pc has no resolved target")
+                    pc = if ((registers[register] ?: 0) == 0) target else pc + 1
                 }
                 Opcode.IF_NEZ -> {
                     val register = (instruction as OneRegisterInstruction).registerA
                     val target = resolveTestBranchTarget(instructions, pc)
-                    if ((registers[register] ?: 0) != 0) {
-                        if (register in savedCompatRegisters) {
-                            returnedTarget = RenderNextCaseTarget.RENDER_NEXT
-                        } else {
-                            pc = target ?: pc + 1
-                        }
-                    } else {
-                        pc++
-                    }
+                        ?: throw IllegalStateException("IF_NEZ at pc=$pc has no resolved target")
+                    pc = if ((registers[register] ?: 0) != 0) target else pc + 1
                 }
                 Opcode.GOTO -> {
                     val target = resolveTestBranchTarget(instructions, pc)
-                    if (target != null &&
-                        instructions[target].opcode == Opcode.NEW_INSTANCE
-                    ) {
-                        returnedTarget = RenderNextCaseTarget.RENDER_NEXT
-                    } else if (target != null && instructions[target].opcode == Opcode.NOP) {
-                        returnedTarget = RenderNextCaseTarget.CHECK_STREAM
-                    } else {
-                        pc = target ?: pc + 1
-                    }
+                        ?: throw IllegalStateException("GOTO at pc=$pc has no resolved target")
+                    pc = target
                 }
                 Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE -> {
                     val reference = (instruction as? ReferenceInstruction)?.reference as? MethodReference
-                    if (reference?.name == "getRenderNextElement") {
-                        getInvoked = true
-                        registers[lengthRegister] = returnedLength
+                    if (reference?.name != "getRenderNextElement") {
+                        throw IllegalStateException("Unexpected static call at pc=$pc: $reference")
                     }
+                    getInvoked = true
                     pc++
                 }
                 Opcode.MOVE_RESULT_OBJECT -> pc++
@@ -228,22 +199,16 @@ class RenderNextCompatFlagBypassTest {
                     pc++
                 }
                 Opcode.CONST_4 -> {
-                    // In this emitted block the only const/4 is offset = 0.
-                    offset = 0
+                    val constant = instruction as NarrowLiteralInstruction
+                    val writer = instruction as OneRegisterInstruction
+                    registers[writer.registerA] = constant.narrowLiteral
                     pc++
                 }
-                Opcode.NOP -> {
-                    returnedTarget = RenderNextCaseTarget.CHECK_STREAM
-                }
-                else -> pc++
+                else -> throw IllegalStateException("Unexpected opcode ${instruction.opcode} at pc=$pc")
             }
         }
 
-        return RenderNextCaseResult(
-            returnedTarget ?: RenderNextCaseTarget.CHECK_STREAM,
-            offset == 0,
-            getInvoked,
-        )
+        throw IllegalStateException("Tracer loop limit exceeded")
     }
 
     @Test
@@ -417,8 +382,21 @@ class RenderNextCompatFlagBypassTest {
             assertEquals(Opcode.NOP, patchedInsns[callIndex + 9].opcode)
 
             val bypass = findRenderNextCompatFlagBypass(instructions, streamIndex, checkIndex)!!
+            val insertedBlockSize = 11
+            val expectedCheckStreamTargetIndex = callIndex + 9
+            assertEquals(Opcode.NOP, patchedInsns[expectedCheckStreamTargetIndex].opcode)
+            val checkStreamNextReference =
+                (patchedInsns[expectedCheckStreamTargetIndex + 1] as? ReferenceInstruction)?.reference as? MethodReference
+            assertEquals("Lbefx;", checkStreamNextReference?.definingClass)
+            assertEquals("P", checkStreamNextReference?.name)
+
             val shiftedRenderNextTargetIndex =
-                bypass.renderNextTargetIndex + patched.numberOfParameterRegistersLogical
+                bypass.renderNextTargetIndex + patched.numberOfParameterRegistersLogical + insertedBlockSize
+            if (shape == "Lawbm") {
+                assertEquals(Opcode.NEW_INSTANCE, patchedInsns[shiftedRenderNextTargetIndex].opcode)
+            } else {
+                assertEquals(Opcode.RETURN, patchedInsns[shiftedRenderNextTargetIndex].opcode)
+            }
 
             val cases = listOf(
                 Triple(0, 0, 0),
@@ -435,6 +413,7 @@ class RenderNextCompatFlagBypassTest {
                     originalLength,
                     returnedLength,
                     shiftedRenderNextTargetIndex,
+                    expectedCheckStreamTargetIndex,
                 )
                 val expectedTarget = when {
                     originalLength == 0 -> if (compatFlag != 0)
