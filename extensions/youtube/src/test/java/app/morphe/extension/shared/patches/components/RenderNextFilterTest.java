@@ -4,6 +4,9 @@ import org.junit.Test;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import app.morphe.extension.shared.StringTrieSearch;
 import app.morphe.extension.shared.patches.ElementProtoParserPatch;
@@ -108,6 +111,104 @@ public class RenderNextFilterTest {
 
         // Ordinary non-template text returns null.
         assertNull(RenderNextFilterPatch.findElementIdentifier(protoString("regular_file.exe|1234")));
+    }
+
+    @Test
+    public void singleByteLengthPrecededByHighBitAndTagDoesNotTriggerTwoByteVarintHeuristic() {
+        // QA #1 regression: [0x85, 0x0A, 0x34] + 52-byte horizontal_shelf_slots template.
+        String shelfTemplate = "horizontal_shelf_slots.eml-js|0123456789abcdef012345";
+        assertEquals(52, shelfTemplate.length());
+        byte[] shelfBytes = concat(
+                new byte[]{(byte) 0x85, 0x0A, 0x34},
+                shelfTemplate.getBytes(StandardCharsets.US_ASCII)
+        );
+        assertEquals(
+                "horizontal_shelf_slots.eml-js",
+                RenderNextFilterPatch.findElementIdentifier(shelfBytes)
+        );
+
+        // QA #1 regression: [0x80, 0x0A, 0x34] + 52-byte video_lockup_with_attachment template.
+        String lockupTemplate = "video_lockup_with_attachment.eml-fe|e9138002c0b28eb4";
+        assertEquals(52, lockupTemplate.length());
+        byte[] lockupBytes = concat(
+                new byte[]{(byte) 0x80, 0x0A, 0x34},
+                lockupTemplate.getBytes(StandardCharsets.US_ASCII)
+        );
+        assertEquals(
+                "video_lockup_with_attachment.eml-fe",
+                RenderNextFilterPatch.findElementIdentifier(lockupBytes)
+        );
+    }
+
+    @Test
+    public void handlesNullEmptyAndLinearTimeRepeatedTemplatePrefixRuns() {
+        assertNull(RenderNextFilterPatch.findElementIdentifier(null));
+        assertNull(RenderNextFilterPatch.findElementIdentifier(new byte[0]));
+
+        // Security #2 regression: 100 KB of repeated ".e-" with no '|' must run in O(N), not O(N^2).
+        int repeatCount = 34_000;
+        byte[] repeated = new byte[repeatCount * 3];
+        for (int i = 0; i < repeatCount; i++) {
+            repeated[i * 3] = '.';
+            repeated[i * 3 + 1] = 'e';
+            repeated[i * 3 + 2] = '-';
+        }
+        long startNanos = System.nanoTime();
+        assertNull(RenderNextFilterPatch.findElementIdentifier(repeated));
+        long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos);
+        assertTrue("Expected linear-time scan (< 1000ms), took " + elapsedMillis + "ms", elapsedMillis < 1000);
+
+        // A valid template after a non-identifier separator following a long ".e-" run is still found.
+        byte[] withTrailingTemplate = concat(repeated, protoString("shorts_shelf.e-w|abc123"));
+        assertEquals("shorts_shelf.e-w", RenderNextFilterPatch.findElementIdentifier(withTrailingTemplate));
+    }
+
+    @Test
+    public void concurrentThreadsCannotClobberHiddenCssElement() throws Exception {
+        byte[] rawA = new byte[]{10, 20, 30};
+        byte[] cssA = concat(
+                protoString("shorts_shelf_carousel.eml-js|threadA"),
+                STYLE_SHEET,
+                CLASS_PROPERTIES
+        );
+        byte[] rawB = new byte[]{40, 50, 60};
+        byte[] hookedB = protoString("lockup.e-w|threadB");
+
+        CountDownLatch threadAHid = new CountDownLatch(1);
+        CountDownLatch threadBFinished = new CountDownLatch(1);
+        AtomicReference<Throwable> threadBError = new AtomicReference<>();
+
+        Thread threadB = new Thread(() -> {
+            try {
+                assertTrue(threadAHid.await(5, TimeUnit.SECONDS));
+                // Concurrent check/set/get and a second onRenderNextCheck on Thread B must not touch Thread A.
+                ElementProtoParserPatch.onRenderNextCheck();
+                ElementProtoParserPatch.setHookedElement(rawB, hookedB);
+                assertSame(hookedB, ElementProtoParserPatch.getHookedElement(rawB));
+                ElementProtoParserPatch.onRenderNextCheck();
+            } catch (Throwable t) {
+                threadBError.set(t);
+            } finally {
+                threadBFinished.countDown();
+            }
+        });
+        threadB.start();
+
+        // Thread A caches cssA, hides it via hideCheckedElement, then pauses while Thread B runs.
+        ElementProtoParserPatch.onRenderNextCheck();
+        ElementProtoParserPatch.setHookedElement(rawA, cssA);
+        assertTrue(ElementProtoParserPatch.hideCheckedElement(cssA));
+        threadAHid.countDown();
+
+        assertTrue(threadBFinished.await(5, TimeUnit.SECONDS));
+        threadB.join(5000);
+        assertNull("Thread B threw: " + threadBError.get(), threadBError.get());
+
+        // Thread A must still receive the emptied byte[0] so Litho never renders cssA.
+        byte[] resultA = ElementProtoParserPatch.getHookedElement(rawA);
+        assertNotNull(resultA);
+        assertEquals(0, resultA.length);
+        assertNull(ElementProtoParserPatch.getHookedElement(rawA));
     }
 
     @Test

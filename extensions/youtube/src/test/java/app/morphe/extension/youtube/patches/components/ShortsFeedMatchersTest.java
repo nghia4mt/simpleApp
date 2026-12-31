@@ -105,8 +105,9 @@ public class ShortsFeedMatchersTest {
     }
 
     @Test
-    public void distinguishesChannelShortsAndSavedShortsPlaylists() {
+    public void distinguishesChannelShortsChannelPagesAndSavedShortsPlaylists() {
         assertTrue(ShortsFeedMatchers.isChannelShortsPath("shorts_pivot_item.eml-js|shorts_lockup.e|"));
+        assertTrue(ShortsFeedMatchers.isChannelShortsPath(new StringBuilder("shorts_pivot_item.eml-js|shorts_lockup.e|")));
         assertFalse(ShortsFeedMatchers.isChannelShortsPath("lockup.e-w|"));
         assertFalse(ShortsFeedMatchers.isChannelShortsPath("shorts_lockup_cell.eml-js|"));
 
@@ -117,14 +118,30 @@ public class ShortsFeedMatchersTest {
         assertFalse(ShortsFeedMatchers.isPlaylistBrowseId("FEhistory"));
         assertFalse(ShortsFeedMatchers.isPlaylistBrowseId("UC_x5XG1OV2P6uZZ5FSM9Ttw"));
         assertFalse(ShortsFeedMatchers.isPlaylistBrowseId(null));
+
+        // Channel browse IDs are exactly 24 characters starting with "UC".
+        assertTrue(ShortsFeedMatchers.isChannelBrowseId("UC_x5XG1OV2P6uZZ5FSM9Ttw"));
+        assertTrue(ShortsFeedMatchers.isChannelBrowseId("UC0123456789abcdefABCDEF"));
+        assertFalse(ShortsFeedMatchers.isChannelBrowseId("UC_too_short"));
+        assertFalse(ShortsFeedMatchers.isChannelBrowseId("UC_x5XG1OV2P6uZZ5FSM9TtwX"));
+        assertFalse(ShortsFeedMatchers.isChannelBrowseId("uc_x5XG1OV2P6uZZ5FSM9Ttw"));
+        assertFalse(ShortsFeedMatchers.isChannelBrowseId("VLPL12345678901234567890"));
+        assertFalse(ShortsFeedMatchers.isChannelBrowseId("FEwhat_to_watch"));
+        assertFalse(ShortsFeedMatchers.isChannelBrowseId(""));
+        assertFalse(ShortsFeedMatchers.isChannelBrowseId(null));
     }
 
     @Test
     public void detectsNestedCompactFeedVideoComponents() {
         assertFalse(ShortsFeedMatchers.isNestedCompactFeedVideo("lockup.e-w|"));
+        assertFalse(ShortsFeedMatchers.isNestedCompactFeedVideo(new StringBuilder("lockup.e-w|")));
         assertFalse(ShortsFeedMatchers.isNestedCompactFeedVideo("video_lockup_with_attachment.eml-fe|123|CellType|"));
         assertTrue(ShortsFeedMatchers.isNestedCompactFeedVideo("lockup.e-w|thumbnail.e|"));
+        assertTrue(ShortsFeedMatchers.isNestedCompactFeedVideo(new StringBuilder("lockup.e-w|thumbnail.e|")));
         assertTrue(ShortsFeedMatchers.isNestedCompactFeedVideo("video_lockup_with_attachment.eml-fe|metadata.e|"));
+
+        assertFalse(ShortsFeedMatchers.isNestedComponent(new StringBuilder("shorts_shelf.e|"), "shorts_shelf.e".length()));
+        assertTrue(ShortsFeedMatchers.isNestedComponent(new StringBuilder("shorts_shelf.e|child.e|"), "shorts_shelf.e".length()));
     }
 
     @Test

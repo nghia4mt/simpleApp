@@ -218,7 +218,10 @@ public final class RenderNextFilterPatch {
      *         {@code name.e...|hash}) in the protobuf bytes, or null if none is found.
      */
     @Nullable
-    public static String findElementIdentifier(byte[] element) {
+    public static String findElementIdentifier(@Nullable byte[] element) {
+        if (element == null || element.length == 0) {
+            return null;
+        }
         for (int index = indexOfBytes(element, TEMPLATE_EXTENSION, 0); index >= 0;
              index = indexOfBytes(element, TEMPLATE_EXTENSION, index + 1)) {
             int end = index + TEMPLATE_EXTENSION.length;
@@ -232,6 +235,7 @@ public final class RenderNextFilterPatch {
                 end++;
             }
             if (end >= element.length || element[end] != '|') {
+                index = end;
                 continue;
             }
             // The printable bytes after the separator, which can go on past the end of the text.
@@ -244,11 +248,17 @@ public final class RenderNextFilterPatch {
             while (start > 0 && isIdentifierChar(element[start - 1])) {
                 start--;
             }
-            // If preceded by a 2-byte protobuf varint length (>= 128), start is already exact.
-            boolean hasTwoByteVarintLength = start >= 2
+            // If preceded by a valid 2-byte protobuf varint length (>= 128) matching the string bounds,
+            // start is already exact and must not be shifted by the 1-byte length heuristic.
+            boolean hasTwoByteVarintLength = false;
+            if (start >= 2
                     && (element[start - 2] & 0x80) != 0
                     && element[start - 1] > 0
-                    && element[start - 1] < 0x20;
+                    && element[start - 1] < 0x20) {
+                int twoByteLength = (element[start - 2] & 0x7f) | ((element[start - 1] & 0x7f) << 7);
+                int textEnd = start + twoByteLength;
+                hasTwoByteVarintLength = textEnd > end && textEnd <= printableEnd;
+            }
             if (!hasTwoByteVarintLength) {
                 // The byte before a text is its length, which can be a letter or a digit,
                 // so the start of the text is the first one whose length ends the text after the separator.

@@ -177,6 +177,10 @@ public final class ShortsFilter extends Filter {
      * If the last browse page shown is a playlist, such as Saved Shorts.
      */
     private static volatile boolean playlistPageShown;
+    /**
+     * If the last browse page shown is a channel page.
+     */
+    private static volatile boolean channelPageShown;
     private static final FrameLayout.LayoutParams zeroLayoutParams = new FrameLayout.LayoutParams(0, 0);
 
     private final StringFilterGroup autoDubbedLabel;
@@ -557,7 +561,9 @@ public final class ShortsFilter extends Filter {
                               int contentIndex) {
         if (contentType == FilterContentType.IDENTIFIER) {
             if (matchedGroup == channelProfile) {
-                return !playlistPageShown && !NavigationBar.isSearchBarActive();
+                return !playlistPageShown
+                        && !NavigationBar.isSearchBarActive()
+                        && !NavigationBar.isSearchBarBehindShortsPlayer();
             } else if (matchedGroup == horizontalShelfIdentifier) {
                 // The Shorts of the shelf are hidden one by one as videos of the modern home feed layout,
                 // and the header of the shelf stays. A shelf with only Shorts is hidden as a whole,
@@ -580,11 +586,16 @@ public final class ShortsFilter extends Filter {
                 if (!contextInterface.isHomeFeedOrRelatedVideo()) {
                     return false;
                 }
-            } else if (playlistPageShown
-                    && identifier.contains(ShortsFeedMatchers.SHORTS_LOCKUP_IDENTIFIER)
+            } else if (identifier.contains(ShortsFeedMatchers.SHORTS_LOCKUP_IDENTIFIER)
                     && !NavigationBar.isSearchBarActive()
+                    && !NavigationBar.isSearchBarBehindShortsPlayer()
                     && !PlayerType.getCurrent().isMaximizedOrFullscreen()) {
-                return false;
+                if (playlistPageShown) {
+                    return false;
+                }
+                if (channelPageShown) {
+                    return Settings.HIDE_SHORTS_CHANNEL.get();
+                }
             }
 
             // Nested components of the element have their own buffer.
@@ -617,7 +628,9 @@ public final class ShortsFilter extends Filter {
                 // Check ConversationContext to not hide shelf header in channel profile
                 // This value does not exist in the shelf header in the channel profile
                 if (!contextInterface.isHomeFeedOrRelatedVideo()) {
-                    return !playlistPageShown && !NavigationBar.isSearchBarActive()
+                    return !playlistPageShown
+                            && !NavigationBar.isSearchBarActive()
+                            && !NavigationBar.isSearchBarBehindShortsPlayer()
                             && channelProfileShelfHeader.check(buffer).isFiltered();
                 }
 
@@ -643,7 +656,9 @@ public final class ShortsFilter extends Filter {
                 // The Shorts of a channel have their own setting, as checked by the identifier. The Shorts of
                 // the Home tab of a channel are not in a horizontal collection, so the check below takes them
                 // for the Home feed.
-                if (ShortsFeedMatchers.isChannelShortsPath(path) && !NavigationBar.isSearchBarActive()) {
+                if (ShortsFeedMatchers.isChannelShortsPath(path)
+                        && !NavigationBar.isSearchBarActive()
+                        && !NavigationBar.isSearchBarBehindShortsPlayer()) {
                     return false;
                 }
                 // When a video is autoplaying in the feed, no new components are drawn on the screen.
@@ -839,6 +854,15 @@ public final class ShortsFilter extends Filter {
      */
     public static void setBrowseId(@Nullable String browseId) {
         playlistPageShown = ShortsFeedMatchers.isPlaylistBrowseId(browseId);
+        channelPageShown = ShortsFeedMatchers.isChannelBrowseId(browseId);
+    }
+
+    /**
+     * Injection point.
+     */
+    public static void clearBrowseId() {
+        playlistPageShown = false;
+        channelPageShown = false;
     }
 
     /**

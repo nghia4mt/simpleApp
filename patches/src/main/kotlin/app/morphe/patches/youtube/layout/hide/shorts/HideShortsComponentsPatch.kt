@@ -43,6 +43,7 @@ import app.morphe.patches.youtube.misc.litho.filter.lithoFilterPatch
 import app.morphe.patches.youtube.misc.litho.observer.layoutReloadObserverPatch
 import app.morphe.patches.youtube.misc.navigation.addBottomBarContainerHook
 import app.morphe.patches.youtube.misc.navigation.addBrowseIdHook
+import app.morphe.patches.youtube.misc.navigation.addSearchResultsHook
 import app.morphe.patches.youtube.misc.navigation.browseIdHookPatch
 import app.morphe.patches.youtube.misc.navigation.hookNavigationButtonCreated
 import app.morphe.patches.youtube.misc.navigation.navigationBarHookPatch
@@ -227,6 +228,7 @@ val hideShortsComponentsPatch = patch(
         hookNavigationButtonCreated("Lapp/morphe/extension/youtube/patches/NavigationBarPatch;")
         // The Shorts of a playlist use the same element as the Shorts of a channel.
         addBrowseIdHook("$EXTENSION_FILTER->setBrowseId(Ljava/lang/String;)V")
+        addSearchResultsHook("$EXTENSION_FILTER->clearBrowseId()V")
 
         // region Hide the empty bar below a Short.
 

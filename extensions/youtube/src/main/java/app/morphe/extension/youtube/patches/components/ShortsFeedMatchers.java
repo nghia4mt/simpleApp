@@ -30,6 +30,12 @@ final class ShortsFeedMatchers {
     static final String MODERN_FEED_LOCKUP_PATH = "lockup.e";
 
     /**
+     * Browse ID prefix and exact length of YouTube channel pages (e.g. {@code UC_x5XG1OV2P6uZZ5FSM9Ttw}).
+     */
+    static final String CHANNEL_BROWSE_ID_PREFIX = "UC";
+    static final int CHANNEL_BROWSE_ID_LENGTH = 24;
+
+    /**
      * Browse ID prefix of playlists, such as Saved Shorts.
      */
     static final String PLAYLIST_BROWSE_ID_PREFIX = "VL";
@@ -110,26 +116,31 @@ final class ShortsFeedMatchers {
         return new ByteTrieSearch(ByteTrieSearch.convertStringsToBytes(REGULAR_VIDEO_THUMBNAIL_MARKERS));
     }
 
+    static boolean isChannelBrowseId(@Nullable String browseId) {
+        return browseId != null
+                && browseId.length() == CHANNEL_BROWSE_ID_LENGTH
+                && browseId.startsWith(CHANNEL_BROWSE_ID_PREFIX);
+    }
+
     static boolean isPlaylistBrowseId(@Nullable String browseId) {
         return browseId != null && browseId.startsWith(PLAYLIST_BROWSE_ID_PREFIX);
     }
 
     static boolean isChannelShortsPath(CharSequence path) {
-        return path.toString().startsWith(CHANNEL_SHORTS_IDENTIFIER);
+        return startsWith(path, CHANNEL_SHORTS_IDENTIFIER);
     }
 
     static boolean isNestedComponent(CharSequence path, int identifierLength) {
-        return path.toString().indexOf(".e", identifierLength) >= 0;
+        return indexOf(path, ".e", identifierLength) >= 0;
     }
 
     static boolean isNestedCompactFeedVideo(CharSequence path) {
-        String pathString = path.toString();
-        int matchStart = indexOfFirstFound(pathString, SHORTS_COMPACT_FEED_VIDEO_PATHS);
+        int matchStart = indexOfFirstFound(path, SHORTS_COMPACT_FEED_VIDEO_PATHS);
         if (matchStart < 0) {
             return false;
         }
-        int nameEnd = pathString.indexOf(".e", matchStart);
-        return nameEnd >= 0 && pathString.indexOf(".e", nameEnd + 2) >= 0;
+        int nameEnd = indexOf(path, ".e", matchStart);
+        return nameEnd >= 0 && indexOf(path, ".e", nameEnd + 2) >= 0;
     }
 
     static boolean isShortsOnlyHorizontalShelf(String identifier,
@@ -148,9 +159,46 @@ final class ShortsFeedMatchers {
         return new String(endpointBytes, StandardCharsets.ISO_8859_1).contains("/shorts/");
     }
 
-    private static int indexOfFirstFound(String text, String[] patterns) {
+    private static boolean startsWith(CharSequence text, String prefix) {
+        int prefixLength = prefix.length();
+        if (text.length() < prefixLength) {
+            return false;
+        }
+        for (int i = 0; i < prefixLength; i++) {
+            if (text.charAt(i) != prefix.charAt(i)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static int indexOf(CharSequence text, String pattern, int fromIndex) {
+        int textLength = text.length();
+        int patternLength = pattern.length();
+        int start = Math.max(0, fromIndex);
+        if (patternLength == 0) {
+            return start <= textLength ? start : -1;
+        }
+        int maxStart = textLength - patternLength;
+        char first = pattern.charAt(0);
+        outer:
+        for (int i = start; i <= maxStart; i++) {
+            if (text.charAt(i) != first) {
+                continue;
+            }
+            for (int j = 1; j < patternLength; j++) {
+                if (text.charAt(i + j) != pattern.charAt(j)) {
+                    continue outer;
+                }
+            }
+            return i;
+        }
+        return -1;
+    }
+
+    private static int indexOfFirstFound(CharSequence text, String[] patterns) {
         for (String pattern : patterns) {
-            int index = text.indexOf(pattern);
+            int index = indexOf(text, pattern, 0);
             if (index >= 0) {
                 return index;
             }

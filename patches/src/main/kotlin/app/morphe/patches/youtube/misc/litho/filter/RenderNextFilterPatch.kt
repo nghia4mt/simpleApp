@@ -10,6 +10,7 @@ package app.morphe.patches.youtube.misc.litho.filter
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
 import app.morphe.patches.shared.misc.proto.RenderNextEnablementCheckFingerprint
 import app.morphe.patches.youtube.misc.extension.sharedExtensionPatch
 import app.morphe.patches.youtube.misc.proto.elementProtoParserHookPatch
@@ -43,7 +44,7 @@ internal val renderNextFilterPatch = patch(
             enablementCheck.addInstructions(
                 0,
                 """
-                    invoke-static { p0 }, $EXTENSION_CLASS->getRenderNextElement([B)[B
+                    invoke-static/range { p0 .. p0 }, $EXTENSION_CLASS->getRenderNextElement([B)[B
                     move-result-object p0
                 """
             )
@@ -59,15 +60,22 @@ internal val renderNextFilterPatch = patch(
                 val index = match.instructionMatches.first().index
                 val instruction = getInstruction<FiveRegisterInstruction>(index)
                 val bytesRegister = instruction.registerC
+                val offsetRegister = instruction.registerD
                 val lengthRegister = instruction.registerE
 
                 // The length is read before the call, so update it from the returned byte array.
-                addInstructions(
+                // Also reset the offset to 0 whenever the returned array is empty so
+                // CodedInputStream.newInstance([B, I, I, Z) can never throw IndexOutOfBoundsException.
+                addInstructionsAtControlFlowLabel(
                     index,
                     """
                         invoke-static { v$bytesRegister }, $EXTENSION_CLASS->getRenderNextElement([B)[B
                         move-result-object v$bytesRegister
                         array-length v$lengthRegister, v$bytesRegister
+                        if-nez v$lengthRegister, :morphe_keep_offset_$index
+                        const/4 v$offsetRegister, 0x0
+                        :morphe_keep_offset_$index
+                        nop
                     """
                 )
             }

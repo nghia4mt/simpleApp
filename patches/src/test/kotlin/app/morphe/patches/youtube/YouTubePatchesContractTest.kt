@@ -70,7 +70,7 @@ class YouTubePatchesContractTest {
             lithoFilterPatch in hideShortsComponentsPatch.dependencies
         )
         assertTrue(
-            "hideShortsComponentsPatch must depend on browseIdHookPatch for playlist protection",
+            "hideShortsComponentsPatch must depend on browseIdHookPatch for playlist and channel protection",
             browseIdHookPatch in hideShortsComponentsPatch.dependencies
         )
         assertTrue(
@@ -80,6 +80,32 @@ class YouTubePatchesContractTest {
         assertTrue(
             "renderNextFilterPatch must depend on elementProtoParserHookPatch for CSS-styled element hiding",
             elementProtoParserHookPatch in renderNextFilterPatch.dependencies
+        )
+
+        val hideShortsSource = java.io.File("src/main/kotlin/app/morphe/patches/youtube/layout/hide/shorts/HideShortsComponentsPatch.kt")
+            .takeIf { it.exists() }
+            ?: java.io.File("patches/src/main/kotlin/app/morphe/patches/youtube/layout/hide/shorts/HideShortsComponentsPatch.kt")
+        val hideShortsText = hideShortsSource.readText()
+        assertTrue(
+            "HideShortsComponentsPatch must hook browse ID updates",
+            hideShortsText.contains("addBrowseIdHook(\"\$EXTENSION_FILTER->setBrowseId(Ljava/lang/String;)V\")")
+        )
+        assertTrue(
+            "HideShortsComponentsPatch must clear browse ID state when returning to Search Results",
+            hideShortsText.contains("addSearchResultsHook(\"\$EXTENSION_FILTER->clearBrowseId()V\")")
+        )
+
+        val renderNextSource = java.io.File("src/main/kotlin/app/morphe/patches/youtube/misc/litho/filter/RenderNextFilterPatch.kt")
+            .takeIf { it.exists() }
+            ?: java.io.File("patches/src/main/kotlin/app/morphe/patches/youtube/misc/litho/filter/RenderNextFilterPatch.kt")
+        val renderNextText = renderNextSource.readText()
+        assertTrue(
+            "RenderNextFilterPatch must use invoke-static/range for high-register safety on 20.26",
+            renderNextText.contains("invoke-static/range { p0 .. p0 }")
+        )
+        assertTrue(
+            "RenderNextFilterPatch must preserve control-flow labels on 21.x callers",
+            renderNextText.contains("addInstructionsAtControlFlowLabel(")
         )
     }
 
