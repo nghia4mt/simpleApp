@@ -37,6 +37,7 @@ import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.morphe.patches.shared.misc.litho.context.ConversionContextToStringFingerprint
 import app.morphe.patches.shared.misc.litho.context.EXTENSION_CONTEXT_INTERFACE
 import app.morphe.patches.shared.misc.litho.context.conversionContextClassDef
+import app.morphe.util.containsToStringProperty
 import app.morphe.util.findFieldFromToString
 import app.morphe.util.indexOfFirstInstruction
 import app.morphe.util.insertLiteralOverride
@@ -312,10 +313,13 @@ internal fun sharedLithoFilterPatch(
             }
 
             // Give the extension the decorators of the conversion context.
-            runCatching {
+            // Versions that include globalCommandEventDataDecoratorsInternal in ConversionContext.toString()
+            // must resolve both the field and its getter (e.g. Lxoo;->c() returning elementsConfig.decorators ?: field)
+            // rather than silently failing and breaking filtered list-item removal.
+            val conversionContextToString = ConversionContextToStringFingerprint.originalMethod
+            if (conversionContextToString.containsToStringProperty(COMMAND_EVENT_DATA_DECORATORS_PROPERTY)) {
                 val decoratorsMethod = commandEventDataDecoratorsFingerprint(
-                    ConversionContextToStringFingerprint.method
-                        .findFieldFromToString(COMMAND_EVENT_DATA_DECORATORS_PROPERTY)
+                    conversionContextToString.findFieldFromToString(COMMAND_EVENT_DATA_DECORATORS_PROPERTY)
                 ).method
 
                 conversionContextClassDef.addPatchInterface(
@@ -350,6 +354,35 @@ internal fun sharedLithoFilterPatch(
                         """
                     )
                 }
+            }
+
+            // The decorator of an element laid out on the main thread is in a holder.
+            // Its item is the element, or another item that has the view of the element, such as a native item.
+            // The other items are not removed, as they can show more than the element.
+            val listItemType = ElementItemConstructorFingerprint.originalClassDef.type
+            mutableClassDefBy(
+                ElementPresenterDecoratorFingerprint.instructionMatches.last().methodReference.definingClass
+            ).apply {
+                val decoratorField = fields.single()
+
+                addPatchInterface(
+                    EXTENSION_LIST_ITEM_DECORATOR_INTERFACE,
+                    "patch_getListItem",
+                    """
+                        iget-object v0, p0, $decoratorField
+                        instance-of v1, v0, $EXTENSION_LIST_ITEM_DECORATOR_INTERFACE
+                        if-eqz v1, :no_item
+                        check-cast v0, $EXTENSION_LIST_ITEM_DECORATOR_INTERFACE
+                        invoke-interface { v0 }, $EXTENSION_LIST_ITEM_DECORATOR_INTERFACE->patch_getListItem()Ljava/lang/Object;
+                        move-result-object v0
+                        instance-of v1, v0, $listItemType
+                        if-nez v1, :has_item
+                        :no_item
+                        const/4 v0, 0x0
+                        :has_item
+                        return-object v0
+                    """
+                )
             }
 
             // Keep the observable lists, to remove the items from them.

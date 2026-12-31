@@ -5,6 +5,8 @@ dependencies {
     compileOnly(project(":extensions:shared-youtube:library"))
     compileOnly(project(":extensions:shared-youtube:stub"))
     compileOnly(project(":extensions:youtube:stub"))
+    testImplementation(project(":extensions:shared:library"))
+    testImplementation(project(":extensions:shared-youtube:library"))
     testImplementation("junit:junit:4.13.2")
 }
 

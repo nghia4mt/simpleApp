@@ -37,6 +37,7 @@ import app.morphe.extension.shared.ResourceType;
 import app.morphe.extension.shared.ResourceUtils;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.patches.components.ContextInterface;
+import app.morphe.extension.shared.patches.components.RenderNextFilterPatch;
 import app.morphe.extension.shared.spoof.SpoofAppVersionPatch;
 import app.morphe.extension.youtube.patches.ClassicSubscriptionsLayoutPatch;
 import app.morphe.extension.youtube.patches.UnwatchedVideosButton;
@@ -941,7 +942,9 @@ public final class NavigationBar {
          */
         @Nullable
         public static NavigationButton getSelectedNavigationButton(ContextInterface contextInterface) {
-            if (getGoingBackNavigationButton() != null && contextInterface.isHomeFeedOrRelatedVideo()) {
+            if (getGoingBackNavigationButton() != null
+                    && !RenderNextFilterPatch.isRenderNextContext(contextInterface)
+                    && contextInterface.isHomeFeedOrRelatedVideo()) {
                 // The navigation bar can be updated while waiting for the back button latch.
                 waitForNavButtonLatchIfNeeded();
                 NavigationButton goingBackButton = getGoingBackNavigationButton();
