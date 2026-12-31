@@ -335,4 +335,126 @@ public class RenderNextFilterTest {
         assertEquals(0, RenderNextFilterPatch.filterElement(shortLockup, new StringTrieSearch(), paths, false).length);
         assertSame(regularLockup, RenderNextFilterPatch.filterElement(regularLockup, new StringTrieSearch(), paths, false));
     }
+
+    @Test
+    public void getHookedElementMatchesCopiedBytesAndRejectsMismatch() {
+        byte[] original = new byte[]{1, 2, 3, 4};
+        byte[] hooked = new byte[]{9, 8};
+
+        ElementProtoParserPatch.onRenderNextCheck();
+        ElementProtoParserPatch.setHookedElement(original, hooked);
+        assertSame(hooked, ElementProtoParserPatch.getHookedElement(new byte[]{1, 2, 3, 4}));
+        assertNull(ElementProtoParserPatch.getHookedElement(new byte[]{1, 2, 3, 4}));
+
+        ElementProtoParserPatch.onRenderNextCheck();
+        ElementProtoParserPatch.setHookedElement(original, hooked);
+        assertNull(ElementProtoParserPatch.getHookedElement(new byte[]{1, 2, 3, 5}));
+        assertNull(ElementProtoParserPatch.getHookedElement(original));
+
+        ElementProtoParserPatch.onRenderNextCheck();
+        ElementProtoParserPatch.setHookedElement(original, hooked);
+        assertNull(ElementProtoParserPatch.getHookedElement(new byte[]{1, 2, 3}));
+        assertNull(ElementProtoParserPatch.getHookedElement(original));
+
+        ElementProtoParserPatch.onRenderNextCheck();
+        ElementProtoParserPatch.setHookedElement(original, hooked);
+        assertNull(ElementProtoParserPatch.getHookedElement(null));
+        assertNull(ElementProtoParserPatch.getHookedElement(original));
+    }
+
+    @Test
+    public void identifiesRenderNextContextOnly() {
+        ContextInterface renderNextContext = RenderNextFilterPatch.getElementContext(
+                protoString("shorts_shelf.e-w|abc")
+        );
+        assertNotNull(renderNextContext);
+        assertTrue(RenderNextFilterPatch.isRenderNextContext(renderNextContext));
+        assertFalse(RenderNextFilterPatch.isRenderNextContext(null));
+
+        ContextInterface lithoContext = new ContextInterface() {
+            @Override
+            public String patch_getIdentifier() {
+                return "shorts_shelf.e-w";
+            }
+
+            @Override
+            public StringBuilder patch_getPathBuilder() {
+                return new StringBuilder("shorts_shelf.e-w|");
+            }
+
+            @Override
+            public Integer patch_getHeightConstraint() {
+                return null;
+            }
+
+            @Override
+            public Object patch_getHorizontalCollectionSwipeProtector() {
+                return null;
+            }
+        };
+        assertFalse(RenderNextFilterPatch.isRenderNextContext(lithoContext));
+    }
+
+    @Test
+    public void cssStyledRenderNextShortsHideWithoutReadingSwipeProtector() {
+        byte[] raw = new byte[]{5, 6, 7};
+        byte[] cssShelf = concat(
+                protoString("horizontal_shelf_slots.eml-js|https://i.ytimg.com/vi_webp/abc/oardefault.webp"),
+                STYLE_SHEET,
+                CLASS_PROPERTIES
+        );
+        byte[] cssMixedShelf = concat(
+                protoString("horizontal_shelf_slots.eml-js|/oardefault.webp|/mqdefault.webp"),
+                STYLE_SHEET,
+                CLASS_PROPERTIES
+        );
+        byte[] cssShortsHeader = concat(
+                protoString("shelf_header.eml-js|youtube_shorts"),
+                STYLE_SHEET,
+                CLASS_PROPERTIES
+        );
+        byte[] cssRegularHeader = concat(
+                protoString("shelf_header.eml-js|Breaking news"),
+                STYLE_SHEET,
+                CLASS_PROPERTIES
+        );
+
+        StringTrieSearch identifiers = new StringTrieSearch();
+        identifiers.addPattern("horizontal_shelf_slots.e", (text, start, len, param) -> {
+            LithoFilterParameters p = (LithoFilterParameters) param;
+            String s = new String(p.buffer(), StandardCharsets.ISO_8859_1);
+            boolean shortsOnly = s.contains("/oardefault.webp") && !s.contains("/mqdefault.webp");
+            if (!shortsOnly) return false;
+            return RenderNextFilterPatch.isRenderNextContext(p.contextInterface)
+                    || p.contextInterface.isHomeFeedOrRelatedVideo();
+        });
+        identifiers.addPattern("shelf_header.e", (text, start, len, param) -> {
+            LithoFilterParameters p = (LithoFilterParameters) param;
+            String s = new String(p.buffer(), StandardCharsets.ISO_8859_1);
+            if (RenderNextFilterPatch.isRenderNextContext(p.contextInterface)) {
+                return s.contains("youtube_shorts") || p.contextInterface.isHomeFeedOrRelatedVideo();
+            }
+            return p.contextInterface.isHomeFeedOrRelatedVideo();
+        });
+
+        ElementProtoParserPatch.onRenderNextCheck();
+        ElementProtoParserPatch.setHookedElement(raw, cssShelf);
+        assertEquals(0, RenderNextFilterPatch.filterElement(cssShelf, identifiers, new StringTrieSearch(), false).length);
+        assertEquals(0, ElementProtoParserPatch.getHookedElement(raw).length);
+
+        ElementProtoParserPatch.onRenderNextCheck();
+        ElementProtoParserPatch.setHookedElement(raw, cssMixedShelf);
+        assertSame(cssMixedShelf, RenderNextFilterPatch.filterElement(cssMixedShelf, identifiers, new StringTrieSearch(), false));
+        assertSame(cssMixedShelf, ElementProtoParserPatch.getHookedElement(raw));
+
+        ElementProtoParserPatch.onRenderNextCheck();
+        ElementProtoParserPatch.setHookedElement(raw, cssShortsHeader);
+        assertEquals(0, RenderNextFilterPatch.filterElement(cssShortsHeader, identifiers, new StringTrieSearch(), false).length);
+        assertEquals(0, ElementProtoParserPatch.getHookedElement(raw).length);
+
+        ElementProtoParserPatch.onRenderNextCheck();
+        ElementProtoParserPatch.setHookedElement(raw, cssRegularHeader);
+        assertSame(cssRegularHeader, RenderNextFilterPatch.filterElement(cssRegularHeader, identifiers, new StringTrieSearch(), false));
+        assertSame(cssRegularHeader, ElementProtoParserPatch.getHookedElement(raw));
+    }
 }

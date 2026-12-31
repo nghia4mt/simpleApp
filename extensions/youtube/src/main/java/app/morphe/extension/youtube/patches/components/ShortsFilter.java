@@ -45,6 +45,7 @@ import app.morphe.extension.shared.patches.components.ByteArrayFilterGroup;
 import app.morphe.extension.shared.patches.components.ByteArrayFilterGroupList;
 import app.morphe.extension.shared.patches.components.ContextInterface;
 import app.morphe.extension.shared.patches.components.Filter;
+import app.morphe.extension.shared.patches.components.RenderNextFilterPatch;
 import app.morphe.extension.shared.patches.components.StringFilterGroup;
 import app.morphe.extension.shared.patches.components.StringFilterGroupList;
 import app.morphe.extension.shared.settings.BooleanSetting;
@@ -200,6 +201,7 @@ public final class ShortsFilter extends Filter {
     private final StringFilterGroupList shortsActionButtonGroupList = new StringFilterGroupList();
     private final StringFilterGroup shortsCompactFeedVideo;
     private final ByteTrieSearch shortsCompactFeedVideoBuffer;
+    private final ByteTrieSearch shortsShelfHeaderBuffer;
     private final StringFilterGroup subscribeButton;
     private final StringFilterGroup suggestedAction;
     private final ByteArrayFilterGroupList suggestedActionsBuffer = new ByteArrayFilterGroupList();
@@ -229,6 +231,7 @@ public final class ShortsFilter extends Filter {
 
         // Thumbnail of the regular videos, which the Shorts do not have.
         regularVideoThumbnailBuffer = ShortsFeedMatchers.createRegularVideoThumbnailSearch();
+        shortsShelfHeaderBuffer = ShortsFeedMatchers.createShortsShelfHeaderSearch();
 
         searchResultsBuffer = new ByteArrayFilterGroup(
                 null,
@@ -570,9 +573,21 @@ public final class ShortsFilter extends Filter {
                 // which is checked once with the buffer of the whole shelf.
                 if (!ShortsFeedMatchers.isShortsOnlyHorizontalShelf(
                         identifier, path, buffer, contentIndex,
-                        shortsCompactFeedVideoBuffer, regularVideoThumbnailBuffer)
-                        // Checked last to avoid reading Litho-only context on non-Shorts shelves.
-                        || !contextInterface.isHomeFeedOrRelatedVideo()) {
+                        shortsCompactFeedVideoBuffer, regularVideoThumbnailBuffer)) {
+                    return false;
+                }
+                if (RenderNextFilterPatch.isRenderNextContext(contextInterface)) {
+                    if (!NavigationBar.isSearchBarActive()
+                            && !NavigationBar.isSearchBarBehindShortsPlayer()
+                            && !PlayerType.getCurrent().isMaximizedOrFullscreen()) {
+                        if (playlistPageShown) {
+                            return false;
+                        }
+                        if (channelPageShown) {
+                            return Settings.HIDE_SHORTS_CHANNEL.get();
+                        }
+                    }
+                } else if (!contextInterface.isHomeFeedOrRelatedVideo()) {
                     return false;
                 }
             } else if (matchedGroup == shelfHeaderIdentifier) {
@@ -581,9 +596,22 @@ public final class ShortsFilter extends Filter {
                 if (contentIndex != 0) {
                     return false;
                 }
-                // Check ConversationContext to not hide shelf header in channel profile
-                // This value does not exist in the shelf header in the channel profile
-                if (!contextInterface.isHomeFeedOrRelatedVideo()) {
+                if (RenderNextFilterPatch.isRenderNextContext(contextInterface)) {
+                    if (!NavigationBar.isSearchBarActive()
+                            && !NavigationBar.isSearchBarBehindShortsPlayer()
+                            && !PlayerType.getCurrent().isMaximizedOrFullscreen()) {
+                        if (playlistPageShown) {
+                            return false;
+                        }
+                        if (channelPageShown) {
+                            return channelProfileShelfHeader.check(buffer).isFiltered();
+                        }
+                    }
+                    if (!shortsShelfHeaderBuffer.matches(buffer)
+                            && !contextInterface.isHomeFeedOrRelatedVideo()) {
+                        return false;
+                    }
+                } else if (!contextInterface.isHomeFeedOrRelatedVideo()) {
                     return false;
                 }
             } else if (identifier.contains(ShortsFeedMatchers.SHORTS_LOCKUP_IDENTIFIER)
@@ -624,6 +652,23 @@ public final class ShortsFilter extends Filter {
                 // Shorts header is always index 0
                 if (contentIndex != 0) {
                     return false;
+                }
+                if (RenderNextFilterPatch.isRenderNextContext(contextInterface)) {
+                    if (!NavigationBar.isSearchBarActive()
+                            && !NavigationBar.isSearchBarBehindShortsPlayer()
+                            && !PlayerType.getCurrent().isMaximizedOrFullscreen()) {
+                        if (playlistPageShown) {
+                            return false;
+                        }
+                        if (channelPageShown) {
+                            return channelProfileShelfHeader.check(buffer).isFiltered();
+                        }
+                    }
+                    if (!shortsShelfHeaderBuffer.matches(buffer)
+                            && !contextInterface.isHomeFeedOrRelatedVideo()) {
+                        return false;
+                    }
+                    return shouldHideShortsFeedItems(path, contextInterface, buffer, false, false);
                 }
                 // Check ConversationContext to not hide shelf header in channel profile
                 // This value does not exist in the shelf header in the channel profile
@@ -672,8 +717,24 @@ public final class ShortsFilter extends Filter {
                     return false;
                 }
                 // Same check as the Shorts shelf header, to not hide the Shorts tab of a channel.
-                if (Utils.contains(path, MODERN_FEED_LOCKUP_PATH) && !contextInterface.isHomeFeedOrRelatedVideo()) {
-                    return false;
+                if (Utils.contains(path, MODERN_FEED_LOCKUP_PATH)) {
+                    if (RenderNextFilterPatch.isRenderNextContext(contextInterface)) {
+                        if (regularVideoThumbnailBuffer.matches(buffer)) {
+                            return false;
+                        }
+                        if (!NavigationBar.isSearchBarActive()
+                                && !NavigationBar.isSearchBarBehindShortsPlayer()
+                                && !PlayerType.getCurrent().isMaximizedOrFullscreen()) {
+                            if (playlistPageShown) {
+                                return false;
+                            }
+                            if (channelPageShown) {
+                                return Settings.HIDE_SHORTS_CHANNEL.get();
+                            }
+                        }
+                    } else if (!contextInterface.isHomeFeedOrRelatedVideo()) {
+                        return false;
+                    }
                 }
                 // Checked last, as only the Shorts are logged.
                 return shouldHideShortsFeedItems(path, contextInterface, buffer, false, false);

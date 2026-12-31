@@ -105,6 +105,17 @@ final class ShortsFeedMatchers {
             "/mqdefault.webp"
     };
 
+    /**
+     * Strict icon/key markers unique to Shorts shelf headers (never present on regular shelf headers).
+     */
+    static final String[] SHORTS_SHELF_HEADER_BUFFER_MARKERS = {
+            "youtube_shorts",
+            "shorts_logo",
+            "shorts_shelf",
+            "shorts-shelf",
+            "shorts_header"
+    };
+
     private ShortsFeedMatchers() {
     }
 
@@ -114,6 +125,20 @@ final class ShortsFeedMatchers {
 
     static ByteTrieSearch createRegularVideoThumbnailSearch() {
         return new ByteTrieSearch(ByteTrieSearch.convertStringsToBytes(REGULAR_VIDEO_THUMBNAIL_MARKERS));
+    }
+
+    static ByteTrieSearch createShortsShelfHeaderSearch() {
+        return new ByteTrieSearch(ByteTrieSearch.convertStringsToBytes(SHORTS_SHELF_HEADER_BUFFER_MARKERS));
+    }
+
+    /**
+     * @return If a generic modern lockup element buffer strictly represents a Short
+     *         (contains Shorts markers and does NOT contain regular video thumbnail markers).
+     */
+    static boolean isStrictShortsLockupBuffer(byte[] buffer,
+                                              ByteTrieSearch shortsBuffer,
+                                              ByteTrieSearch regularVideoThumbnailBuffer) {
+        return shortsBuffer.matches(buffer) && !regularVideoThumbnailBuffer.matches(buffer);
     }
 
     static boolean isChannelBrowseId(@Nullable String browseId) {

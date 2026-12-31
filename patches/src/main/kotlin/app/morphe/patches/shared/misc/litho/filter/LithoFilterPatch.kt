@@ -37,6 +37,7 @@ import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.morphe.patches.shared.misc.litho.context.ConversionContextToStringFingerprint
 import app.morphe.patches.shared.misc.litho.context.EXTENSION_CONTEXT_INTERFACE
 import app.morphe.patches.shared.misc.litho.context.conversionContextClassDef
+import app.morphe.util.containsToStringProperty
 import app.morphe.util.findFieldFromToString
 import app.morphe.util.indexOfFirstInstruction
 import app.morphe.util.insertLiteralOverride
@@ -312,10 +313,13 @@ internal fun sharedLithoFilterPatch(
             }
 
             // Give the extension the decorators of the conversion context.
-            runCatching {
+            // Versions that include globalCommandEventDataDecoratorsInternal in ConversionContext.toString()
+            // must resolve both the field and its getter (e.g. Lxoo;->c() returning elementsConfig.decorators ?: field)
+            // rather than silently failing and breaking filtered list-item removal.
+            val conversionContextToString = ConversionContextToStringFingerprint.originalMethod
+            if (conversionContextToString.containsToStringProperty(COMMAND_EVENT_DATA_DECORATORS_PROPERTY)) {
                 val decoratorsMethod = commandEventDataDecoratorsFingerprint(
-                    ConversionContextToStringFingerprint.method
-                        .findFieldFromToString(COMMAND_EVENT_DATA_DECORATORS_PROPERTY)
+                    conversionContextToString.findFieldFromToString(COMMAND_EVENT_DATA_DECORATORS_PROPERTY)
                 ).method
 
                 conversionContextClassDef.addPatchInterface(

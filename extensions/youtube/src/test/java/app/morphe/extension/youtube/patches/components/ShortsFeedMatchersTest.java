@@ -149,4 +149,50 @@ public class ShortsFeedMatchersTest {
         assertTrue(ShortsFeedMatchers.isShortsNotificationEndpointBytes(bytes("https://youtube.com/shorts/abc12345678")));
         assertFalse(ShortsFeedMatchers.isShortsNotificationEndpointBytes(bytes("https://youtube.com/watch?v=abc12345678")));
     }
+
+    @Test
+    public void detectsStrictShortsShelfHeaderMarkersOnly() {
+        ByteTrieSearch headerSearch = ShortsFeedMatchers.createShortsShelfHeaderSearch();
+        assertTrue(headerSearch.matches(bytes("icon:youtube_shorts_outline")));
+        assertTrue(headerSearch.matches(bytes("shorts_logo_badge")));
+        assertTrue(headerSearch.matches(bytes("shorts_shelf_header")));
+        assertTrue(headerSearch.matches(bytes("key:shorts-shelf-title")));
+        assertTrue(headerSearch.matches(bytes("shorts_header_view")));
+
+        assertFalse(headerSearch.matches(bytes("Breaking news")));
+        assertFalse(headerSearch.matches(bytes("History")));
+        assertFalse(headerSearch.matches(bytes("Playlists")));
+        assertFalse(headerSearch.matches(bytes("Watch later")));
+        assertFalse(headerSearch.matches(bytes("Playables")));
+        assertFalse(headerSearch.matches(bytes("Podcasts")));
+    }
+
+    @Test
+    public void strictShortsLockupBufferAcceptsShortsAndRejectsRegularOrMixed() {
+        assertTrue(ShortsFeedMatchers.isStrictShortsLockupBuffer(
+                bytes("https://i.ytimg.com/vi/abc12345678/oardefault.jpg"),
+                shortsBuffer, regularThumbnailBuffer));
+        assertTrue(ShortsFeedMatchers.isStrictShortsLockupBuffer(
+                bytes("https://i.ytimg.com/vi_webp/abc12345678/oar1.webp"),
+                shortsBuffer, regularThumbnailBuffer));
+        assertTrue(ShortsFeedMatchers.isStrictShortsLockupBuffer(
+                bytes("shorts-shelf-item-abc12345678"),
+                shortsBuffer, regularThumbnailBuffer));
+
+        assertFalse(ShortsFeedMatchers.isStrictShortsLockupBuffer(
+                bytes("https://i.ytimg.com/vi/abc12345678/hqdefault.jpg"),
+                shortsBuffer, regularThumbnailBuffer));
+        assertFalse(ShortsFeedMatchers.isStrictShortsLockupBuffer(
+                bytes("https://i.ytimg.com/vi/abc12345678/hqdefault_live.jpg"),
+                shortsBuffer, regularThumbnailBuffer));
+        assertFalse(ShortsFeedMatchers.isStrictShortsLockupBuffer(
+                bytes("playlist|VLPL12345|https://i.ytimg.com/vi/abc12345678/sddefault.jpg"),
+                shortsBuffer, regularThumbnailBuffer));
+        assertFalse(ShortsFeedMatchers.isStrictShortsLockupBuffer(
+                bytes("/oardefault.jpg|/mqdefault.jpg"),
+                shortsBuffer, regularThumbnailBuffer));
+        assertFalse(ShortsFeedMatchers.isStrictShortsLockupBuffer(
+                bytes("/oar2.webp|/mqdefault.webp"),
+                shortsBuffer, regularThumbnailBuffer));
+    }
 }

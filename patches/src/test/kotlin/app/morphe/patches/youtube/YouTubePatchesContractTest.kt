@@ -107,6 +107,31 @@ class YouTubePatchesContractTest {
             "RenderNextFilterPatch must preserve control-flow labels on 21.x callers",
             renderNextText.contains("addInstructionsAtControlFlowLabel(")
         )
+        assertTrue(
+            "RenderNextFilterPatch must handle Lbibp;->k compatibility-flag bypass",
+            renderNextText.contains("findRenderNextCompatFlagBypass")
+                && renderNextText.contains("ExternalLabel(\"morphe_render_next\"")
+        )
+
+        val conversionContextSource = java.io.File("src/main/kotlin/app/morphe/patches/shared/misc/litho/context/ConversionContextPatch.kt")
+            .takeIf { it.exists() }
+            ?: java.io.File("patches/src/main/kotlin/app/morphe/patches/shared/misc/litho/context/ConversionContextPatch.kt")
+        val conversionContextText = conversionContextSource.readText()
+        assertTrue(
+            "ConversionContextPatch must check containsToStringProperty instead of swallowing failures",
+            conversionContextText.contains("containsToStringProperty(")
+                && !conversionContextText.contains("runCatching")
+        )
+
+        val lithoFilterSource = java.io.File("src/main/kotlin/app/morphe/patches/shared/misc/litho/filter/LithoFilterPatch.kt")
+            .takeIf { it.exists() }
+            ?: java.io.File("patches/src/main/kotlin/app/morphe/patches/shared/misc/litho/filter/LithoFilterPatch.kt")
+        val lithoFilterText = lithoFilterSource.readText()
+        assertTrue(
+            "LithoFilterPatch must check containsToStringProperty instead of swallowing decorator getter failures",
+            lithoFilterText.contains("containsToStringProperty(COMMAND_EVENT_DATA_DECORATORS_PROPERTY)")
+                && !lithoFilterText.contains("runCatching")
+        )
     }
 
     @Test

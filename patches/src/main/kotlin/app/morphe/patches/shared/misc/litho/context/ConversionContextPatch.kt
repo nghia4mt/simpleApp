@@ -14,6 +14,7 @@ import app.morphe.patcher.util.addPatchInterface
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
+import app.morphe.util.containsToStringProperty
 import app.morphe.util.findFieldFromToString
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
@@ -53,13 +54,20 @@ val conversionContextPatch = patch(
             stringBuilderField = conversionContextClassDef.fields.single { field ->
                 field.type == "Ljava/lang/StringBuilder;"
             }
-            identifierField = method.findFieldFromToString(IDENTIFIER_PROPERTY)
-            horizontalSwipeField = runCatching {
-                method.findFieldFromToString(HORIZONTAL_COLLECTION_SWIPE_PROTECTOR_PROPERTY)
-            }.getOrNull()
-            heightConstraint = runCatching {
-                method.findFieldFromToString(HEIGHT_CONSTRAINT_PROPERTY)
-            }.getOrNull()
+            val originalToString = originalMethod
+            identifierField = originalToString.findFieldFromToString(IDENTIFIER_PROPERTY)
+            horizontalSwipeField =
+                if (originalToString.containsToStringProperty(HORIZONTAL_COLLECTION_SWIPE_PROTECTOR_PROPERTY)) {
+                    originalToString.findFieldFromToString(HORIZONTAL_COLLECTION_SWIPE_PROTECTOR_PROPERTY)
+                } else {
+                    null
+                }
+            heightConstraint =
+                if (originalToString.containsToStringProperty(HEIGHT_CONSTRAINT_PROPERTY)) {
+                    originalToString.findFieldFromToString(HEIGHT_CONSTRAINT_PROPERTY)
+                } else {
+                    null
+                }
         }
 
         // Replace toString() to only include information patches care about.

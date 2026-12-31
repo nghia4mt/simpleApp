@@ -10,6 +10,8 @@ package app.morphe.extension.shared.patches;
 
 import androidx.annotation.Nullable;
 
+import java.util.Arrays;
+
 /**
  * The element converter parses each element to check if it is rendered with RenderNext,
  * and the converted element then parses the element again. The bytes hooked for the check
@@ -54,13 +56,17 @@ public final class ElementProtoParserPatch {
      *         on this thread, or null to hook the bytes.
      */
     @Nullable
-    public static byte[] getHookedElement(byte[] bytes) {
+    public static byte[] getHookedElement(@Nullable byte[] bytes) {
         HookedElement element = hookedElement.get();
         if (element == null) {
             return null;
         }
         hookedElement.remove();
-        return element.bytes == bytes ? element.hookedBytes : null;
+        boolean matches = element.bytes == bytes
+                || (element.bytes != null && bytes != null
+                && element.bytes.length == bytes.length
+                && Arrays.equals(element.bytes, bytes));
+        return matches ? element.hookedBytes : null;
     }
 
     /**

@@ -77,6 +77,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
@@ -87,8 +88,31 @@ import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodImplementation
 import com.android.tools.smali.dexlib2.util.MethodUtil
 
+private val TO_STRING_MOVE_OPCODES = setOf(
+    Opcode.MOVE,
+    Opcode.MOVE_FROM16,
+    Opcode.MOVE_16,
+    Opcode.MOVE_WIDE,
+    Opcode.MOVE_WIDE_FROM16,
+    Opcode.MOVE_WIDE_16,
+    Opcode.MOVE_OBJECT,
+    Opcode.MOVE_OBJECT_FROM16,
+    Opcode.MOVE_OBJECT_16,
+)
+
+/**
+ * Returns whether this method references a toString() label containing [fieldName].
+ */
+internal fun Method.containsToStringProperty(fieldName: String): Boolean =
+    indexOfFirstInstruction {
+        getReference<StringReference>()?.string?.contains(fieldName) == true
+    } >= 0
+
 /**
  * Find the instruction index used for a toString() StringBuilder write of a given String name.
+ *
+ * Traces back through move instructions and (for fields) String.valueOf(...) wrappers used
+ * by newer YouTube builds such as 21.51.370.
  *
  * @param fieldName The name of the field to find.  Partial matches are allowed.
  */
@@ -102,11 +126,11 @@ private fun Method.findInstructionIndexFromToString(fieldName: String, isField: 
     }
     val stringRegister = getInstruction<OneRegisterInstruction>(stringIndex).registerA
 
-    // Find use of the string with a StringBuilder.
+    // Find use of the string with a StringBuilder (handles both 35c and 3rc range invokes).
     val stringUsageIndex = indexOfFirstInstruction(stringIndex) {
         val reference = getReference<MethodReference>()
         reference?.definingClass == "Ljava/lang/StringBuilder;" &&
-                (this as? FiveRegisterInstruction)?.registerD == stringRegister
+                argumentRegister(1) == stringRegister
     }
     if (stringUsageIndex < 0) {
         throw IllegalArgumentException("Could not find StringBuilder usage in: $this")
@@ -121,24 +145,50 @@ private fun Method.findInstructionIndexFromToString(fieldName: String, isField: 
         // Should never happen.
         throw IllegalArgumentException("Could not find StringBuilder append usage in: $this")
     }
-    val fieldUsageRegister = getInstruction<FiveRegisterInstruction>(fieldUsageIndex).registerD
+    var targetRegister = getInstruction(fieldUsageIndex).argumentRegister(1)
+        ?: throw IllegalArgumentException(
+            "Could not find StringBuilder append argument register for '$fieldName' in: $this"
+        )
 
-    // Look backwards up the method to find the instruction that sets the register.
-    var fieldSetIndex = indexOfFirstInstructionReversedOrThrow(fieldUsageIndex - 1) {
-        fieldUsageRegister == writeRegister
+    var searchIndex = fieldUsageIndex - 1
+    repeat(16) {
+        val defIndex = indexOfFirstInstructionReversedOrThrow(searchIndex) {
+            writeRegister == targetRegister
+        }
+        val defInstruction = getInstruction(defIndex)
+        val defOpcode = defInstruction.opcode
+        if (defOpcode in TO_STRING_MOVE_OPCODES) {
+            targetRegister = (defInstruction as TwoRegisterInstruction).registerB
+            searchIndex = defIndex - 1
+            return@repeat
+        }
+        if (defOpcode == MOVE_RESULT ||
+            defOpcode == MOVE_RESULT_WIDE ||
+            defOpcode == MOVE_RESULT_OBJECT
+        ) {
+            val invokeIndex = defIndex - 1
+            val invokeInstruction = getInstruction(invokeIndex)
+            val methodRef = invokeInstruction.getReference<MethodReference>()
+            if (isField &&
+                methodRef?.definingClass == "Ljava/lang/String;" &&
+                methodRef.name == "valueOf" &&
+                methodRef.parameterTypes.size == 1
+            ) {
+                targetRegister = invokeInstruction.argumentRegister(0)
+                    ?: throw IllegalArgumentException(
+                        "Could not resolve String.valueOf argument for '$fieldName' in: $this"
+                    )
+                searchIndex = invokeIndex - 1
+                return@repeat
+            }
+            return invokeIndex
+        }
+        if (!isField) {
+            throw IllegalArgumentException("Expected method call for '$fieldName' in: $this")
+        }
+        return defIndex
     }
-
-    // If the field is a method call, then adjust from MOVE_RESULT to the method call.
-    val fieldSetOpcode = getInstruction(fieldSetIndex).opcode
-    if (fieldSetOpcode == MOVE_RESULT ||
-        fieldSetOpcode == MOVE_RESULT_WIDE ||
-        fieldSetOpcode == MOVE_RESULT_OBJECT) {
-        fieldSetIndex--
-    } else if (!isField) {
-        throw IllegalArgumentException("Expected method call for '$fieldName' in: $this")
-    }
-
-    return fieldSetIndex
+    throw IllegalArgumentException("Exceeded register trace depth for '$fieldName' in: $this")
 }
 
 /**
@@ -157,8 +207,9 @@ internal fun Method.findMethodFromToString(fieldName: String) : MutableMethod {
  * @param fieldName The name of the field to find.  Partial matches are allowed.
  */
 internal fun Method.findFieldFromToString(fieldName: String) : FieldReference {
-    val methodUsageIndex = findInstructionIndexFromToString(fieldName, true)
-    return getInstruction<ReferenceInstruction>(methodUsageIndex).getReference<FieldReference>()!!
+    val fieldUsageIndex = findInstructionIndexFromToString(fieldName, true)
+    return getInstruction(fieldUsageIndex).getReference<FieldReference>()
+        ?: throw IllegalArgumentException("Expected field access for '$fieldName' in: $this")
 }
 
 /**

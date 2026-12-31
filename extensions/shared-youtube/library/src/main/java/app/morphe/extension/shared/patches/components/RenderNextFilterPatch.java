@@ -103,6 +103,13 @@ public final class RenderNextFilterPatch {
     }
 
     /**
+     * @return If the context represents a RenderNext element evaluated from raw bytes.
+     */
+    public static boolean isRenderNextContext(@Nullable ContextInterface context) {
+        return context instanceof RenderNextContext;
+    }
+
+    /**
      * @return If a value that RenderNext does not provide was read from the context, such as
      *         the swipe protector that distinguishes channel collections from the Home feed.
      */
