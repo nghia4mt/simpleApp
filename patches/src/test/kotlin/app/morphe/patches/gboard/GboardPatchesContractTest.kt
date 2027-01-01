@@ -1,5 +1,6 @@
 package app.morphe.patches.gboard
 
+import app.morphe.patches.gboard.clipboard.clipboardHistoryPatch
 import app.morphe.patches.gboard.shortcuts.textShortcutsPatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.util.BundleVerifier
@@ -27,13 +28,25 @@ class GboardPatchesContractTest {
             "Text shortcuts description must mention text shortcuts",
             textShortcutsPatch.description.orEmpty().contains("text shortcuts", ignoreCase = true),
         )
-
+        assertEquals("Clipboard history retention", clipboardHistoryPatch.name)
+        val clipDesc = clipboardHistoryPatch.description.orEmpty()
+        assertTrue(
+            "Clipboard history retention description must mention auto-deletion",
+            clipDesc.contains("auto-deletion", ignoreCase = true),
+        )
+        assertTrue(
+            "Clipboard history retention description must mention 10 items",
+            clipDesc.contains("10", ignoreCase = true),
+        )
+        assertEquals(
+            AppCompatibilities.gboard().map { it.packageName },
+            clipboardHistoryPatch.compatibility?.map { it.packageName },
+        )
     }
 
     @Test
-    fun `gboard exposes only Text shortcuts public patch`() {
+    fun `gboard exposes only expected public patches`() {
         val removedPatchClasses = listOf(
-            "app.morphe.patches.gboard.clipboard.ClipboardHistoryPatchKt",
             "app.morphe.patches.gboard.gestures.SwipeDownHidePatchKt",
             "app.morphe.patches.gboard.privacy.DisableTrackersPatchKt",
         )
@@ -43,8 +56,9 @@ class GboardPatchesContractTest {
         }
 
         assertEquals(
-            "Gboard bundle must contain only Text shortcuts plus internal dependencies",
+            "Gboard bundle must contain only Clipboard history retention and Text shortcuts plus internal dependencies",
             setOf(
+                "ClipboardHistoryPatchKt",
                 "SharedExtensionPatchKt",
                 "SignatureBypassPatchKt",
                 "TextShortcutsPatchKt",
@@ -69,8 +83,8 @@ class GboardPatchesContractTest {
             .map { it.name }
             .toSet()
         assertEquals(
-            "Gboard extension must only contain the expected packages (settings, shortcuts)",
-            setOf("settings", "shortcuts"),
+            "Gboard extension must only contain the expected packages (clipboard, settings, shortcuts)",
+            setOf("clipboard", "settings", "shortcuts"),
             packages,
         )
     }

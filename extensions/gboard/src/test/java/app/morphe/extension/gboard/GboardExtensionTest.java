@@ -65,7 +65,6 @@ public class GboardExtensionTest {
     @Test
     public void testRemovedExtensionClassesAreNotBundled() {
         String[] removedClasses = {
-                "app.morphe.extension.gboard.clipboard.ClipboardHistoryRuntime",
                 "app.morphe.extension.gboard.gestures.SwipeDownHideRuntime",
                 "app.morphe.extension.gboard.privacy.GboardTrackerBlocker",
                 "app.morphe.extension.gboard.habits.HabitLearner",
