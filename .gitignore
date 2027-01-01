@@ -63,6 +63,9 @@ Roadmap_Blocked.md
 *.md
 !README.md
 !CHANGELOG.md
+!.opencode/agents/**/*.md
+!/AGENTS.md
+!docs/WORKFLOW.md
 morphe-signing.key
 
 # Temporary release inspection downloads
