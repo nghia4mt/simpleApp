@@ -31,13 +31,22 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 public class ClipboardHistoryRuntimeTest {
+    private static final String SPEC_18_8_3 = "frc,frd,fsl,fsc,fqz,fsg";
+    private static final String SPEC_18_8_4 = "fre,frf,fsn,fse,frb,fsi";
+
     private Context context;
 
     @Before
     public void setUp() throws Exception {
         context = new FakeContext();
         ClipboardHistoryRuntime.clearHandlesCacheForTest();
-        Class<?> queryUtils = Class.forName("fsg");
+        resetStub("fsg");
+        resetStub("fsi");
+        ClipboardHistoryRuntime.setTargetClassNamesForTest(SPEC_18_8_3);
+    }
+
+    private static void resetStub(String className) throws Exception {
+        Class<?> queryUtils = Class.forName(className);
         java.lang.reflect.Method reset = queryUtils.getDeclaredMethod("reset");
         reset.setAccessible(true);
         reset.invoke(null);
@@ -384,6 +393,122 @@ public class ClipboardHistoryRuntimeTest {
     }
 
     @Test
+    public void test18_8_4LoaderPruneAndTrimEndToEnd() throws Exception {
+        ClipboardHistoryRuntime.setTargetClassNamesForTest(SPEC_18_8_4);
+
+        // Loader test on fre/frf/frb/fsi/fsn.
+        long base = 2_000_000L;
+        List<Object> clips = new ArrayList<>();
+        List<Object> expectedRecent = new ArrayList<>();
+        for (int i = 0; i < 12; i++) {
+            Object clip = newClip1884(i + 1L, newInstant(base - i * 1_000L), false, false);
+            clips.add(clip);
+            if (i < 10) {
+                expectedRecent.add(clip);
+            }
+        }
+        Object primaryOlder = newClip1884(12L, newInstant(base - 11_000L), false, false);
+        clips.set(11, primaryOlder);
+        Object pinned = newClip1884(50L, newInstant(base - 20_000L), true, false);
+        Object special = newClip1884(60L, newInstant(base - 30_000L), false, true);
+        clips.add(pinned);
+        clips.add(special);
+        setQueryItemsFor("fsi", clips);
+        setStaticLong("fsn", "primaryTimestamp", base - 11_000L);
+
+        Object resultObj = ClipboardHistoryRuntime.maybeBuildLoaderResult(newLoaderCallable1884());
+        assertNotNull(resultObj);
+        List<?> result = (List<?>) resultObj;
+        assertEquals(Arrays.asList("0", Long.toString(base - 11_000L)),
+                getStaticList("fsi", "recordedSelectionArgs"));
+        assertEquals(0, result.indexOf(headerFor("frb", "a")));
+        assertEquals(11, result.indexOf(headerFor("frb", "b")));
+        assertEquals(13, result.indexOf(headerFor("frb", "c")));
+        assertEquals(primaryOlder, result.get(1));
+        assertEquals(expectedRecent.subList(0, 9), result.subList(2, 11));
+        assertEquals(pinned, result.get(12));
+        assertEquals(special, result.get(14));
+
+        // Prune test on fsn/fsi (URI type 2, cleanup before delete, AtomicInteger recount).
+        List<long[]> rows = new ArrayList<>();
+        for (int i = 0; i < 14; i++) {
+            rows.add(new long[] { i + 1L, 1_000_000L - i * 1_000L });
+        }
+        setStaticLong("fsn", "primaryTimestamp", 1_000_000L - 12 * 1_000L);
+        FakeCursor cursor = new FakeCursor(rows);
+        setStaticField("fsn", "nextCursor", cursor);
+        Object handler = newDataHandler1884(false, 14);
+        assertTrue(ClipboardHistoryRuntime.handleCustomPrune(handler));
+        assertEquals(2, getStaticInt("fsi", "lastUriType"));
+        assertEquals(-1L, getStaticLong("fsi", "lastUriId"));
+        assertTrue(getStaticList("fsi", "deletedIds").isEmpty());
+        assertTrue(ClipboardHistoryRuntime.handleCustomPruneForTest(
+                handler, null, (ctx, uri) -> 11));
+        assertTrue(cursor.closed);
+        assertEquals(Arrays.asList(11L, 12L, 14L), getStaticList("fsi", "deletedIds"));
+        assertEquals(
+                Arrays.asList(
+                        "query:0",
+                        "cleanup:11",
+                        "cleanup:12",
+                        "cleanup:14",
+                        "delete:11",
+                        "delete:12",
+                        "delete:14"),
+                getStaticList("fsn", "events"));
+        assertEquals(11, ((AtomicInteger) getField(handler, "f")).get());
+
+        // Trim test on fse/jx/frb.
+        List<Object> adapterItems = new ArrayList<>();
+        adapterItems.add(headerFor("frb", "a"));
+        for (int i = 0; i < 12; i++) {
+            adapterItems.add(newClip1884(i + 1L, newInstant(10_000L - i * 100L), false, false));
+        }
+        adapterItems.add(headerFor("frb", "b"));
+        adapterItems.add(newClip1884(200L, newInstant(5_000L), true, false));
+        adapterItems.add(headerFor("frb", "c"));
+        adapterItems.add(newClip1884(300L, newInstant(100L), false, true));
+
+        Object adapter = newAdapter1884(adapterItems, 12, 1);
+        assertTrue(ClipboardHistoryRuntime.handleCustomTrim(adapter));
+        assertEquals(10, getInt(adapter, "o"));
+        assertEquals(1, getInt(adapter, "p"));
+        assertEquals(1, getInt(adapter, "z"));
+        assertEquals(1, getInt(adapter, "refreshCount"));
+        assertEquals(headerFor("frb", "b"), adapterItems.get(11));
+        Field removedField = adapter.getClass().getSuperclass().getDeclaredField("removed");
+        removedField.setAccessible(true);
+        assertEquals(Arrays.asList(12, 11), removedField.get(adapter));
+    }
+
+    @Test
+    public void testUnconfiguredMalformedAndMismatchedSpecsFailClosed() throws Exception {
+        // Unconfigured (null / empty).
+        for (String spec : new String[] { null, "", "only,two", "a,b,c,d,e,f" }) {
+            ClipboardHistoryRuntime.setTargetClassNamesForTest(spec);
+            assertFalse(ClipboardHistoryRuntime.handleCustomPrune(newDataHandler(false, 12)));
+            assertNull(ClipboardHistoryRuntime.maybeBuildLoaderResult(newLoaderCallable()));
+            List<Object> items = new ArrayList<>();
+            items.add(header("a"));
+            items.add(header("b"));
+            items.add(header("c"));
+            assertFalse(ClipboardHistoryRuntime.handleCustomTrim(newAdapter(items, 0, 0)));
+        }
+
+        // Configured for 18.8.4 but handed 18.8.3 instances.
+        ClipboardHistoryRuntime.setTargetClassNamesForTest(SPEC_18_8_4);
+        assertFalse(ClipboardHistoryRuntime.handleCustomPrune(newDataHandler(false, 12)));
+        assertNull(ClipboardHistoryRuntime.maybeBuildLoaderResult(newLoaderCallable()));
+        List<Object> items1883 = new ArrayList<>();
+        items1883.add(header("a"));
+        items1883.add(header("b"));
+        items1883.add(header("c"));
+        assertFalse(ClipboardHistoryRuntime.handleCustomTrim(newAdapter(items1883, 0, 0)));
+        assertTrue(getStaticList("fsi", "deletedIds").isEmpty());
+        assertTrue(getStaticList("fsg", "deletedIds").isEmpty());
+    }
+
+    @Test
     public void testRuntimeSourceDoesNotLogOrReadSensitiveText() throws Exception {
         File dir = new File(System.getProperty("user.dir")).getAbsoluteFile();
         while (dir != null && !new File(dir, "settings.gradle.kts").isFile()) {
@@ -403,6 +528,14 @@ public class ClipboardHistoryRuntimeTest {
                 source.contains("\"frb\""));
         assertFalse("Clipboard runtime must not invoke sensitive-item method m()",
                 source.contains("declaredMethod(clipClass, \"m\")"));
+        assertFalse("Clipboard runtime must not access clip content field g",
+                source.contains("declaredField(clipClass, \"g\")"));
+        assertFalse("Clipboard runtime must not invoke clip text getter h()",
+                source.contains("declaredMethod(clipClass, \"h\")"));
+        assertFalse("Clipboard runtime must not invoke clip text getter i()",
+                source.contains("declaredMethod(clipClass, \"i\")"));
+        assertFalse("Clipboard runtime must not invoke clip text getter j()",
+                source.contains("declaredMethod(clipClass, \"j\")"));
         assertFalse("Clipboard runtime must not persist to SharedPreferences",
                 source.contains("SharedPreferences"));
     }
@@ -410,6 +543,11 @@ public class ClipboardHistoryRuntimeTest {
     private Object newLoaderCallable() throws Exception {
         Object owner = construct("frd", new Class<?>[] { Context.class }, context);
         return construct("frc", new Class<?>[] { Class.forName("frd") }, owner);
+    }
+
+    private Object newLoaderCallable1884() throws Exception {
+        Object owner = construct("frf", new Class<?>[] { Context.class }, context);
+        return construct("fre", new Class<?>[] { Class.forName("frf") }, owner);
     }
 
     private Object newDataHandler(boolean disabled, int count) throws Exception {
@@ -421,9 +559,28 @@ public class ClipboardHistoryRuntimeTest {
                 Integer.valueOf(count));
     }
 
+    private Object newDataHandler1884(boolean disabled, int count) throws Exception {
+        return construct(
+                "fsn",
+                new Class<?>[] { Context.class, boolean.class, int.class },
+                context,
+                Boolean.valueOf(disabled),
+                Integer.valueOf(count));
+    }
+
     private Object newAdapter(List<Object> items, int recent, int special) throws Exception {
         return construct(
                 "fsc",
+                new Class<?>[] { Context.class, List.class, int.class, int.class },
+                context,
+                items,
+                Integer.valueOf(recent),
+                Integer.valueOf(special));
+    }
+
+    private Object newAdapter1884(List<Object> items, int recent, int special) throws Exception {
+        return construct(
+                "fse",
                 new Class<?>[] { Context.class, List.class, int.class, int.class },
                 context,
                 items,
@@ -445,15 +602,33 @@ public class ClipboardHistoryRuntimeTest {
                 Boolean.valueOf(special));
     }
 
+    private Object newClip1884(long id, Object timestamp, boolean pinned, boolean special) throws Exception {
+        return construct(
+                "frb",
+                new Class<?>[] { long.class, Object.class, boolean.class, boolean.class },
+                Long.valueOf(id),
+                timestamp,
+                Boolean.valueOf(pinned),
+                Boolean.valueOf(special));
+    }
+
     private Object header(String fieldName) throws Exception {
-        Field f = Class.forName("fqz").getDeclaredField(fieldName);
+        return headerFor("fqz", fieldName);
+    }
+
+    private Object headerFor(String className, String fieldName) throws Exception {
+        Field f = Class.forName(className).getDeclaredField(fieldName);
         f.setAccessible(true);
         return f.get(null);
     }
 
-    @SuppressWarnings("unchecked")
     private void setQueryItems(List<Object> clips) throws Exception {
-        Field f = Class.forName("fsg").getDeclaredField("items");
+        setQueryItemsFor("fsg", clips);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void setQueryItemsFor(String className, List<Object> clips) throws Exception {
+        Field f = Class.forName(className).getDeclaredField("items");
         f.setAccessible(true);
         List<Object> list = (List<Object>) f.get(null);
         list.clear();

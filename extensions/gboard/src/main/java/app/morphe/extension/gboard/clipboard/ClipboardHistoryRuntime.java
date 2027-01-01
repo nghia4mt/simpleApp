@@ -9,6 +9,7 @@ import androidx.annotation.Nullable;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -22,7 +23,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * items.
  *
  * Target structure and prune/loader/trim flow adapted from jasonwu1994/Gboard-patches (GPL-3.0)
- * for Gboard 18.8.3.1022711984-release-arm64-v8a.
+ * for Gboard 18.8.3.1022711984-release-arm64-v8a and 18.8.4.1022711984-release-arm64-v8a.
  *
  * Privacy notes: never logs, never persists externally, and never reads clipboard text content
  * or sensitive-item flags so Gboard's native sensitive-content protections remain intact.
@@ -43,6 +44,26 @@ public final class ClipboardHistoryRuntime {
     private static final Map<ClassLoader, Handles> HANDLES_BY_LOADER =
             Collections.synchronizedMap(new WeakHashMap<ClassLoader, Handles>());
 
+    private static volatile String targetClassNamesOverrideForTest;
+
+    /**
+     * Returns comma-separated binary class names bound at patch time by ClipboardHistoryPatch in
+     * order: {@code loaderCallable,loaderOwner,dataHandler,adapter,clipItem,queryUtils}.
+     */
+    static String targetClassNames() {
+        return "";
+    }
+
+    static String activeTargetClassNames() {
+        String override = targetClassNamesOverrideForTest;
+        return override != null ? override : targetClassNames();
+    }
+
+    static void setTargetClassNamesForTest(@Nullable String spec) {
+        targetClassNamesOverrideForTest = spec;
+        HANDLES_BY_LOADER.clear();
+    }
+
     interface RecentPredicate {
         boolean isRecent(@NonNull Object clip) throws Throwable;
     }
@@ -62,7 +83,7 @@ public final class ClipboardHistoryRuntime {
     private ClipboardHistoryRuntime() {}
 
     /**
-     * Hook entry for Gboard's clipboard DB prune method ({@code Lfsl;->h()V}).
+     * Hook entry for Gboard's clipboard DB prune method ({@code h()V} on the data handler class).
      * Returns {@code true} when this runtime owns the prune (including on failure) so Gboard's
      * destructive stock prune never runs.
      */
@@ -180,7 +201,7 @@ public final class ClipboardHistoryRuntime {
     }
 
     /**
-     * Hook entry for Gboard's clipboard loader callable ({@code Lfrc;->call()Ljava/lang/Object;}).
+     * Hook entry for Gboard's clipboard loader callable ({@code call()Ljava/lang/Object;}).
      * Returns an {@link ArrayList} of clipboard items with cutoff {@code 0} (no time expiry),
      * keeping up to {@link #MAX_RECENT_ITEMS} recent unpinned items plus all pinned and special
      * items; returns {@code null} to safely fall back to Gboard's stock loader on error.
@@ -270,7 +291,7 @@ public final class ClipboardHistoryRuntime {
     }
 
     /**
-     * Hook entry for Gboard's clipboard RecyclerView adapter trim method ({@code Lfsc;->F()V}).
+     * Hook entry for Gboard's clipboard RecyclerView adapter trim method ({@code F()V}).
      * Trims only validated trailing unpinned items beyond {@link #MAX_RECENT_ITEMS}, leaving
      * pinned and special sections intact. Returns {@code true} when owned (including on failure)
      * so stock trim never deletes headers or hits negative indices.
@@ -420,6 +441,7 @@ public final class ClipboardHistoryRuntime {
     }
 
     static void clearHandlesCacheForTest() {
+        targetClassNamesOverrideForTest = null;
         HANDLES_BY_LOADER.clear();
     }
 
@@ -492,7 +514,11 @@ public final class ClipboardHistoryRuntime {
             if (cached != null) {
                 return cached;
             }
-            Handles built = new Handles(key);
+            String spec = activeTargetClassNames();
+            if (spec == null || spec.isEmpty()) {
+                throw new IllegalStateException("Clipboard target class names not configured");
+            }
+            Handles built = new Handles(key, spec);
             HANDLES_BY_LOADER.put(key, built);
             return built;
         }
@@ -528,28 +554,47 @@ public final class ClipboardHistoryRuntime {
         final Object pinnedHeader;
         final Object specialHeader;
 
-        Handles(ClassLoader cl) throws Throwable {
-            loaderCallableClass = Class.forName("frc", false, cl);
-            loaderOwnerClass = Class.forName("frd", false, cl);
-            dataHandlerClass = Class.forName("fsl", false, cl);
-            adapterClass = Class.forName("fsc", false, cl);
-            Class<?> clipClass = Class.forName("fqz", false, cl);
-            Class<?> queryUtilsClass = Class.forName("fsg", false, cl);
+        Handles(ClassLoader cl, @NonNull String targetSpec) throws Throwable {
+            String[] parts = targetSpec.split(",", -1);
+            if (parts.length != 6) {
+                throw new IllegalStateException("Invalid clipboard target class spec");
+            }
+            for (String part : parts) {
+                if (part.isEmpty()) {
+                    throw new IllegalStateException("Invalid clipboard target class spec");
+                }
+            }
+            loaderCallableClass = Class.forName(parts[0], false, cl);
+            loaderOwnerClass = Class.forName(parts[1], false, cl);
+            dataHandlerClass = Class.forName(parts[2], false, cl);
+            adapterClass = Class.forName(parts[3], false, cl);
+            Class<?> clipClass = Class.forName(parts[4], false, cl);
+            Class<?> queryUtilsClass = Class.forName(parts[5], false, cl);
 
-            loaderCallableOwnerField = declaredField(loaderCallableClass, "a");
-            loaderContextField = declaredField(loaderOwnerClass, "b");
-            dataHandlerContextField = declaredField(dataHandlerClass, "b");
-            dataHandlerDisabledField = declaredField(dataHandlerClass, "e");
-            dataHandlerCountField = declaredField(dataHandlerClass, "f");
-            adapterItemsField = declaredField(adapterClass, "n");
-            adapterRecentCountField = declaredField(adapterClass, "o");
-            clipTimestampField = declaredField(clipClass, "e");
+            loaderCallableOwnerField = declaredField(loaderCallableClass, "a", false);
+            requireFieldType(loaderCallableOwnerField, loaderOwnerClass, false);
+            loaderContextField = declaredField(loaderOwnerClass, "b", false);
+            requireFieldType(loaderContextField, Context.class, true);
+            dataHandlerContextField = declaredField(dataHandlerClass, "b", false);
+            requireFieldType(dataHandlerContextField, Context.class, true);
+            dataHandlerDisabledField = declaredField(dataHandlerClass, "e", false);
+            requireFieldType(dataHandlerDisabledField, boolean.class, false);
+            dataHandlerCountField = declaredField(dataHandlerClass, "f", false);
+            requireFieldType(dataHandlerCountField, AtomicInteger.class, false);
+            adapterItemsField = declaredField(adapterClass, "n", false);
+            requireFieldType(adapterItemsField, List.class, true);
+            adapterRecentCountField = declaredField(adapterClass, "o", false);
+            requireFieldType(adapterRecentCountField, int.class, false);
+            clipTimestampField = declaredField(clipClass, "e", false);
 
-            clipIsPinnedMethod = declaredMethod(clipClass, "n");
-            clipIsSpecialMethod = declaredMethod(clipClass, "o");
+            clipIsPinnedMethod = declaredMethod(clipClass, "n", false);
+            requireBooleanReturn(clipIsPinnedMethod);
+            clipIsSpecialMethod = declaredMethod(clipClass, "o", false);
+            requireBooleanReturn(clipIsSpecialMethod);
             queryClipsMethod = declaredMethod(
                     queryUtilsClass,
                     "j",
+                    true,
                     Context.class,
                     String.class,
                     String[].class,
@@ -557,46 +602,95 @@ public final class ClipboardHistoryRuntime {
             createClipboardUriMethod = declaredMethod(
                     queryUtilsClass,
                     "d",
+                    true,
                     Context.class,
                     int.class,
                     long.class);
             deleteClipsMethod = declaredMethod(
                     queryUtilsClass,
                     "h",
+                    true,
                     Context.class,
                     List.class);
-            primaryTimestampReadMethod = declaredMethod(dataHandlerClass, "a", Context.class);
+            primaryTimestampReadMethod = declaredMethod(dataHandlerClass, "a", true, Context.class);
             dataHandlerQueryByItemTypeMethod = declaredMethod(
-                    dataHandlerClass, "A", Uri.class, int.class);
-            dataHandlerCleanupCursorMethod = declaredMethod(dataHandlerClass, "B", Cursor.class);
-            adapterNotifyItemRemovedMethod = findSuperMethod(adapterClass, "n", int.class);
-            adapterRefreshMethod = declaredMethod(adapterClass, "R");
+                    dataHandlerClass, "A", false, Uri.class, int.class);
+            dataHandlerCleanupCursorMethod = declaredMethod(
+                    dataHandlerClass, "B", false, Cursor.class);
+            adapterNotifyItemRemovedMethod = findSuperMethod(adapterClass, "n", false, int.class);
+            adapterRefreshMethod = declaredMethod(adapterClass, "R", false);
 
-            recentHeader = declaredField(clipClass, "a").get(null);
-            pinnedHeader = declaredField(clipClass, "b").get(null);
-            specialHeader = declaredField(clipClass, "c").get(null);
+            recentHeader = requireHeader(clipClass, "a");
+            pinnedHeader = requireHeader(clipClass, "b");
+            specialHeader = requireHeader(clipClass, "c");
         }
 
-        private static Field declaredField(Class<?> owner, String name)
+        private static Field declaredField(Class<?> owner, String name, boolean expectStatic)
                 throws NoSuchFieldException {
             Field f = owner.getDeclaredField(name);
+            if (Modifier.isStatic(f.getModifiers()) != expectStatic) {
+                throw new IllegalStateException(
+                        "Unexpected static modifier on field " + owner.getName() + "." + name);
+            }
             f.setAccessible(true);
             return f;
         }
 
-        private static Method declaredMethod(Class<?> owner, String name, Class<?>... params)
-                throws NoSuchMethodException {
+        private static void requireFieldType(Field f, Class<?> expected, boolean allowSubtype) {
+            Class<?> actual = f.getType();
+            boolean valid = allowSubtype ? expected.isAssignableFrom(actual) : actual == expected;
+            if (!valid) {
+                throw new IllegalStateException(
+                        "Unexpected field type on " + f.getDeclaringClass().getName()
+                                + "." + f.getName() + ": " + actual.getName());
+            }
+        }
+
+        private static Object requireHeader(Class<?> clipClass, String name) throws Throwable {
+            Object value = declaredField(clipClass, name, true).get(null);
+            if (!clipClass.isInstance(value)) {
+                throw new IllegalStateException(
+                        "Invalid clipboard sentinel header " + clipClass.getName() + "." + name);
+            }
+            return value;
+        }
+
+        private static void requireBooleanReturn(Method m) {
+            if (m.getReturnType() != boolean.class) {
+                throw new IllegalStateException(
+                        "Unexpected return type on " + m.getDeclaringClass().getName()
+                                + "." + m.getName() + ": " + m.getReturnType().getName());
+            }
+        }
+
+        private static Method declaredMethod(
+                Class<?> owner,
+                String name,
+                boolean expectStatic,
+                Class<?>... params) throws NoSuchMethodException {
             Method m = owner.getDeclaredMethod(name, params);
+            if (Modifier.isStatic(m.getModifiers()) != expectStatic) {
+                throw new IllegalStateException(
+                        "Unexpected static modifier on method " + owner.getName() + "." + name);
+            }
             m.setAccessible(true);
             return m;
         }
 
-        private static Method findSuperMethod(Class<?> start, String name, Class<?>... params)
-                throws NoSuchMethodException {
+        private static Method findSuperMethod(
+                Class<?> start,
+                String name,
+                boolean expectStatic,
+                Class<?>... params) throws NoSuchMethodException {
             Class<?> cursor = start.getSuperclass();
             while (cursor != null) {
                 try {
                     Method m = cursor.getDeclaredMethod(name, params);
+                    if (Modifier.isStatic(m.getModifiers()) != expectStatic) {
+                        throw new IllegalStateException(
+                                "Unexpected static modifier on method "
+                                        + cursor.getName() + "." + name);
+                    }
                     m.setAccessible(true);
                     return m;
                 } catch (NoSuchMethodException ignored) {

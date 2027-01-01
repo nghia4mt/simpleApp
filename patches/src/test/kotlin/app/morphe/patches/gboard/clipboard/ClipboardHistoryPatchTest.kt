@@ -11,12 +11,16 @@ import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableClassDef
 import com.android.tools.smali.dexlib2.immutable.ImmutableField
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodImplementation
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction10x
+import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction11x
+import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction21c
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableStringReference
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -25,141 +29,207 @@ import org.junit.Test
 class ClipboardHistoryPatchTest {
 
     @Test
-    fun `validateClipboardTargets passes for valid 18_8_3 target graph and alternate instant or list types`() {
-        val defaultGraph = validTargetGraph()
-        validateClipboardTargets { defaultGraph[it] }
+    fun `resolveClipboardTargets matches 18_8_3 graph and alternate instant or list types`() {
+        val defaultGraph = validTargetGraph(CLIPBOARD_TARGETS_18_8_3)
+        assertEquals(CLIPBOARD_TARGETS_18_8_3, resolveClipboardTargets { defaultGraph[it] })
 
         val altGraph = validTargetGraph(
+            mapping = CLIPBOARD_TARGETS_18_8_3,
             timestampFieldType = "J",
             adapterListType = "Ljava/util/ArrayList;",
             primaryTimestampReturn = "Ljava/lang/Long;",
         )
-        validateClipboardTargets { altGraph[it] }
+        assertEquals(CLIPBOARD_TARGETS_18_8_3, resolveClipboardTargets { altGraph[it] })
     }
 
     @Test
-    fun `validateClipboardTargets fails fast on missing classes wrong types or signatures`() {
-        val base = validTargetGraph()
-
-        // Missing class.
-        assertThrows(PatchException::class.java) {
-            validateClipboardTargets { if (it == CLIPBOARD_DATA_HANDLER_CLASS) null else base[it] }
-        }
-
-        // Wrong field type on fqz.e.
-        val badTimestamp = base.toMutableMap().apply {
-            put(
-                CLIPBOARD_ITEM_CLASS,
-                classDef(
-                    CLIPBOARD_ITEM_CLASS,
-                    fields = listOf(
-                        field(CLIPBOARD_ITEM_CLASS, "a", CLIPBOARD_ITEM_CLASS, isStatic = true),
-                        field(CLIPBOARD_ITEM_CLASS, "b", CLIPBOARD_ITEM_CLASS, isStatic = true),
-                        field(CLIPBOARD_ITEM_CLASS, "c", CLIPBOARD_ITEM_CLASS, isStatic = true),
-                        field(CLIPBOARD_ITEM_CLASS, "e", "Ljava/lang/String;"),
-                    ),
-                    methods = listOf(
-                        method(CLIPBOARD_ITEM_CLASS, "n", emptyList(), "Z"),
-                        method(CLIPBOARD_ITEM_CLASS, "o", emptyList(), "Z"),
-                    ),
-                ),
-            )
-        }
-        assertThrows(PatchException::class.java) {
-            validateClipboardTargets { badTimestamp[it] }
-        }
-
-        // Wrong method signature on fsg.d.
-        val badQueryUtils = base.toMutableMap().apply {
-            put(
-                CLIPBOARD_QUERY_UTILS_CLASS,
-                classDef(
-                    CLIPBOARD_QUERY_UTILS_CLASS,
-                    methods = listOf(
-                        method(
-                            CLIPBOARD_QUERY_UTILS_CLASS,
-                            "d",
-                            listOf("Landroid/content/Context;", "I"),
-                            "Landroid/net/Uri;",
-                            isStatic = true,
-                        ),
-                        method(
-                            CLIPBOARD_QUERY_UTILS_CLASS,
-                            "h",
-                            listOf("Landroid/content/Context;", "Ljava/util/List;"),
-                            "V",
-                            isStatic = true,
-                        ),
-                        method(
-                            CLIPBOARD_QUERY_UTILS_CLASS,
-                            "j",
-                            listOf(
-                                "Landroid/content/Context;",
-                                "Ljava/lang/String;",
-                                "[Ljava/lang/String;",
-                                "Ljava/lang/String;",
-                            ),
-                            "Ljava/util/List;",
-                            isStatic = true,
-                        ),
-                    ),
-                ),
-            )
-        }
-        assertThrows(PatchException::class.java) {
-            validateClipboardTargets { badQueryUtils[it] }
-        }
-
-        // Missing n(I)V in adapter superclass chain.
-        val missingSuperNotify = base.toMutableMap().apply {
-            put("Ljx;", classDef("Ljx;", superClass = "Ljava/lang/Object;"))
-        }
-        assertThrows(PatchException::class.java) {
-            validateClipboardTargets { missingSuperNotify[it] }
-        }
-
-        // Hook target with zero local registers.
-        val noLocalsPrune = base.toMutableMap().apply {
-            put(
+    fun `resolveClipboardTargets matches 18_8_4 graph even with decoy fsl class`() {
+        val graph1884 = validTargetGraph(CLIPBOARD_TARGETS_18_8_4) + mapOf(
+            // Real 18.8.4 layout: Lfsl; is an unrelated inner class holding Lfsn; a.
+            CLIPBOARD_DATA_HANDLER_CLASS to classDef(
                 CLIPBOARD_DATA_HANDLER_CLASS,
-                classDef(
-                    CLIPBOARD_DATA_HANDLER_CLASS,
-                    fields = listOf(
-                        field(CLIPBOARD_DATA_HANDLER_CLASS, "b", "Landroid/content/Context;"),
-                        field(CLIPBOARD_DATA_HANDLER_CLASS, "e", "Z"),
-                        field(
-                            CLIPBOARD_DATA_HANDLER_CLASS,
-                            "f",
-                            "Ljava/util/concurrent/atomic/AtomicInteger;",
-                        ),
-                    ),
-                    methods = listOf(
-                        method(
-                            CLIPBOARD_DATA_HANDLER_CLASS,
-                            "a",
-                            listOf("Landroid/content/Context;"),
-                            "J",
-                            isStatic = true,
-                        ),
-                        method(
-                            CLIPBOARD_DATA_HANDLER_CLASS,
-                            "A",
-                            listOf("Landroid/net/Uri;", "I"),
-                            "Landroid/database/Cursor;",
-                        ),
-                        method(
-                            CLIPBOARD_DATA_HANDLER_CLASS,
-                            "B",
-                            listOf("Landroid/database/Cursor;"),
-                            "V",
-                        ),
-                        method(CLIPBOARD_DATA_HANDLER_CLASS, "h", emptyList(), "V", registerCount = 1),
-                    ),
-                ),
-            )
+                fields = listOf(field(CLIPBOARD_DATA_HANDLER_CLASS, "a", "Lfsn;")),
+            ),
+        )
+        assertEquals(CLIPBOARD_TARGETS_18_8_4, resolveClipboardTargets { graph1884[it] })
+        assertEquals("fre,frf,fsn,fse,frb,fsi", CLIPBOARD_TARGETS_18_8_4.toRuntimeSpec())
+        assertEquals("frc,frd,fsl,fsc,fqz,fsg", CLIPBOARD_TARGETS_18_8_3.toRuntimeSpec())
+    }
+
+    @Test
+    fun `resolveClipboardTargets rejects ambiguous graphs when both mappings match`() {
+        val combined = validTargetGraph(CLIPBOARD_TARGETS_18_8_3) +
+            validTargetGraph(CLIPBOARD_TARGETS_18_8_4)
+        val ex = assertThrows(PatchException::class.java) {
+            resolveClipboardTargets { combined[it] }
         }
+        assertTrue(ex.message.orEmpty().contains("ambiguous"))
+    }
+
+    @Test
+    fun `resolveClipboardTargets fails fast when neither mapping matches`() {
+        listOf(CLIPBOARD_TARGETS_18_8_3, CLIPBOARD_TARGETS_18_8_4).forEach { mapping ->
+            val base = validTargetGraph(mapping)
+
+            // Missing class.
+            assertThrows(PatchException::class.java) {
+                resolveClipboardTargets { if (it == mapping.dataHandlerClass) null else base[it] }
+            }
+
+            // Wrong field type on clipItem.e.
+            val badTimestamp = base.toMutableMap().apply {
+                put(
+                    mapping.itemClass,
+                    classDef(
+                        mapping.itemClass,
+                        fields = listOf(
+                            field(mapping.itemClass, "a", mapping.itemClass, isStatic = true),
+                            field(mapping.itemClass, "b", mapping.itemClass, isStatic = true),
+                            field(mapping.itemClass, "c", mapping.itemClass, isStatic = true),
+                            field(mapping.itemClass, "e", "Ljava/lang/String;"),
+                        ),
+                        methods = listOf(
+                            method(mapping.itemClass, "n", emptyList(), "Z"),
+                            method(mapping.itemClass, "o", emptyList(), "Z"),
+                        ),
+                    ),
+                )
+            }
+            assertThrows(PatchException::class.java) {
+                resolveClipboardTargets { badTimestamp[it] }
+            }
+
+            // Wrong method signature on queryUtils.d.
+            val badQueryUtils = base.toMutableMap().apply {
+                put(
+                    mapping.queryUtilsClass,
+                    classDef(
+                        mapping.queryUtilsClass,
+                        methods = listOf(
+                            method(
+                                mapping.queryUtilsClass,
+                                "d",
+                                listOf("Landroid/content/Context;", "I"),
+                                "Landroid/net/Uri;",
+                                isStatic = true,
+                            ),
+                            method(
+                                mapping.queryUtilsClass,
+                                "h",
+                                listOf("Landroid/content/Context;", "Ljava/util/List;"),
+                                "V",
+                                isStatic = true,
+                            ),
+                            method(
+                                mapping.queryUtilsClass,
+                                "j",
+                                listOf(
+                                    "Landroid/content/Context;",
+                                    "Ljava/lang/String;",
+                                    "[Ljava/lang/String;",
+                                    "Ljava/lang/String;",
+                                ),
+                                "Ljava/util/List;",
+                                isStatic = true,
+                            ),
+                        ),
+                    ),
+                )
+            }
+            assertThrows(PatchException::class.java) {
+                resolveClipboardTargets { badQueryUtils[it] }
+            }
+
+            // Missing n(I)V in adapter superclass chain.
+            val missingSuperNotify = base.toMutableMap().apply {
+                put("Ljx;", classDef("Ljx;", superClass = "Ljava/lang/Object;"))
+            }
+            assertThrows(PatchException::class.java) {
+                resolveClipboardTargets { missingSuperNotify[it] }
+            }
+
+            // Hook target with zero local registers.
+            val noLocalsPrune = base.toMutableMap().apply {
+                put(
+                    mapping.dataHandlerClass,
+                    classDef(
+                        mapping.dataHandlerClass,
+                        fields = listOf(
+                            field(mapping.dataHandlerClass, "b", "Landroid/content/Context;"),
+                            field(mapping.dataHandlerClass, "e", "Z"),
+                            field(
+                                mapping.dataHandlerClass,
+                                "f",
+                                "Ljava/util/concurrent/atomic/AtomicInteger;",
+                            ),
+                        ),
+                        methods = listOf(
+                            method(
+                                mapping.dataHandlerClass,
+                                "a",
+                                listOf("Landroid/content/Context;"),
+                                "J",
+                                isStatic = true,
+                            ),
+                            method(
+                                mapping.dataHandlerClass,
+                                "A",
+                                listOf("Landroid/net/Uri;", "I"),
+                                "Landroid/database/Cursor;",
+                            ),
+                            method(
+                                mapping.dataHandlerClass,
+                                "B",
+                                listOf("Landroid/database/Cursor;"),
+                                "V",
+                            ),
+                            method(mapping.dataHandlerClass, "h", emptyList(), "V", registerCount = 1),
+                        ),
+                    ),
+                )
+            }
+            assertThrows(PatchException::class.java) {
+                resolveClipboardTargets { noLocalsPrune[it] }
+            }
+        }
+    }
+
+    @Test
+    fun `applyClipboardTargetSpec rewrites runtime spec method and rejects invalid targets`() {
+        listOf(
+            CLIPBOARD_TARGETS_18_8_3 to "frc,frd,fsl,fsc,fqz,fsg",
+            CLIPBOARD_TARGETS_18_8_4 to "fre,frf,fsn,fse,frb,fsi",
+        ).forEach { (mapping, expectedSpec) ->
+            val specMethod = mutableSpecMethod()
+            applyClipboardTargetSpec(specMethod, mapping)
+            val insns = specMethod.implementation!!.instructions.toList()
+            assertEquals(Opcode.CONST_STRING, insns[0].opcode)
+            assertEquals(
+                expectedSpec,
+                ((insns[0] as ReferenceInstruction).reference as StringReference).string,
+            )
+            assertEquals(Opcode.RETURN_OBJECT, insns[1].opcode)
+            assertThrows(PatchException::class.java) {
+                applyClipboardTargetSpec(specMethod, mapping)
+            }
+        }
+
+        // Non-static rejected.
+        val instanceSpec = mutableSpecMethod(isStatic = false)
         assertThrows(PatchException::class.java) {
-            validateClipboardTargets { noLocalsPrune[it] }
+            applyClipboardTargetSpec(instanceSpec, CLIPBOARD_TARGETS_18_8_4)
+        }
+
+        // Wrong return type rejected.
+        val wrongReturn = mutableSpecMethod(returnType = "V")
+        assertThrows(PatchException::class.java) {
+            applyClipboardTargetSpec(wrongReturn, CLIPBOARD_TARGETS_18_8_4)
+        }
+
+        // Zero registers rejected.
+        val noRegs = mutableSpecMethod(registerCount = 0)
+        assertThrows(PatchException::class.java) {
+            applyClipboardTargetSpec(noRegs, CLIPBOARD_TARGETS_18_8_4)
         }
     }
 
@@ -229,52 +299,53 @@ class ClipboardHistoryPatchTest {
     }
 
     private fun validTargetGraph(
+        mapping: ClipboardTargetMapping = CLIPBOARD_TARGETS_18_8_3,
         timestampFieldType: String = "Lj$/time/Instant;",
         adapterListType: String = "Ljava/util/List;",
         primaryTimestampReturn: String = "J",
     ): Map<String, ClassDef> = mapOf(
-        CLIPBOARD_DATA_HANDLER_CLASS to classDef(
-            CLIPBOARD_DATA_HANDLER_CLASS,
+        mapping.dataHandlerClass to classDef(
+            mapping.dataHandlerClass,
             fields = listOf(
-                field(CLIPBOARD_DATA_HANDLER_CLASS, "b", "Landroid/content/Context;"),
-                field(CLIPBOARD_DATA_HANDLER_CLASS, "e", "Z"),
+                field(mapping.dataHandlerClass, "b", "Landroid/content/Context;"),
+                field(mapping.dataHandlerClass, "e", "Z"),
                 field(
-                    CLIPBOARD_DATA_HANDLER_CLASS,
+                    mapping.dataHandlerClass,
                     "f",
                     "Ljava/util/concurrent/atomic/AtomicInteger;",
                 ),
             ),
             methods = listOf(
                 method(
-                    CLIPBOARD_DATA_HANDLER_CLASS,
+                    mapping.dataHandlerClass,
                     "a",
                     listOf("Landroid/content/Context;"),
                     primaryTimestampReturn,
                     isStatic = true,
                 ),
                 method(
-                    CLIPBOARD_DATA_HANDLER_CLASS,
+                    mapping.dataHandlerClass,
                     "A",
                     listOf("Landroid/net/Uri;", "I"),
                     "Landroid/database/Cursor;",
                 ),
                 method(
-                    CLIPBOARD_DATA_HANDLER_CLASS,
+                    mapping.dataHandlerClass,
                     "B",
                     listOf("Landroid/database/Cursor;"),
                     "V",
                 ),
-                method(CLIPBOARD_DATA_HANDLER_CLASS, "h", emptyList(), "V", registerCount = 2),
+                method(mapping.dataHandlerClass, "h", emptyList(), "V", registerCount = 2),
             ),
         ),
-        CLIPBOARD_LOADER_CALLABLE_CLASS to classDef(
-            CLIPBOARD_LOADER_CALLABLE_CLASS,
+        mapping.loaderCallableClass to classDef(
+            mapping.loaderCallableClass,
             fields = listOf(
-                field(CLIPBOARD_LOADER_CALLABLE_CLASS, "a", CLIPBOARD_LOADER_OWNER_CLASS),
+                field(mapping.loaderCallableClass, "a", mapping.loaderOwnerClass),
             ),
             methods = listOf(
                 method(
-                    CLIPBOARD_LOADER_CALLABLE_CLASS,
+                    mapping.loaderCallableClass,
                     "call",
                     emptyList(),
                     "Ljava/lang/Object;",
@@ -282,10 +353,10 @@ class ClipboardHistoryPatchTest {
                 ),
             ),
         ),
-        CLIPBOARD_LOADER_OWNER_CLASS to classDef(
-            CLIPBOARD_LOADER_OWNER_CLASS,
+        mapping.loaderOwnerClass to classDef(
+            mapping.loaderOwnerClass,
             fields = listOf(
-                field(CLIPBOARD_LOADER_OWNER_CLASS, "b", "Landroid/content/Context;"),
+                field(mapping.loaderOwnerClass, "b", "Landroid/content/Context;"),
             ),
         ),
         "Ljx;" to classDef(
@@ -294,51 +365,51 @@ class ClipboardHistoryPatchTest {
                 method("Ljx;", "n", listOf("I"), "V"),
             ),
         ),
-        CLIPBOARD_ADAPTER_CLASS to classDef(
-            CLIPBOARD_ADAPTER_CLASS,
+        mapping.adapterClass to classDef(
+            mapping.adapterClass,
             superClass = "Ljx;",
             fields = listOf(
-                field(CLIPBOARD_ADAPTER_CLASS, "e", "Landroid/content/Context;"),
-                field(CLIPBOARD_ADAPTER_CLASS, "n", adapterListType),
-                field(CLIPBOARD_ADAPTER_CLASS, "o", "I"),
+                field(mapping.adapterClass, "e", "Landroid/content/Context;"),
+                field(mapping.adapterClass, "n", adapterListType),
+                field(mapping.adapterClass, "o", "I"),
             ),
             methods = listOf(
-                method(CLIPBOARD_ADAPTER_CLASS, "F", emptyList(), "V", registerCount = 2),
-                method(CLIPBOARD_ADAPTER_CLASS, "R", emptyList(), "V"),
+                method(mapping.adapterClass, "F", emptyList(), "V", registerCount = 2),
+                method(mapping.adapterClass, "R", emptyList(), "V"),
             ),
         ),
-        CLIPBOARD_ITEM_CLASS to classDef(
-            CLIPBOARD_ITEM_CLASS,
+        mapping.itemClass to classDef(
+            mapping.itemClass,
             fields = listOf(
-                field(CLIPBOARD_ITEM_CLASS, "a", CLIPBOARD_ITEM_CLASS, isStatic = true),
-                field(CLIPBOARD_ITEM_CLASS, "b", CLIPBOARD_ITEM_CLASS, isStatic = true),
-                field(CLIPBOARD_ITEM_CLASS, "c", CLIPBOARD_ITEM_CLASS, isStatic = true),
-                field(CLIPBOARD_ITEM_CLASS, "e", timestampFieldType),
+                field(mapping.itemClass, "a", mapping.itemClass, isStatic = true),
+                field(mapping.itemClass, "b", mapping.itemClass, isStatic = true),
+                field(mapping.itemClass, "c", mapping.itemClass, isStatic = true),
+                field(mapping.itemClass, "e", timestampFieldType),
             ),
             methods = listOf(
-                method(CLIPBOARD_ITEM_CLASS, "n", emptyList(), "Z"),
-                method(CLIPBOARD_ITEM_CLASS, "o", emptyList(), "Z"),
+                method(mapping.itemClass, "n", emptyList(), "Z"),
+                method(mapping.itemClass, "o", emptyList(), "Z"),
             ),
         ),
-        CLIPBOARD_QUERY_UTILS_CLASS to classDef(
-            CLIPBOARD_QUERY_UTILS_CLASS,
+        mapping.queryUtilsClass to classDef(
+            mapping.queryUtilsClass,
             methods = listOf(
                 method(
-                    CLIPBOARD_QUERY_UTILS_CLASS,
+                    mapping.queryUtilsClass,
                     "d",
                     listOf("Landroid/content/Context;", "I", "J"),
                     "Landroid/net/Uri;",
                     isStatic = true,
                 ),
                 method(
-                    CLIPBOARD_QUERY_UTILS_CLASS,
+                    mapping.queryUtilsClass,
                     "h",
                     listOf("Landroid/content/Context;", "Ljava/util/List;"),
                     "V",
                     isStatic = true,
                 ),
                 method(
-                    CLIPBOARD_QUERY_UTILS_CLASS,
+                    mapping.queryUtilsClass,
                     "j",
                     listOf(
                         "Landroid/content/Context;",
@@ -413,4 +484,29 @@ class ClipboardHistoryPatchTest {
         returnType: String,
         registerCount: Int,
     ): MutableMethod = method(owner, name, emptyList(), returnType, registerCount = registerCount).toMutable()
+
+    private fun mutableSpecMethod(
+        isStatic: Boolean = true,
+        returnType: String = "Ljava/lang/String;",
+        registerCount: Int = 1,
+    ): MutableMethod {
+        val instructions = if (registerCount > 0) {
+            listOf(
+                ImmutableInstruction21c(Opcode.CONST_STRING, 0, ImmutableStringReference("")),
+                ImmutableInstruction11x(Opcode.RETURN_OBJECT, 0),
+            )
+        } else {
+            listOf(ImmutableInstruction10x(Opcode.RETURN_VOID))
+        }
+        return ImmutableMethod(
+            CLIPBOARD_RUNTIME_CLASS,
+            CLIPBOARD_RUNTIME_SPEC_METHOD,
+            emptyList(),
+            returnType,
+            AccessFlags.STATIC.value.takeIf { isStatic } ?: AccessFlags.PUBLIC.value,
+            null,
+            null,
+            ImmutableMethodImplementation(registerCount, instructions, null, null),
+        ).toMutable()
+    }
 }
